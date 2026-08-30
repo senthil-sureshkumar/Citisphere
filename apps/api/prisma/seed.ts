@@ -1,0 +1,263 @@
+import 'dotenv/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { hash } from 'argon2';
+import { PrismaClient } from '../src/generated/prisma/client';
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error('DATABASE_URL is required');
+
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
+
+async function upsertPerson(input: {
+  organizationId: string;
+  departmentId: string;
+  number: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  title: string;
+  passwordHash: string;
+}) {
+  const user = await prisma.user.upsert({
+    where: { organizationId_email: { organizationId: input.organizationId, email: input.email } },
+    update: { passwordHash: input.passwordHash, status: 'ACTIVE' },
+    create: {
+      organizationId: input.organizationId,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      status: 'ACTIVE',
+    },
+  });
+
+  const employee = await prisma.employee.upsert({
+    where: { organizationId_employeeNumber: { organizationId: input.organizationId, employeeNumber: input.number } },
+    update: {
+      userId: user.id,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      workEmail: input.email,
+      jobTitle: input.title,
+      departmentId: input.departmentId,
+      status: 'ACTIVE',
+    },
+    create: {
+      organizationId: input.organizationId,
+      userId: user.id,
+      employeeNumber: input.number,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      workEmail: input.email,
+      jobTitle: input.title,
+      departmentId: input.departmentId,
+      joinedAt: new Date('2025-04-01T00:00:00.000Z'),
+    },
+  });
+
+  return { user, employee };
+}
+
+async function main() {
+  const passwordHash = await hash('CitiSphere2026!');
+  const organization = await prisma.organization.upsert({
+    where: { slug: 'northstar-labs' },
+    update: { name: 'Northstar Labs', status: 'ACTIVE' },
+    create: { name: 'Northstar Labs', slug: 'northstar-labs' },
+  });
+
+  const peopleDepartment = await prisma.department.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'PEOPLE' } },
+    update: { name: 'People Operations' },
+    create: { organizationId: organization.id, code: 'PEOPLE', name: 'People Operations' },
+  });
+  const engineeringDepartment = await prisma.department.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'ENG' } },
+    update: { name: 'Engineering' },
+    create: { organizationId: organization.id, code: 'ENG', name: 'Engineering' },
+  });
+
+  const hr = await upsertPerson({
+    organizationId: organization.id,
+    departmentId: peopleDepartment.id,
+    number: 'NS-1001',
+    firstName: 'Maya',
+    lastName: 'Bennett',
+    email: 'maya@northstar.local',
+    title: 'Director of People',
+    passwordHash,
+  });
+  const manager = await upsertPerson({
+    organizationId: organization.id,
+    departmentId: engineeringDepartment.id,
+    number: 'NS-1002',
+    firstName: 'Aaron',
+    lastName: 'Patel',
+    email: 'aaron@northstar.local',
+    title: 'Head of Engineering',
+    passwordHash,
+  });
+  const employee = await upsertPerson({
+    organizationId: organization.id,
+    departmentId: engineeringDepartment.id,
+    number: 'NS-1003',
+    firstName: 'Olivia',
+    lastName: 'Carter',
+    email: 'olivia@northstar.local',
+    title: 'Product Designer',
+    passwordHash,
+  });
+
+  await prisma.employee.update({ where: { id: employee.employee.id }, data: { managerId: manager.employee.id } });
+
+  for (const assignment of [
+    { userId: hr.user.id, role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null },
+    { userId: manager.user.id, role: 'EMPLOYEE' as const, scope: 'SELF' as const, departmentId: null },
+    { userId: manager.user.id, role: 'EXECUTIVE' as const, scope: 'DEPARTMENT' as const, departmentId: engineeringDepartment.id },
+    { userId: employee.user.id, role: 'EMPLOYEE' as const, scope: 'SELF' as const, departmentId: null },
+  ]) {
+    await prisma.roleAssignment.deleteMany({
+      where: { organizationId: organization.id, userId: assignment.userId, role: assignment.role },
+    });
+    await prisma.roleAssignment.create({ data: { organizationId: organization.id, ...assignment } });
+  }
+
+  const leavePolicy = await prisma.leavePolicy.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'ANNUAL' } },
+    update: { name: 'Annual Leave', annualDays: 18 },
+    create: { organizationId: organization.id, code: 'ANNUAL', name: 'Annual Leave', annualDays: 18 },
+  });
+
+  for (const person of [hr, manager, employee]) {
+    await prisma.leaveBalance.upsert({
+      where: {
+        organizationId_employeeId_policyId_year: {
+          organizationId: organization.id,
+          employeeId: person.employee.id,
+          policyId: leavePolicy.id,
+          year: 2026,
+        },
+      },
+      update: { entitled: 18 },
+      create: {
+        organizationId: organization.id,
+        employeeId: person.employee.id,
+        policyId: leavePolicy.id,
+        year: 2026,
+        entitled: 18,
+      },
+    });
+  }
+
+  const today = new Date();
+  const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  await prisma.attendanceEntry.upsert({
+    where: { organizationId_employeeId_workDate: { organizationId: organization.id, employeeId: employee.employee.id, workDate } },
+    update: {},
+    create: {
+      organizationId: organization.id,
+      employeeId: employee.employee.id,
+      workDate,
+      checkInAt: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 3, 30)),
+      checkOutAt: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12, 0)),
+      status: 'COMPLETED',
+      note: 'Fictional development attendance record',
+    },
+  });
+
+  if (!await prisma.lifecyclePlan.findFirst({ where: { organizationId: organization.id, employeeId: employee.employee.id, type: 'ONBOARDING' } })) {
+    await prisma.lifecyclePlan.create({
+      data: {
+        organizationId: organization.id,
+        employeeId: employee.employee.id,
+        type: 'ONBOARDING',
+        status: 'IN_PROGRESS',
+        targetDate: workDate,
+        tasks: {
+          create: [
+            { organizationId: organization.id, title: 'Verify identity and employment records', status: 'COMPLETE', completedAt: new Date(), assigneeUserId: hr.user.id, dueAt: workDate },
+            { organizationId: organization.id, title: 'Prepare equipment and workspace', status: 'IN_PROGRESS', assigneeUserId: manager.user.id, dueAt: workDate },
+            { organizationId: organization.id, title: 'Complete policy acknowledgements', assigneeUserId: employee.user.id, dueAt: workDate },
+          ],
+        },
+      },
+    });
+  }
+
+  let job = await prisma.jobOpening.findFirst({ where: { organizationId: organization.id, title: 'Senior Product Engineer' } });
+  job ??= await prisma.jobOpening.create({
+    data: {
+      organizationId: organization.id,
+      departmentId: engineeringDepartment.id,
+      title: 'Senior Product Engineer',
+      description: 'Build reliable, accessible product experiences for fictional Northstar Labs.',
+      location: 'Chennai · Hybrid',
+      employmentType: 'FULL_TIME',
+      status: 'OPEN',
+      createdByUserId: hr.user.id,
+    },
+  });
+  const candidate = await prisma.candidate.upsert({
+    where: { organizationId_email: { organizationId: organization.id, email: 'jordan.lee@example.test' } },
+    update: {},
+    create: { organizationId: organization.id, firstName: 'Jordan', lastName: 'Lee', email: 'jordan.lee@example.test', source: 'Employee referral' },
+  });
+  await prisma.jobApplication.upsert({
+    where: { organizationId_jobOpeningId_candidateId: { organizationId: organization.id, jobOpeningId: job.id, candidateId: candidate.id } },
+    update: {},
+    create: { organizationId: organization.id, jobOpeningId: job.id, candidateId: candidate.id, stage: 'SCREENING', note: 'Fictional development candidate' },
+  });
+
+  if (!await prisma.performanceGoal.findFirst({ where: { organizationId: organization.id, employeeId: employee.employee.id, title: 'Improve product discovery quality' } })) {
+    await prisma.performanceGoal.create({ data: { organizationId: organization.id, employeeId: employee.employee.id, title: 'Improve product discovery quality', description: 'Run structured research and ship two validated workflow improvements.', progress: 60, targetDate: new Date('2026-12-15T00:00:00.000Z') } });
+  }
+  await prisma.performanceReview.upsert({
+    where: { organizationId_employeeId_cycleName: { organizationId: organization.id, employeeId: employee.employee.id, cycleName: '2026 Mid-year review' } },
+    update: {},
+    create: { organizationId: organization.id, employeeId: employee.employee.id, cycleName: '2026 Mid-year review', status: 'SELF_REVIEW', dueDate: new Date('2026-09-30T00:00:00.000Z') },
+  });
+  let course = await prisma.course.findFirst({ where: { organizationId: organization.id, title: 'Privacy-aware people operations' } });
+  course ??= await prisma.course.create({ data: { organizationId: organization.id, title: 'Privacy-aware people operations', description: 'Apply least-privilege and responsible data handling to everyday people workflows.', durationMinutes: 45, status: 'PUBLISHED' } });
+  await prisma.courseEnrollment.upsert({
+    where: { organizationId_courseId_employeeId: { organizationId: organization.id, courseId: course.id, employeeId: employee.employee.id } },
+    update: {},
+    create: { organizationId: organization.id, courseId: course.id, employeeId: employee.employee.id, status: 'IN_PROGRESS', progress: 50 },
+  });
+
+  if (await prisma.notification.count({ where: { organizationId: organization.id } }) === 0) {
+    await prisma.notification.createMany({ data: [
+      {
+        organizationId: organization.id,
+        userId: employee.user.id,
+        title: 'Welcome to CitiSphere',
+        body: 'Your Northstar Labs workspace is ready.',
+        href: '/workspace',
+      },
+      {
+        organizationId: organization.id,
+        userId: manager.user.id,
+        title: 'Team workspace ready',
+        body: 'You can now review team requests and employee information.',
+        href: '/workspace',
+      },
+    ] });
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      organizationId: organization.id,
+      action: 'DEVELOPMENT_SEED_APPLIED',
+      resourceType: 'Organization',
+      resourceId: organization.id,
+      reason: 'Local fictional development environment',
+    },
+  });
+
+  console.log('Northstar Labs fictional development seed applied.');
+  console.log('Local password for fictional accounts: CitiSphere2026!');
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

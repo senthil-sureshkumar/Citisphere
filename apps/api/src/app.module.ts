@@ -1,0 +1,34 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AppController } from './app.controller';
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { RoleGuard } from './auth/role.guard';
+import { SessionGuard } from './auth/session.guard';
+import { DashboardModule } from './dashboard/dashboard.module';
+import { LeaveModule } from './leave/leave.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { PeopleModule } from './people/people.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { WorkforceModule } from './workforce/workforce.module';
+import { RecruitmentModule } from './recruitment/recruitment.module';
+import { CsrfGuard } from './auth/csrf.guard';
+import { SearchModule } from './search/search.module';
+import { TalentModule } from './talent/talent.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
+    PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: SessionGuard },
+    { provide: APP_GUARD, useClass: RoleGuard },
+  ],
+})
+export class AppModule {}

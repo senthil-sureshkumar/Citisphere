@@ -1,0 +1,21 @@
+FROM node:24-alpine AS dependencies
+WORKDIR /workspace
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/worker/package.json apps/worker/package.json
+RUN pnpm install --filter @citisphere/worker... --frozen-lockfile
+
+FROM dependencies AS build
+COPY tsconfig.base.json ./
+COPY apps/worker apps/worker
+WORKDIR /workspace/apps/worker
+RUN pnpm build
+
+FROM node:24-alpine AS runtime
+WORKDIR /app/apps/worker
+ENV NODE_ENV=production
+COPY --from=dependencies /workspace/node_modules /app/node_modules
+COPY --from=dependencies /workspace/apps/worker/node_modules ./node_modules
+COPY --from=build /workspace/apps/worker/dist ./dist
+COPY --from=build /workspace/apps/worker/package.json ./
+CMD ["node", "dist/main.js"]

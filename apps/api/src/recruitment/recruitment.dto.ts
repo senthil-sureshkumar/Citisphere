@@ -1,0 +1,24 @@
+import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ApplicationStage, JobStatus } from '../generated/prisma/enums';
+
+export class CreateJobDto {
+  @IsString() @IsNotEmpty() @MaxLength(120) title!: string;
+  @IsString() @IsNotEmpty() @MaxLength(2000) description!: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) location!: string;
+  @IsString() @IsNotEmpty() @MaxLength(80) employmentType!: string;
+  @IsOptional() @IsString() departmentId?: string;
+  @IsOptional() @IsEnum(JobStatus) status: JobStatus = JobStatus.DRAFT;
+}
+export class CreateApplicationDto {
+  @IsString() @IsNotEmpty() jobOpeningId!: string;
+  @IsString() @IsNotEmpty() firstName!: string;
+  @IsString() @IsNotEmpty() lastName!: string;
+  @IsEmail() email!: string;
+  @IsOptional() @IsString() phone?: string;
+  @IsString() @IsNotEmpty() source!: string;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}
+export class UpdateApplicationStageDto {
+  @IsEnum(ApplicationStage) stage!: ApplicationStage;
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
+}

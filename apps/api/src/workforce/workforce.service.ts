@@ -1,0 +1,92 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthContext } from '../auth/auth.types';
+import { PrismaService } from '../prisma/prisma.service';
+import { AttendanceNoteDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
+
+@Injectable()
+export class WorkforceService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private isHr(auth: AuthContext) { return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION'); }
+  private scopedEmployeeWhere(auth: AuthContext) {
+    if (this.isHr(auth)) return { organizationId: auth.organizationId };
+    const departmentId = auth.roles.find((item) => item.role === 'EXECUTIVE' && item.scope === 'DEPARTMENT')?.departmentId;
+    return departmentId ? { organizationId: auth.organizationId, departmentId } : { organizationId: auth.organizationId, id: auth.employeeId };
+  }
+  private today() { const value = new Date(); return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
+
+  profile(auth: AuthContext) {
+    return this.prisma.employee.findFirstOrThrow({ where: { id: auth.employeeId, organizationId: auth.organizationId }, include: { department: true, manager: { select: { id: true, firstName: true, lastName: true, workEmail: true } } } });
+  }
+
+  attendance(auth: AuthContext) {
+    return this.prisma.attendanceEntry.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId }, orderBy: { workDate: 'desc' }, take: 31 });
+  }
+  attendanceToday(auth: AuthContext) {
+    return this.prisma.attendanceEntry.findUnique({ where: { organizationId_employeeId_workDate: { organizationId: auth.organizationId, employeeId: auth.employeeId, workDate: this.today() } } });
+  }
+  async checkIn(auth: AuthContext, input: AttendanceNoteDto) {
+    const workDate = this.today();
+    if (await this.attendanceToday(auth)) throw new BadRequestException('Attendance has already been started today');
+    const entry = await this.prisma.attendanceEntry.create({ data: { organizationId: auth.organizationId, employeeId: auth.employeeId, workDate, checkInAt: new Date(), note: input.note?.trim() || null } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'ATTENDANCE_CHECKED_IN', resourceType: 'AttendanceEntry', resourceId: entry.id } });
+    return entry;
+  }
+  async checkOut(auth: AuthContext, input: AttendanceNoteDto) {
+    const entry = await this.attendanceToday(auth);
+    if (!entry) throw new BadRequestException('Check in before checking out');
+    if (entry.checkOutAt) throw new BadRequestException('Attendance has already been completed today');
+    const updated = await this.prisma.attendanceEntry.update({ where: { id: entry.id }, data: { checkOutAt: new Date(), status: 'COMPLETED', note: input.note?.trim() || entry.note } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'ATTENDANCE_CHECKED_OUT', resourceType: 'AttendanceEntry', resourceId: entry.id } });
+    return updated;
+  }
+
+  async documents(auth: AuthContext) {
+    const employeeIds = (await this.prisma.employee.findMany({ where: this.scopedEmployeeWhere(auth), select: { id: true } })).map((item) => item.id);
+    return this.prisma.employeeDocument.findMany({ where: { organizationId: auth.organizationId, employeeId: { in: employeeIds } }, include: { employee: { select: { id: true, firstName: true, lastName: true } } }, orderBy: { createdAt: 'desc' } });
+  }
+  async createDocument(auth: AuthContext, input: CreateDocumentDto) {
+    const employeeId = input.employeeId ?? auth.employeeId;
+    if (employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Only HR can add documents to another employee record');
+    const employee = await this.prisma.employee.findFirst({ where: { id: employeeId, organizationId: auth.organizationId } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const document = await this.prisma.employeeDocument.create({ data: { organizationId: auth.organizationId, employeeId, category: input.category, title: input.title.trim(), fileName: input.fileName.trim(), storageKey: input.storageKey.trim(), contentType: input.contentType, sizeBytes: input.sizeBytes } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_DOCUMENT_ADDED', resourceType: 'EmployeeDocument', resourceId: document.id, metadata: { employeeId, category: input.category } } });
+    return document;
+  }
+  async deleteDocument(auth: AuthContext, id: string) {
+    const document = await this.prisma.employeeDocument.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!document) throw new NotFoundException('Document not found');
+    if (document.employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('You cannot delete this document');
+    await this.prisma.employeeDocument.delete({ where: { id } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_DOCUMENT_DELETED', resourceType: 'EmployeeDocument', resourceId: id } });
+    return { deleted: true };
+  }
+
+  lifecyclePlans(auth: AuthContext) {
+    return this.prisma.lifecyclePlan.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployeeWhere(auth) }, include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } }, tasks: { include: { assignee: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } } }, orderBy: { dueAt: 'asc' } } }, orderBy: { targetDate: 'asc' } });
+  }
+  async createLifecyclePlan(auth: AuthContext, input: CreateLifecyclePlanDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const employee = await this.prisma.employee.findFirst({ where: { id: input.employeeId, organizationId: auth.organizationId } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const templates = input.type === 'ONBOARDING'
+      ? ['Verify identity and employment records', 'Prepare equipment and workspace', 'Complete policy acknowledgements', 'Schedule manager welcome meeting']
+      : ['Confirm final working date', 'Transfer responsibilities and access', 'Complete exit interview', 'Recover equipment and close access'];
+    const targetDate = new Date(input.targetDate);
+    const plan = await this.prisma.lifecyclePlan.create({ data: { organizationId: auth.organizationId, employeeId: employee.id, type: input.type, status: 'IN_PROGRESS', targetDate, tasks: { create: templates.map((title) => ({ organizationId: auth.organizationId, title, dueAt: targetDate, assigneeUserId: auth.userId })) } }, include: { employee: true, tasks: true } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: `${input.type}_PLAN_CREATED`, resourceType: 'LifecyclePlan', resourceId: plan.id, metadata: { employeeId: employee.id } } });
+    return plan;
+  }
+  async updateLifecycleTask(auth: AuthContext, id: string, input: UpdateLifecycleTaskDto) {
+    const task = await this.prisma.lifecycleTask.findFirst({ where: { id, organizationId: auth.organizationId }, include: { plan: true } });
+    if (!task) throw new NotFoundException('Lifecycle task not found');
+    if (!this.isHr(auth) && task.assigneeUserId !== auth.userId) throw new ForbiddenException('This task is not assigned to you');
+    const updated = await this.prisma.lifecycleTask.update({ where: { id }, data: { status: input.status, completedAt: input.status === 'COMPLETE' ? new Date() : null } });
+    const remaining = await this.prisma.lifecycleTask.count({ where: { planId: task.planId, status: { not: 'COMPLETE' } } });
+    if (remaining === 0) await this.prisma.lifecyclePlan.update({ where: { id: task.planId }, data: { status: 'COMPLETE', completedAt: new Date() } });
+    else if (task.plan.status !== 'IN_PROGRESS') await this.prisma.lifecyclePlan.update({ where: { id: task.planId }, data: { status: 'IN_PROGRESS', completedAt: null } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'LIFECYCLE_TASK_UPDATED', resourceType: 'LifecycleTask', resourceId: id, metadata: { status: input.status } } });
+    return updated;
+  }
+}
