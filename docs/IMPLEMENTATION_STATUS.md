@@ -17,11 +17,15 @@ Updated: 30 August 2026
 - Recruitment openings, candidate records, and stage-managed applications
 - Performance goals, employee review cycles, courses, and enrollment progress
 - Responsive BGO Pearl workspace
+- Permission-aware global search and user-controlled session revocation
+- Login/activation rate limiting and production origin enforcement
 - Prisma generation, strict type checks, automated tests, and production builds
 
 ## Infrastructure gate
 
 The Docker Compose stack contains PostgreSQL, Redis, API, web, and worker services. A real SMTP provider is optional locally but required for production invitation delivery. The database migration `202608300001_employee_lifecycle` must be applied before starting the new API build.
+
+The source is now tracked in a local Git repository on `main`. Initial baseline commit: `a21c889`.
 
 ## Still required before public production
 
