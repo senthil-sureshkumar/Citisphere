@@ -23,7 +23,7 @@ Updated: 30 August 2026
 
 ## Infrastructure gate
 
-The Docker Compose stack contains PostgreSQL, Redis, API, web, and worker services. A real SMTP provider is optional locally but required for production invitation delivery. The database migration `202608300001_employee_lifecycle` must be applied before starting the new API build.
+The Docker Compose stack contains PostgreSQL, Redis, API, web, and worker services. A real SMTP provider is optional locally but required for production invitation delivery. All committed Prisma migrations must be applied before starting the new API build.
 
 The source is now tracked in a local Git repository on `main`. Initial baseline commit: `a21c889`.
 

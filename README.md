@@ -2,7 +2,7 @@
 
 CitiSphere is a production-oriented, multi-company people operations and workforce intelligence platform.
 
-This repository is separate from the completed prototype. It currently implements the first two verified production vertical slices:
+This repository is separate from the completed prototype. It currently implements the verified production foundation and connected people-workflow releases:
 
 - Tenant-aware opaque cookie authentication
 - Fictional local organization and user seed
