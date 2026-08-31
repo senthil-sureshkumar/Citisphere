@@ -241,6 +241,13 @@ async function main() {
     ] });
   }
 
+  const currentSubscription = await prisma.subscription.findFirst({ where: { organizationId: organization.id }, orderBy: { createdAt: 'desc' } });
+  if (!currentSubscription) await prisma.subscription.create({ data: { organizationId: organization.id, plan: 'PROFESSIONAL', status: 'ACTIVE', employeeLimit: 500, currentPeriodStart: new Date('2026-01-01T00:00:00.000Z'), currentPeriodEnd: new Date('2026-12-31T00:00:00.000Z') } });
+
+  if (!await prisma.payrollRun.findFirst({ where: { organizationId: organization.id, periodStart: new Date('2026-08-01T00:00:00.000Z'), periodEnd: new Date('2026-08-31T00:00:00.000Z') } })) {
+    await prisma.payrollRun.create({ data: { organizationId: organization.id, periodStart: new Date('2026-08-01T00:00:00.000Z'), periodEnd: new Date('2026-08-31T00:00:00.000Z'), payDate: new Date('2026-08-31T00:00:00.000Z'), status: 'APPROVED', currency: 'INR', createdByUserId: hr.user.id, approvedByUserId: manager.user.id, approvedAt: new Date('2026-08-28T00:00:00.000Z'), items: { create: [{ organizationId: organization.id, employeeId: employee.employee.id, basePay: 160000, allowances: 30000, deductions: 6000, netPay: 184000, status: 'VALIDATED' }] } } });
+  }
+
   await prisma.auditLog.create({
     data: {
       organizationId: organization.id,

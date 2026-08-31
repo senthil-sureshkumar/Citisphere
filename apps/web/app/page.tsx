@@ -4,6 +4,8 @@ import dynamic from 'next/dynamic';
 import { Award, BarChart3, BriefcaseBusiness, Building2, Check, CheckCircle2, ChevronDown, Clock3, CreditCard, Eye, EyeOff, HeartPulse, History, LayoutDashboard, LockKeyhole, Mail, ShieldCheck, Sparkles, Trash2, TrendingUp, User, UserPlus, UserSearch, UsersRound, WalletCards, X } from 'lucide-react';
 import { ApiSession, apiActivate, apiForgotPassword, apiInvitation, apiLogin, apiRequest, apiResetPassword, restoreSession, storeSession } from './api';
 
+const isDevelopment = process.env.NODE_ENV !== 'production';
+
 const AccessibleWorkspace = dynamic(() => import('./workspace'), {
   loading: () => <main className="workspace-loading"><span>Loading your workspace…</span></main>,
 });
@@ -49,13 +51,14 @@ function Login({ onBack, onEnter, onDemo, onPlatform }: {
     onDemo: () => void;
     onPlatform: () => void;
 }) {
-    const [organizationSlug, setOrganizationSlug] = useState('northstar-labs');
-    const [email, setEmail] = useState('maya@northstar.local');
-    const [password, setPassword] = useState('CitiSphere2026!');
+    const [organizationSlug, setOrganizationSlug] = useState(isDevelopment ? 'northstar-labs' : '');
+    const [email, setEmail] = useState(isDevelopment ? 'maya@northstar.local' : '');
+    const [password, setPassword] = useState(isDevelopment ? 'CitiSphere2026!' : '');
     const [showPassword, setShowPassword] = useState(false);
     const [remember, setRemember] = useState(true);
     const [message, setMessage] = useState('');
     const [loading, setLoading] = useState(false);
+    useEffect(() => { document.body.dataset.citisphereEnvironment = isDevelopment ? 'development' : 'production'; return () => { delete document.body.dataset.citisphereEnvironment; }; }, []);
     useEffect(() => { const saved = window.localStorage.getItem('citisphere-remembered-email'); const savedOrganization=window.localStorage.getItem('citisphere-organization-slug'); if (saved||savedOrganization) {
         const timer = window.setTimeout(() => {if(saved)setEmail(saved);if(savedOrganization)setOrganizationSlug(savedOrganization)}, 0);
         return () => window.clearTimeout(timer);
@@ -154,7 +157,7 @@ function AccountAccessPage({mode,token,onLogin}:{mode:'activate'|'reset';token:s
 
 type PlatformOrganization={id:string;name:string;slug:string;status:string;subscriptions:Array<{plan:string;status:string;employeeLimit:number|null}>;_count:{employees:number;users:number;invitations:number}};
 function PlatformAdminPage({onBack}:{onBack:()=>void}){
-  const[token,setToken]=useState(()=>typeof window==='undefined'?'':window.sessionStorage.getItem('citisphere-platform-token')||'');const[email,setEmail]=useState('owner@citisphere.local');const[password,setPassword]=useState('CitiSphereAdmin2026!');const[organizations,setOrganizations]=useState<PlatformOrganization[]>([]);const[message,setMessage]=useState('');const[createdLink,setCreatedLink]=useState('');const[loading,setLoading]=useState(false);
+  const[token,setToken]=useState(()=>typeof window==='undefined'?'':window.sessionStorage.getItem('citisphere-platform-token')||'');const[email,setEmail]=useState(isDevelopment?'owner@citisphere.local':'');const[password,setPassword]=useState(isDevelopment?'CitiSphereAdmin2026!':'');const[organizations,setOrganizations]=useState<PlatformOrganization[]>([]);const[message,setMessage]=useState('');const[createdLink,setCreatedLink]=useState('');const[loading,setLoading]=useState(false);
   const[form,setForm]=useState({name:'',slug:'',plan:'PROFESSIONAL',adminEmail:'',adminFirstName:'',adminLastName:'',adminJobTitle:''});
   const load=useCallback(async(accessToken=token)=>{if(!accessToken)return;try{setOrganizations(await apiRequest<PlatformOrganization[]>('/platform/organizations',{},accessToken))}catch(error){setMessage(error instanceof Error?error.message:'Unable to load organizations')}},[token]);
   useEffect(()=>{const timer=window.setTimeout(()=>{if(token)void load(token)},0);return()=>window.clearTimeout(timer)},[token,load]);

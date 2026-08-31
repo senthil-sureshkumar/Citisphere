@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req } from '@nestjs/common';
-import type { Request } from 'express';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, Res, StreamableFile } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { Roles } from '../common/roles.decorator';
 import { RoleCode } from '../generated/prisma/enums';
 import { AttendanceNoteDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
@@ -16,6 +16,7 @@ export class WorkforceController {
   @Get('documents') documents(@Req() request: Request) { return this.workforce.documents(request.auth!); }
   @Post('documents') createDocument(@Req() request: Request, @Body() input: CreateDocumentDto) { return this.workforce.createDocument(request.auth!, input); }
   @Delete('documents/:id') deleteDocument(@Req() request: Request, @Param('id') id: string) { return this.workforce.deleteDocument(request.auth!, id); }
+  @Get('documents/:id/content') async documentContent(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Param('id') id: string) { const result = await this.workforce.documentContent(request.auth!, id); response.setHeader('Content-Type', result.document.contentType); response.setHeader('Content-Disposition', `attachment; filename="${result.document.fileName.replace(/["\\\r\n]/g, '_')}"`); response.setHeader('Content-Length', result.content.length); return new StreamableFile(result.content); }
   @Get('lifecycle/plans') plans(@Req() request: Request) { return this.workforce.lifecyclePlans(request.auth!); }
   @Roles(RoleCode.HR) @Post('lifecycle/plans') createPlan(@Req() request: Request, @Body() input: CreateLifecyclePlanDto) { return this.workforce.createLifecyclePlan(request.auth!, input); }
   @Patch('lifecycle/tasks/:id') updateTask(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateLifecycleTaskDto) { return this.workforce.updateLifecycleTask(request.auth!, id, input); }

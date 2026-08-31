@@ -11,3 +11,12 @@ export class ActivateDto {
   @IsString() @MinLength(12) password!: string;
 }
 
+export class ForgotPasswordDto {
+  @IsString() @IsNotEmpty() organizationSlug!: string;
+  @IsEmail() email!: string;
+}
+
+export class ResetPasswordDto {
+  @IsString() @Length(32, 200) token!: string;
+  @IsString() @MinLength(12) password!: string;
+}

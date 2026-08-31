@@ -1,11 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
 import { AttendanceNoteDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
 
 @Injectable()
 export class WorkforceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
 
   private isHr(auth: AuthContext) { return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION'); }
   private scopedEmployeeWhere(auth: AuthContext) {
@@ -50,7 +51,10 @@ export class WorkforceService {
     if (employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Only HR can add documents to another employee record');
     const employee = await this.prisma.employee.findFirst({ where: { id: employeeId, organizationId: auth.organizationId } });
     if (!employee) throw new NotFoundException('Employee not found');
-    const document = await this.prisma.employeeDocument.create({ data: { organizationId: auth.organizationId, employeeId, category: input.category, title: input.title.trim(), fileName: input.fileName.trim(), storageKey: input.storageKey.trim(), contentType: input.contentType, sizeBytes: input.sizeBytes } });
+    const stored = await this.storage.save(auth.organizationId, employeeId, input.contentBase64);
+    let document;
+    try { document = await this.prisma.employeeDocument.create({ data: { organizationId: auth.organizationId, employeeId, category: input.category, title: input.title.trim(), fileName: input.fileName.trim(), storageKey: stored.key, contentType: input.contentType, sizeBytes: stored.sizeBytes } }); }
+    catch (error) { await this.storage.remove(stored.key); throw error; }
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_DOCUMENT_ADDED', resourceType: 'EmployeeDocument', resourceId: document.id, metadata: { employeeId, category: input.category } } });
     return document;
   }
@@ -59,8 +63,16 @@ export class WorkforceService {
     if (!document) throw new NotFoundException('Document not found');
     if (document.employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('You cannot delete this document');
     await this.prisma.employeeDocument.delete({ where: { id } });
+    await this.storage.remove(document.storageKey);
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_DOCUMENT_DELETED', resourceType: 'EmployeeDocument', resourceId: id } });
     return { deleted: true };
+  }
+
+  async documentContent(auth: AuthContext, id: string) {
+    const employeeIds = (await this.prisma.employee.findMany({ where: this.scopedEmployeeWhere(auth), select: { id: true } })).map((item) => item.id);
+    const document = await this.prisma.employeeDocument.findFirst({ where: { id, organizationId: auth.organizationId, employeeId: { in: employeeIds } } });
+    if (!document) throw new NotFoundException('Document not found');
+    return { document, content: await this.storage.read(document.storageKey) };
   }
 
   lifecyclePlans(auth: AuthContext) {

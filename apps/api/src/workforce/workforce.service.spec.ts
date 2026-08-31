@@ -10,12 +10,12 @@ const auth: AuthContext = {
 
 describe('WorkforceService attendance', () => {
   it('prevents a second check-in on the same work date', async () => {
-    const service = new WorkforceService({ attendanceEntry: { findUnique: jest.fn().mockResolvedValue({ id: 'existing' }) } } as never);
+    const service = new WorkforceService({ attendanceEntry: { findUnique: jest.fn().mockResolvedValue({ id: 'existing' }) } } as never, {} as never);
     await expect(service.checkIn(auth, {})).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('requires check-in before check-out', async () => {
-    const service = new WorkforceService({ attendanceEntry: { findUnique: jest.fn().mockResolvedValue(null) } } as never);
+    const service = new WorkforceService({ attendanceEntry: { findUnique: jest.fn().mockResolvedValue(null) } } as never, {} as never);
     await expect(service.checkOut(auth, {})).rejects.toThrow('Check in before checking out');
   });
 });

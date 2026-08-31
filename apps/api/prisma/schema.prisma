@@ -97,6 +97,34 @@ enum EmailStatus {
   FAILED
 }
 
+enum PlanCode {
+  TEAM
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  VALIDATING
+  READY
+  APPROVED
+  PAID
+}
+
+enum PayrollItemStatus {
+  PENDING
+  VALIDATED
+  PAID
+}
+
 enum JobStatus {
   DRAFT
   OPEN
@@ -169,6 +197,10 @@ model Organization {
   reviews PerformanceReview[]
   courses Course[]
   enrollments CourseEnrollment[]
+  passwordResets PasswordResetToken[]
+  subscriptions Subscription[]
+  payrollRuns PayrollRun[]
+  payrollItems PayrollItem[]
 }
 
 model Department {
@@ -204,6 +236,7 @@ model User {
   auditLogs      AuditLog[]
   reviewedLeaveRequests LeaveRequest[] @relation("LeaveReviewer")
   assignedLifecycleTasks LifecycleTask[] @relation("LifecycleAssignee")
+  passwordResets PasswordResetToken[]
 
   @@unique([organizationId, email])
   @@index([organizationId, status])
@@ -237,6 +270,7 @@ model Employee {
   goals PerformanceGoal[]
   reviews PerformanceReview[]
   courseEnrollments CourseEnrollment[]
+  payrollItems PayrollItem[]
 
   @@unique([organizationId, employeeNumber])
   @@unique([organizationId, workEmail])
@@ -469,6 +503,78 @@ model EmailOutbox {
 
   @@index([status, createdAt])
   @@index([organizationId, recipient])
+}
+
+model PasswordResetToken {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, expiresAt])
+}
+
+model Subscription {
+  id             String             @id @default(cuid())
+  organizationId String
+  plan           PlanCode
+  status         SubscriptionStatus @default(TRIALING)
+  employeeLimit  Int?
+  currentPeriodStart DateTime
+  currentPeriodEnd DateTime
+  externalCustomerId String?
+  externalSubscriptionId String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+}
+
+model PayrollRun {
+  id             String           @id @default(cuid())
+  organizationId String
+  periodStart    DateTime         @db.Date
+  periodEnd      DateTime         @db.Date
+  payDate        DateTime         @db.Date
+  currency       String           @default("INR")
+  status         PayrollRunStatus @default(DRAFT)
+  createdByUserId String
+  approvedByUserId String?
+  approvedAt     DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  items          PayrollItem[]
+
+  @@unique([organizationId, periodStart, periodEnd])
+  @@index([organizationId, status, payDate])
+}
+
+model PayrollItem {
+  id             String            @id @default(cuid())
+  organizationId String
+  payrollRunId   String
+  employeeId     String
+  basePay        Decimal           @db.Decimal(14, 2)
+  allowances     Decimal           @default(0) @db.Decimal(14, 2)
+  deductions     Decimal           @default(0) @db.Decimal(14, 2)
+  netPay         Decimal           @db.Decimal(14, 2)
+  status         PayrollItemStatus @default(PENDING)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  run            PayrollRun        @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee       Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, payrollRunId, employeeId])
+  @@index([organizationId, employeeId, createdAt])
 }
 
 model JobOpening {

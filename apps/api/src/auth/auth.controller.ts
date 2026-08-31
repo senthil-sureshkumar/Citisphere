@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/public.decorator';
-import { ActivateDto, LoginDto } from './auth.dto';
+import { ActivateDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
 import { AuthService } from './auth.service';
 
 @Controller('auth')
@@ -24,6 +24,9 @@ export class AuthController {
   }
 
   @Public() @Post('activate') @Throttle({ default: { limit: 8, ttl: 60_000 } }) activate(@Body() input: ActivateDto) { return this.auth.activate(input); }
+  @Public() @Get('invitations/:token') @Throttle({ default: { limit: 20, ttl: 60_000 } }) invitation(@Param('token') token: string) { return this.auth.invitation(token); }
+  @Public() @Post('forgot-password') @Throttle({ default: { limit: 5, ttl: 60_000 } }) forgotPassword(@Body() input: ForgotPasswordDto) { return this.auth.forgotPassword(input); }
+  @Public() @Post('reset-password') @Throttle({ default: { limit: 8, ttl: 60_000 } }) resetPassword(@Body() input: ResetPasswordDto) { return this.auth.resetPassword(input); }
   @Get('me') me(@Req() request: Request) { return { user: request.auth }; }
   @Get('sessions') sessions(@Req() request: Request) { return this.auth.sessions(request.auth!.userId, request.auth!.sessionId); }
   @Post('sessions/:id/revoke') revokeSession(@Req() request: Request, @Param('id') id: string) { return this.auth.revokeSession(request.auth!.userId, id); }

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { hash, verify } from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { ActivateDto, LoginDto } from './auth.dto';
+import { ActivateDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -49,6 +49,47 @@ export class AuthService {
       this.prisma.auditLog.create({ data: { organizationId: invitation.organizationId, actorUserId: user.id, action: 'ACCOUNT_ACTIVATED', resourceType: 'User', resourceId: user.id } }),
     ]);
     return { message: 'Account activated. You can now log in.' };
+  }
+
+  async invitation(token: string) {
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash: this.digest(token) },
+      include: { organization: { select: { name: true, primaryColor: true } } },
+    });
+    if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt <= new Date()) throw new BadRequestException('Activation link is invalid or expired');
+    const user = await this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: invitation.organizationId, email: invitation.email } }, include: { employee: true } });
+    return { email: invitation.email, firstName: user?.employee?.firstName ?? '', organization: invitation.organization, expiresAt: invitation.expiresAt };
+  }
+
+  async forgotPassword(input: ForgotPasswordDto) {
+    const organization = await this.prisma.organization.findUnique({ where: { slug: input.organizationSlug.trim().toLowerCase() } });
+    const generic = { message: 'If that account exists, a secure password reset link has been queued.' };
+    if (!organization || organization.status !== 'ACTIVE') return generic;
+    const user = await this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: organization.id, email: input.email.trim().toLowerCase() } }, include: { employee: true } });
+    if (!user || user.status !== 'ACTIVE' || !user.passwordHash) return generic;
+    const token = randomBytes(32).toString('base64url'); const tokenHash = this.digest(token);
+    const webOrigin = (process.env.WEB_ORIGIN || 'http://localhost:3000').split(',')[0]!.trim();
+    const resetUrl = `${webOrigin}/#reset-password/${token}`;
+    await this.prisma.$transaction([
+      this.prisma.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }),
+      this.prisma.passwordResetToken.create({ data: { organizationId: organization.id, userId: user.id, tokenHash, expiresAt: new Date(Date.now() + 30 * 60_000) } }),
+      this.prisma.emailOutbox.create({ data: { organizationId: organization.id, recipient: user.email, template: 'PASSWORD_RESET', subject: 'Reset your CitiSphere password', payload: { firstName: user.employee?.firstName || 'there', organizationName: organization.name, resetUrl, expiresInMinutes: 30 } } }),
+      this.prisma.auditLog.create({ data: { organizationId: organization.id, actorUserId: user.id, action: 'PASSWORD_RESET_REQUESTED', resourceType: 'User', resourceId: user.id } }),
+    ]);
+    return { ...generic, resetUrl: process.env.NODE_ENV === 'production' ? undefined : resetUrl };
+  }
+
+  async resetPassword(input: ResetPasswordDto) {
+    const record = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash: this.digest(input.token) } });
+    if (!record || record.usedAt || record.expiresAt <= new Date()) throw new BadRequestException('Password reset link is invalid or expired');
+    const passwordHash = await hash(input.password);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash, status: 'ACTIVE' } }),
+      this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.session.deleteMany({ where: { userId: record.userId } }),
+      this.prisma.auditLog.create({ data: { organizationId: record.organizationId, actorUserId: record.userId, action: 'PASSWORD_RESET_COMPLETED', resourceType: 'User', resourceId: record.userId } }),
+    ]);
+    return { message: 'Password updated. Sign in again on all devices.' };
   }
 
   async logout(sessionId: string) { await this.prisma.session.deleteMany({ where: { id: sessionId } }); }

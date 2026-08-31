@@ -38,10 +38,16 @@ services:
       WEB_ORIGIN: http://localhost:3000
       SESSION_COOKIE_NAME: citisphere_session
       SESSION_TTL_DAYS: 7
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:-}
+      STORAGE_ROOT: /app/storage
       PRISMA_SEED_COMMAND: node dist/prisma/seed.js
     command: ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/prisma db seed && node dist/src/main.js"]
     ports:
       - "4000:4000"
+    volumes:
+      - citisphere_documents:/app/storage
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,9 +62,11 @@ services:
       context: .
       dockerfile: infrastructure/Dockerfile.web
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+        NEXT_PUBLIC_API_URL: /api/citisphere
+        API_PROXY_TARGET: http://api:4000/api/v1
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_API_URL: /api/citisphere
+      API_PROXY_TARGET: http://api:4000/api/v1
       PORT: 3000
     ports:
       - "3000:3000"
@@ -89,3 +97,4 @@ services:
 volumes:
   citisphere_postgres:
   citisphere_redis:
+  citisphere_documents:

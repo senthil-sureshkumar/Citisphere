@@ -17,11 +17,16 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
 import { CsrfGuard } from './auth/csrf.guard';
 import { SearchModule } from './search/search.module';
 import { TalentModule } from './talent/talent.module';
+import { PlatformModule } from './platform/platform.module';
+import { PayrollModule } from './payroll/payroll.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
     PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
+    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule,
   ],
   controllers: [AppController],
   providers: [

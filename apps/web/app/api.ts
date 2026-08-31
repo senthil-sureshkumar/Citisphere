@@ -88,15 +88,17 @@ export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
 }
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}, _accessToken?: string): Promise<T> {
-  if (path.startsWith('/platform/')) throw new Error('Platform administration will be connected in the production provisioning milestone.');
+  const headers = new Headers(options.headers);
+  if (_accessToken && path.startsWith('/platform/')) headers.set('Authorization', `Bearer ${_accessToken}`);
   if (path === '/organization/departments') return request<T>('/people/departments', options);
-  return request<T>(path, options);
+  return request<T>(path, { ...options, headers });
 }
 
-export const apiForgotPassword = async (_organizationSlug: string, _email: string) => ({ message: 'Password recovery email delivery will be enabled when production SMTP is configured.' });
-export const apiInvitation = async (_token: string) => { throw new Error('Open the original activation link supplied by your organization.'); };
+export const apiForgotPassword = (organizationSlug: string, email: string) => request<{ message: string; resetUrl?: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ organizationSlug, email }) });
+export const apiInvitation = (token: string) => request<{ email: string; firstName: string; organization: { name: string; primaryColor: string } }>(`/auth/invitations/${encodeURIComponent(token)}`);
 export const apiActivate = (token: string, password: string) => request<{ activated: true; organizationSlug: string; email: string }>('/auth/activate', { method: 'POST', body: JSON.stringify({ token, password }) });
-export const apiResetPassword = async (_token: string, _password: string) => { throw new Error('Password reset will be enabled with the production email service.'); };
+export const apiResetPassword = (token: string, password: string) => request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) });
+export const apiFileUrl = (path: string) => `${API_BASE}${path}`;
 
 export function storeSession(session: ApiSession, remember = false) {
   window.sessionStorage.setItem('citisphere-api-session', JSON.stringify(session));
