@@ -24,12 +24,13 @@ import { StorageModule } from './storage/storage.module';
 import { ServiceRequestsModule } from './service-requests/service-requests.module';
 import { PoliciesModule } from './policies/policies.module';
 import { EngagementModule } from './engagement/engagement.module';
+import { OrganizationModule } from './organization/organization.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
     PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
-    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule,
+    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule, OrganizationModule,
   ],
   controllers: [AppController],
   providers: [

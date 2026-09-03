@@ -233,6 +233,9 @@ model Organization {
   policyAcknowledgements PolicyAcknowledgement[]
   engagementPulses EngagementPulse[]
   engagementResponses EngagementResponse[]
+  locations Location[]
+  teams Team[]
+  employeeChanges EmployeeChange[]
 }
 
 model Department {
@@ -246,6 +249,7 @@ model Department {
   employees      Employee[]
   roleAssignments RoleAssignment[]
   jobOpenings JobOpening[]
+  teams Team[]
 
   @@unique([organizationId, code])
   @@index([organizationId, name])
@@ -273,6 +277,7 @@ model User {
   assignedServiceRequests ServiceRequest[] @relation("ServiceAssignee")
   createdPolicies CompanyPolicy[] @relation("PolicyCreator")
   policyAcknowledgements PolicyAcknowledgement[]
+  employeeChanges EmployeeChange[] @relation("EmployeeChangeActor")
 
   @@unique([organizationId, email])
   @@index([organizationId, status])
@@ -289,8 +294,16 @@ model Employee {
   jobTitle       String
   departmentId   String?
   managerId      String?
+  locationId     String?
+  teamId         String?
   status         EmployeeStatus @default(ACTIVE)
   joinedAt       DateTime
+  personalEmail  String?
+  phone          String?
+  addressLine    String?
+  city           String?
+  emergencyContactName String?
+  emergencyContactPhone String?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -298,6 +311,9 @@ model Employee {
   department     Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   manager        Employee?      @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
   reports        Employee[]     @relation("ManagerReports")
+  location       Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team           Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  changes        EmployeeChange[]
   leaveBalances  LeaveBalance[]
   leaveRequests  LeaveRequest[]
   attendanceEntries AttendanceEntry[]
@@ -312,6 +328,61 @@ model Employee {
   @@unique([organizationId, workEmail])
   @@index([organizationId, status, departmentId])
   @@index([organizationId, managerId])
+  @@index([organizationId, locationId])
+  @@index([organizationId, teamId])
+}
+
+model Location {
+  id             String       @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  city           String
+  country        String
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees      Employee[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, active, name])
+}
+
+model Team {
+  id             String       @id @default(cuid())
+  organizationId String
+  departmentId   String
+  code           String
+  name           String
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  employees      Employee[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, departmentId, active])
+}
+
+model EmployeeChange {
+  id             String       @id @default(cuid())
+  organizationId String
+  employeeId     String
+  actorUserId    String
+  changeType     String
+  reason         String
+  before         Json
+  after          Json
+  effectiveAt    DateTime
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  actor          User         @relation("EmployeeChangeActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, employeeId, effectiveAt])
+  @@index([organizationId, changeType, effectiveAt])
 }
 
 model RoleAssignment {

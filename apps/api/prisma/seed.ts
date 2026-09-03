@@ -17,6 +17,8 @@ async function upsertPerson(input: {
   email: string;
   title: string;
   passwordHash: string;
+  locationId?: string;
+  teamId?: string;
 }) {
   const user = await prisma.user.upsert({
     where: { organizationId_email: { organizationId: input.organizationId, email: input.email } },
@@ -38,6 +40,8 @@ async function upsertPerson(input: {
       workEmail: input.email,
       jobTitle: input.title,
       departmentId: input.departmentId,
+      locationId: input.locationId,
+      teamId: input.teamId,
       status: 'ACTIVE',
     },
     create: {
@@ -49,6 +53,8 @@ async function upsertPerson(input: {
       workEmail: input.email,
       jobTitle: input.title,
       departmentId: input.departmentId,
+      locationId: input.locationId,
+      teamId: input.teamId,
       joinedAt: new Date('2025-04-01T00:00:00.000Z'),
     },
   });
@@ -75,6 +81,27 @@ async function main() {
     create: { organizationId: organization.id, code: 'ENG', name: 'Engineering' },
   });
 
+  const chennaiLocation = await prisma.location.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'CHENNAI' } },
+    update: { name: 'Chennai Hub', city: 'Chennai', country: 'India', active: true },
+    create: { organizationId: organization.id, code: 'CHENNAI', name: 'Chennai Hub', city: 'Chennai', country: 'India' },
+  });
+  const remoteLocation = await prisma.location.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'REMOTE' } },
+    update: { name: 'Remote', city: 'Distributed', country: 'India', active: true },
+    create: { organizationId: organization.id, code: 'REMOTE', name: 'Remote', city: 'Distributed', country: 'India' },
+  });
+  const peopleTeam = await prisma.team.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'PEOPLE-OPS' } },
+    update: { name: 'People Operations', departmentId: peopleDepartment.id, active: true },
+    create: { organizationId: organization.id, departmentId: peopleDepartment.id, code: 'PEOPLE-OPS', name: 'People Operations' },
+  });
+  const platformTeam = await prisma.team.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'PLATFORM' } },
+    update: { name: 'Platform Experience', departmentId: engineeringDepartment.id, active: true },
+    create: { organizationId: organization.id, departmentId: engineeringDepartment.id, code: 'PLATFORM', name: 'Platform Experience' },
+  });
+
   const hr = await upsertPerson({
     organizationId: organization.id,
     departmentId: peopleDepartment.id,
@@ -84,6 +111,8 @@ async function main() {
     email: 'maya@northstar.local',
     title: 'Director of People',
     passwordHash,
+    locationId: chennaiLocation.id,
+    teamId: peopleTeam.id,
   });
   const manager = await upsertPerson({
     organizationId: organization.id,
@@ -94,6 +123,8 @@ async function main() {
     email: 'aaron@northstar.local',
     title: 'Head of Engineering',
     passwordHash,
+    locationId: chennaiLocation.id,
+    teamId: platformTeam.id,
   });
   const employee = await upsertPerson({
     organizationId: organization.id,
@@ -104,9 +135,11 @@ async function main() {
     email: 'olivia@northstar.local',
     title: 'Product Designer',
     passwordHash,
+    locationId: remoteLocation.id,
+    teamId: platformTeam.id,
   });
 
-  await prisma.employee.update({ where: { id: employee.employee.id }, data: { managerId: manager.employee.id } });
+  await prisma.employee.update({ where: { id: employee.employee.id }, data: { managerId: manager.employee.id, personalEmail: 'olivia.carter@example.test', phone: '+91 90000 00103', city: 'Chennai', emergencyContactName: 'Daniel Carter', emergencyContactPhone: '+91 90000 00903' } });
 
   for (const assignment of [
     { userId: hr.user.id, role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null },

@@ -81,8 +81,7 @@ export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
     return rows.map((item) => ({ ...item, readAt: item.status === 'READ' ? item.createdAt : null })) as T;
   }
   if (path === '/me') return { employee: await request<{ firstName: string; lastName: string; jobTitle: string }>('/profile/me') } as T;
-  if (path === '/organization/branding') return { name: 'Northstar Labs', primaryColor: '#568e68' } as T;
-  if (path === '/organization/departments') return request<T>('/people/departments');
+  if (path === '/organization/branding') return request<T>('/organization/branding');
   if (path === '/invitations') return [] as T;
   return request<T>(path);
 }
@@ -90,7 +89,6 @@ export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
 export async function apiRequest<T>(path: string, options: RequestInit = {}, _accessToken?: string): Promise<T> {
   const headers = new Headers(options.headers);
   if (_accessToken && path.startsWith('/platform/')) headers.set('Authorization', `Bearer ${_accessToken}`);
-  if (path === '/organization/departments') return request<T>('/people/departments', options);
   return request<T>(path, { ...options, headers });
 }
 

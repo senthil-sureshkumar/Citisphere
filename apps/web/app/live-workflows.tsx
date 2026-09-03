@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, CalendarDays, Check, CheckCircle2, ChevronRight, Clock3, FileCheck2, FileText, Filter, GraduationCap, HeartPulse, MessageSquare, Search, ShieldCheck, Target, Trash2, UserPlus, Users, Workflow, X } from 'lucide-react';
 import { apiFileUrl, apiGet, apiRequest } from './api';
+import { CompanySettingsPage, MyProfilePage, OrganizationStructurePage, PeopleRecordsPage } from './admin-workflows';
 
 type RoleName = 'Employee' | 'HR' | 'Executive';
 type Person = { id:string; employeeNumber:string; firstName:string; lastName:string; workEmail:string; jobTitle:string; status:string; department:{id:string;name:string}|null; manager:{firstName:string;lastName:string}|null };
@@ -96,12 +97,14 @@ function EngagementPage({role}:{role:RoleName}){
 
 export function LiveWorkflowPage({view,role}:{view:string;role:RoleName}){
   const normalized=view.startsWith('My ')?view.slice(3):view;
-  if(normalized==='Profile')return <ProfilePage/>;
+  if(normalized==='Profile')return <MyProfilePage/>;
   if(normalized==='Attendance')return <AttendancePage/>;
   if(normalized==='Leave'||normalized==='Attendance & Leave')return <LeavePage role={role}/>;
   if(normalized==='Documents')return <DocumentsPage/>;
   if(normalized==='Payroll & Compensation'||normalized==='Pay & Benefits')return <PayrollPage role={role}/>;
-  if(normalized==='People')return <PeoplePage/>;
+  if(normalized==='People')return <PeopleRecordsPage role={role}/>;
+  if(normalized==='Organization Structure'||normalized==='Departments')return <OrganizationStructurePage role={role}/>;
+  if(normalized==='Settings')return <CompanySettingsPage role={role}/>;
   if(normalized==='Recruitment')return <RecruitmentPage/>;
   if(normalized==='Onboarding'||normalized==='Offboarding')return <LifecyclePage/>;
   if(['Goals','Performance','Learning','Talent'].includes(normalized))return <TalentPage view={normalized}/>;

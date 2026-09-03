@@ -8,6 +8,10 @@ This repository is separate from the completed prototype. It currently implement
 - Fictional local organization and user seed
 - Employee, manager, HR, and department executive scopes
 - People directory and HR employee invitation
+- Governed employee record editing for identity, job, manager, department, team, location, and status
+- Employee self-service and HR-managed private contact and emergency details
+- Immutable, effective-dated employee change history with business reasons
+- Company settings plus department, team, and location administration with safe deletion
 - Single-use invitation activation
 - Single-use password recovery with session revocation
 - Leave balances, request submission, manager/HR decision, and balance updates
@@ -25,7 +29,7 @@ This repository is separate from the completed prototype. It currently implement
 - Employee service desk requests with HR ownership, resolution notes, notifications, and audit history
 - Versioned policy publishing with employee acknowledgement tracking
 - Privacy-threshold engagement pulses with anonymous response storage and protected analytics
-- Role-aware BGO Pearl workspace
+- Role-aware BGO Pearl workspace with live people, organization structure, profile, and company settings screens
 - Next.js web, NestJS API, PostgreSQL, Redis worker foundation, Prisma migrations, and Docker Compose
 
 ## Requirements

@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 31 August 2026
+Updated: 3 September 2026
 
 ## Verified now
 
@@ -9,7 +9,10 @@ Updated: 31 August 2026
 - Employee, HR, and department executive access
 - Employee invitation and single-use activation
 - Durable invitation email outbox with retrying SMTP worker
-- Employee directory and personal profile
+- Live employee directory, detailed records, private contact self-service, and HR record maintenance
+- Effective-dated, reason-backed employee change history and audit events
+- Company identity/regional settings and live department, team, and location administration
+- Safe organization-structure deletion that prevents removal of records still in use
 - Daily attendance check-in, check-out, and recent history
 - Leave balances, requests, decisions, notifications, and audit entries
 - Permission-aware document metadata
