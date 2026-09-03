@@ -165,6 +165,33 @@ enum EnrollmentStatus {
   COMPLETE
 }
 
+enum ServiceRequestStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_EMPLOYEE
+  RESOLVED
+  CLOSED
+}
+
+enum RequestPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum PolicyStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EngagementPulseStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
 model Organization {
   id           String             @id @default(cuid())
   name         String
@@ -201,6 +228,11 @@ model Organization {
   subscriptions Subscription[]
   payrollRuns PayrollRun[]
   payrollItems PayrollItem[]
+  serviceRequests ServiceRequest[]
+  companyPolicies CompanyPolicy[]
+  policyAcknowledgements PolicyAcknowledgement[]
+  engagementPulses EngagementPulse[]
+  engagementResponses EngagementResponse[]
 }
 
 model Department {
@@ -237,6 +269,10 @@ model User {
   reviewedLeaveRequests LeaveRequest[] @relation("LeaveReviewer")
   assignedLifecycleTasks LifecycleTask[] @relation("LifecycleAssignee")
   passwordResets PasswordResetToken[]
+  requestedServiceRequests ServiceRequest[] @relation("ServiceRequester")
+  assignedServiceRequests ServiceRequest[] @relation("ServiceAssignee")
+  createdPolicies CompanyPolicy[] @relation("PolicyCreator")
+  policyAcknowledgements PolicyAcknowledgement[]
 
   @@unique([organizationId, email])
   @@index([organizationId, status])
@@ -700,4 +736,96 @@ model CourseEnrollment {
 
   @@unique([organizationId, courseId, employeeId])
   @@index([organizationId, employeeId, status])
+}
+
+model ServiceRequest {
+  id             String               @id @default(cuid())
+  organizationId String
+  requesterUserId String
+  assigneeUserId String?
+  category       String
+  subject        String
+  description    String
+  priority       RequestPriority      @default(NORMAL)
+  status         ServiceRequestStatus @default(OPEN)
+  resolutionNote String?
+  resolvedAt     DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requester      User                 @relation("ServiceRequester", fields: [requesterUserId], references: [id], onDelete: Restrict)
+  assignee       User?                @relation("ServiceAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, priority, createdAt])
+  @@index([organizationId, requesterUserId, createdAt])
+  @@index([organizationId, assigneeUserId, status])
+}
+
+model CompanyPolicy {
+  id                       String         @id @default(cuid())
+  organizationId           String
+  code                     String
+  title                    String
+  summary                  String
+  content                  String
+  version                  Int            @default(1)
+  status                   PolicyStatus   @default(DRAFT)
+  requiresAcknowledgement  Boolean        @default(true)
+  publishedAt              DateTime?
+  createdByUserId          String
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  organization             Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy                User           @relation("PolicyCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  acknowledgements         PolicyAcknowledgement[]
+
+  @@unique([organizationId, code, version])
+  @@index([organizationId, status, publishedAt])
+}
+
+model PolicyAcknowledgement {
+  id             String        @id @default(cuid())
+  organizationId String
+  policyId       String
+  userId         String
+  acknowledgedAt DateTime      @default(now())
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  policy         CompanyPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, policyId, userId])
+  @@index([organizationId, userId, acknowledgedAt])
+}
+
+model EngagementPulse {
+  id               String                @id @default(cuid())
+  organizationId   String
+  title            String
+  question         String
+  status           EngagementPulseStatus @default(DRAFT)
+  minimumResponses Int                   @default(3)
+  opensAt          DateTime
+  closesAt         DateTime
+  createdByUserId  String
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  responses        EngagementResponse[]
+
+  @@index([organizationId, status, closesAt])
+}
+
+model EngagementResponse {
+  id             String          @id @default(cuid())
+  organizationId String
+  pulseId        String
+  respondentHash String
+  score          Int
+  comment        String?
+  createdAt      DateTime        @default(now())
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pulse          EngagementPulse @relation(fields: [pulseId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, pulseId, respondentHash])
+  @@index([organizationId, pulseId, createdAt])
 }

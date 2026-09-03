@@ -21,12 +21,15 @@ import { PlatformModule } from './platform/platform.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { StorageModule } from './storage/storage.module';
+import { ServiceRequestsModule } from './service-requests/service-requests.module';
+import { PoliciesModule } from './policies/policies.module';
+import { EngagementModule } from './engagement/engagement.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
     PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
-    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule,
+    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule,
   ],
   controllers: [AppController],
   providers: [

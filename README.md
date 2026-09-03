@@ -22,6 +22,9 @@ This repository is separate from the completed prototype. It currently implement
 - Platform operator authentication and transactional company provisioning
 - Subscription records and plan limits
 - Role-separated payroll preparation, executive approval, employee payslips, and audit events
+- Employee service desk requests with HR ownership, resolution notes, notifications, and audit history
+- Versioned policy publishing with employee acknowledgement tracking
+- Privacy-threshold engagement pulses with anonymous response storage and protected analytics
 - Role-aware BGO Pearl workspace
 - Next.js web, NestJS API, PostgreSQL, Redis worker foundation, Prisma migrations, and Docker Compose
 

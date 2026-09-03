@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 30 August 2026
+Updated: 31 August 2026
 
 ## Verified now
 
@@ -20,6 +20,10 @@ Updated: 30 August 2026
 - Permission-aware global search and user-controlled session revocation
 - Login/activation rate limiting and production origin enforcement
 - Prisma generation, strict type checks, automated tests, and production builds
+- Employee/HR service requests with priority, ownership, resolution notes, notifications, and audit events
+- Controlled policy versions, publishing, employee notifications, and acknowledgement evidence
+- Engagement pulse creation, anonymous one-response enforcement, and minimum-response analytics protection
+- Persistent local document bytes, password recovery, platform tenant provisioning, subscriptions, and controlled payroll workflows
 
 ## Infrastructure gate
 
@@ -30,10 +34,10 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 ## Still required before public production
 
 - Encrypted object storage and signed upload/download URLs for document bytes
-- Password reset, MFA, session/device management, and SSO
+- MFA, enhanced session/device management, and SSO
 - Rate limiting, CSRF protection validation, and security review
-- Production tenant provisioning and subscription enforcement
-- Engagement, payroll, and workforce intelligence releases
+- Payment-provider billing synchronization and expanded subscription entitlement enforcement
+- Advanced compensation, workforce planning, reports, and explainable intelligence releases
 - CI/CD, staging, monitoring, alerting, backups, restore drills, and load testing
 
 Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds.

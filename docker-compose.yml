@@ -41,6 +41,7 @@ services:
       PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
       PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:-}
+      ENGAGEMENT_ANONYMITY_SECRET: ${ENGAGEMENT_ANONYMITY_SECRET:-local-citisphere-engagement-secret}
       STORAGE_ROOT: /app/storage
       PRISMA_SEED_COMMAND: node dist/prisma/seed.js
     command: ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/prisma db seed && node dist/src/main.js"]

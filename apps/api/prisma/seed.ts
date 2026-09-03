@@ -248,6 +248,23 @@ async function main() {
     await prisma.payrollRun.create({ data: { organizationId: organization.id, periodStart: new Date('2026-08-01T00:00:00.000Z'), periodEnd: new Date('2026-08-31T00:00:00.000Z'), payDate: new Date('2026-08-31T00:00:00.000Z'), status: 'APPROVED', currency: 'INR', createdByUserId: hr.user.id, approvedByUserId: manager.user.id, approvedAt: new Date('2026-08-28T00:00:00.000Z'), items: { create: [{ organizationId: organization.id, employeeId: employee.employee.id, basePay: 160000, allowances: 30000, deductions: 6000, netPay: 184000, status: 'VALIDATED' }] } } });
   }
 
+  let policy = await prisma.companyPolicy.findFirst({ where: { organizationId: organization.id, code: 'FLEXIBLE_WORK', version: 1 } });
+  policy ??= await prisma.companyPolicy.create({ data: {
+    organizationId: organization.id, createdByUserId: hr.user.id, code: 'FLEXIBLE_WORK', version: 1,
+    title: 'Flexible work policy', summary: 'How Northstar Labs coordinates hybrid work, availability and team coverage.',
+    content: 'Employees may use approved hybrid-working arrangements while maintaining agreed working hours, team availability and information-security controls. Requests for a recurring change should be discussed with the manager and recorded through People Operations.',
+    status: 'PUBLISHED', requiresAcknowledgement: true, publishedAt: new Date('2026-08-25T00:00:00.000Z'),
+  } });
+  await prisma.policyAcknowledgement.upsert({ where: { organizationId_policyId_userId: { organizationId: organization.id, policyId: policy.id, userId: hr.user.id } }, update: {}, create: { organizationId: organization.id, policyId: policy.id, userId: hr.user.id } });
+
+  if (!await prisma.serviceRequest.findFirst({ where: { organizationId: organization.id, requesterUserId: employee.user.id, subject: 'Employment confirmation letter' } })) {
+    await prisma.serviceRequest.create({ data: { organizationId: organization.id, requesterUserId: employee.user.id, category: 'Employment letter', subject: 'Employment confirmation letter', description: 'Please provide a signed employment confirmation letter for a rental application.', priority: 'NORMAL', status: 'OPEN' } });
+  }
+
+  if (!await prisma.engagementPulse.findFirst({ where: { organizationId: organization.id, title: 'Weekly team energy' } })) {
+    await prisma.engagementPulse.create({ data: { organizationId: organization.id, createdByUserId: hr.user.id, title: 'Weekly team energy', question: 'How supported and sustainable has your workload felt this week?', status: 'OPEN', minimumResponses: 3, opensAt: new Date('2026-08-01T00:00:00.000Z'), closesAt: new Date('2026-12-31T23:59:59.000Z') } });
+  }
+
   await prisma.auditLog.create({
     data: {
       organizationId: organization.id,

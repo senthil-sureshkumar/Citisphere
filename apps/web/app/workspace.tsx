@@ -34,7 +34,7 @@ const executivePersonas:Record<string,Profile>={
 };
 
 const navGroups:Record<RoleName,NavGroup[]>= {
-  Employee:[{label:'My workspace',items:['Home','My Profile','Attendance','Leave','Goals','Performance','Learning','Pay & Benefits','Documents','Requests']}],
+  Employee:[{label:'My workspace',items:['Home','My Profile','Attendance','Leave','Goals','Performance','Learning','Pay & Benefits','Documents','Policies','Requests']}],
   HR:[{label:'My space',items:['My Space','My Profile','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Documents','My Requests']},{label:'People operations',items:['Overview','People','Organization Structure','Recruitment','Onboarding','Attendance & Leave','Company Access']},{label:'Growth & rewards',items:['Payroll & Compensation','Performance','Learning','Engagement','Workload']},{label:'Governance',items:['Employee Relations','Policies & Compliance','Workforce Planning','Offboarding','HR Operations','Reports','Audit Logs','Settings']}],
   Executive:[{label:'My space',items:['My Space','My Profile','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Documents','My Requests']},{label:'Leadership',items:['My Team']},{label:'Organization',items:['Overview','Workforce','Departments','Talent','Performance','Experience','Workload']},{label:'Planning & risk',items:['Compensation','Hiring','Scenario Planning','Risk & Forecasting','Reports','Audit Logs','Settings']}],
 };
@@ -47,6 +47,7 @@ const icons:Record<string,LucideIcon>={
   'My Space':UserCircle,'My Attendance':Clock3,'My Leave':Plane,'My Goals':Target,'My Performance':Award,'My Learning':GraduationCap,'My Pay & Benefits':WalletCards,'My Documents':Files,'My Requests':MessageSquare,'My Team':Users,
   Workforce:Users,Departments:Building2,Talent:Sparkles,Compensation:WalletCards,Hiring:BriefcaseBusiness,Experience:HeartPulse,'Scenario Planning':SlidersHorizontal,'Risk & Forecasting':ShieldAlert,
   'Employee Relations':MessageSquare,'Policies & Compliance':ShieldAlert,
+  Policies:ShieldAlert,
   'Organization Structure':Building2,Workload:Activity,'Audit Logs':History,Settings:Settings2,
   'Company Access':UserPlus,
   Notifications:Bell,'Help center':CircleHelp,
@@ -316,7 +317,7 @@ export default function AccessibleWorkspace({initialRole,initialPersona='CEO',ap
   async function refreshWorkspace(){if(apiSession?.accessToken){try{const dashboard=await apiGet<ApiDashboard>(`/dashboard?workspace=${role.toUpperCase()}`,apiSession.accessToken);setApiDashboard(dashboard);setApiConnected(true);notify('Live workspace data refreshed');return}catch{setApiConnected(false)}}notify('Sample workspace refreshed')}
   async function leaveWorkspace(){if(apiSession){try{await apiRequest('/auth/logout',{method:'POST'},apiSession.accessToken)}catch{}finally{onHome()}}else onHome()}
   const isOverview=active===defaultView;
-  const liveViews=['My Profile','My Attendance','Attendance','My Leave','Leave','My Goals','Goals','My Performance','Performance','My Learning','Learning','My Documents','Documents','People','Recruitment','Onboarding','Attendance & Leave','Payroll & Compensation','Pay & Benefits','Talent','Offboarding'];
+  const liveViews=['My Profile','My Attendance','Attendance','My Leave','Leave','My Goals','Goals','My Performance','Performance','My Learning','Learning','My Documents','Documents','People','Recruitment','Onboarding','Attendance & Leave','Payroll & Compensation','Pay & Benefits','Talent','Offboarding','Requests','My Requests','HR Operations','Employee Relations','Policies','Policies & Compliance','Engagement','Experience'];
   const visibleNavGroups=role==='Employee'?navGroups[role]:navGroups[role].filter((group,index)=>workspaceLens==='personal'?index===0:index>0);
   return <main className="workspace-shell accessible-workspace role-workspace" style={{'--tenant-color':branding.primaryColor} as React.CSSProperties}>{notice&&<div className="toast" role="status">{notice}</div>}
     {isMobile&&menu&&<button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={()=>{setMenu(false);menuButton.current?.focus()}}/>}<aside ref={navigation} className={`workspace-nav ${menu?'open':''}`} aria-label="Workspace navigation" inert={isMobile&&!menu?true:undefined}><div className="workspace-logo"><Brand/><button aria-label="Close navigation" onClick={()=>{setMenu(false);menuButton.current?.focus()}}><X size={22}/></button></div>

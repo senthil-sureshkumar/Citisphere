@@ -16,6 +16,7 @@ Required secrets and configuration:
 - `PLATFORM_ADMIN_EMAIL`
 - `PLATFORM_ADMIN_PASSWORD` — a unique long password stored only in the host secret manager
 - `PLATFORM_TOKEN_SECRET` — at least 32 random characters
+- `ENGAGEMENT_ANONYMITY_SECRET` — a different secret of at least 32 random characters, used only to pseudonymize pulse respondents
 - `STORAGE_ROOT=/data/documents` — mount a persistent encrypted volume at this path
 
 The Railway API service can use `infrastructure/railway.api.toml`. Attach PostgreSQL and a persistent document volume before the first deployment.
