@@ -47,6 +47,7 @@ function renderEmail(row: OutboxRow) {
 
 async function claimEmail(client: PoolClient) {
   await client.query('BEGIN');
+  await client.query(`UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`);
   const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' ORDER BY "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
   const row = result.rows[0];
   if (!row) { await client.query('COMMIT'); return null; }
@@ -80,6 +81,15 @@ async function processEmailOutbox() {
   }
 }
 
+async function drainEmailOutbox() {
+  if (!transporter) return;
+  for (let count = 0; count < 20; count += 1) {
+    const pending = await pool.query<{ count: string }>(`SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING'`);
+    if (Number(pending.rows[0]?.count ?? 0) === 0) return;
+    await processEmailOutbox();
+  }
+}
+
 const queueWorker = new Worker('citisphere-jobs', async (job) => {
   console.log(JSON.stringify({ event: 'job.started', jobId: job.id, name: job.name }));
   return { completedAt: new Date().toISOString() };
@@ -88,8 +98,8 @@ const queueWorker = new Worker('citisphere-jobs', async (job) => {
 queueWorker.on('completed', (job) => console.log(JSON.stringify({ event: 'job.completed', jobId: job.id })));
 queueWorker.on('failed', (job, error) => console.error(JSON.stringify({ event: 'job.failed', jobId: job?.id, message: error.message })));
 
-const outboxTimer = setInterval(() => void processEmailOutbox(), 5_000);
-void processEmailOutbox();
+const outboxTimer = setInterval(() => void drainEmailOutbox(), 5_000);
+void drainEmailOutbox();
 
 async function shutdown() {
   clearInterval(outboxTimer);

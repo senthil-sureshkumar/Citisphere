@@ -82,7 +82,6 @@ export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
   }
   if (path === '/me') return { employee: await request<{ firstName: string; lastName: string; jobTitle: string }>('/profile/me') } as T;
   if (path === '/organization/branding') return request<T>('/organization/branding');
-  if (path === '/invitations') return [] as T;
   return request<T>(path);
 }
 

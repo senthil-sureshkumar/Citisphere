@@ -20,3 +20,8 @@ export class ResetPasswordDto {
   @IsString() @Length(32, 200) token!: string;
   @IsString() @MinLength(12) password!: string;
 }
+
+export class ChangePasswordDto {
+  @IsString() @MinLength(10) currentPassword!: string;
+  @IsString() @MinLength(12) newPassword!: string;
+}

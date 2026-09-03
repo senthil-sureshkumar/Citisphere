@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateEmployeeDto, UpdateEmployeeContactDto, UpdateEmployeeDto } from './people.dto';
+import { CreateEmployeeDto, CreateInvitationDto, UpdateEmployeeContactDto, UpdateEmployeeDto } from './people.dto';
 
 @Injectable()
 export class PeopleService {
@@ -10,6 +10,8 @@ export class PeopleService {
   private isHr(auth: AuthContext) { return auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION'); }
   private scope(auth: AuthContext) { const organizationAccess = this.isHr(auth) || auth.roles.some((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'ORGANIZATION'); const departmentId = auth.roles.find((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT')?.departmentId; return organizationAccess ? { organizationId: auth.organizationId } : departmentId ? { organizationId: auth.organizationId, departmentId } : { organizationId: auth.organizationId, id: auth.employeeId }; }
   private snapshot(employee: { firstName:string;lastName:string;jobTitle:string;departmentId:string|null;managerId:string|null;locationId:string|null;teamId:string|null;status:string;personalEmail:string|null;phone:string|null;addressLine:string|null;city:string|null;emergencyContactName:string|null;emergencyContactPhone:string|null }) { return { firstName:employee.firstName,lastName:employee.lastName,jobTitle:employee.jobTitle,departmentId:employee.departmentId,managerId:employee.managerId,locationId:employee.locationId,teamId:employee.teamId,status:employee.status,personalEmail:employee.personalEmail,phone:employee.phone,addressLine:employee.addressLine,city:employee.city,emergencyContactName:employee.emergencyContactName,emergencyContactPhone:employee.emergencyContactPhone }; }
+  private activationUrl(token: string) { return `${(process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0]!.trim()}/activate?token=${token}`; }
+  private developmentLink(token: string) { return process.env.NODE_ENV === 'production' ? undefined : this.activationUrl(token); }
 
   departments(auth: AuthContext) {
     return this.prisma.department.findMany({ where: { organizationId: auth.organizationId }, orderBy: { name: 'asc' } });
@@ -66,7 +68,10 @@ export class PeopleService {
     if (await this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email } } })) {
       throw new ConflictException('A user with this work email already exists');
     }
-    const department = await this.prisma.department.findFirst({ where: { id: input.departmentId, organizationId: auth.organizationId } });
+    const [department, organization] = await Promise.all([
+      this.prisma.department.findFirst({ where: { id: input.departmentId, organizationId: auth.organizationId } }),
+      this.prisma.organization.findUnique({ where: { id: auth.organizationId }, select: { name: true } }),
+    ]);
     if (!department) throw new NotFoundException('Department not found');
     if (input.managerId && !await this.prisma.employee.findFirst({ where: { id: input.managerId, organizationId: auth.organizationId } })) {
       throw new NotFoundException('Manager not found');
@@ -117,8 +122,10 @@ export class PeopleService {
           subject: 'Activate your CitiSphere account',
           payload: {
             firstName: input.firstName.trim(),
+            organizationName: organization?.name ?? auth.organizationSlug,
             organizationSlug: auth.organizationSlug,
-            activationUrl: `${process.env.WEB_ORIGIN ?? 'http://localhost:3000'}/activate?token=${token}`,
+            invitationId: invitation.id,
+            activationUrl: this.activationUrl(token),
             expiresInHours: 72,
           },
         },
@@ -129,7 +136,110 @@ export class PeopleService {
     return {
       ...result,
       activationToken: process.env.NODE_ENV === 'production' ? undefined : token,
+      activationUrl: this.developmentLink(token),
       delivery: process.env.NODE_ENV === 'production' ? 'QUEUED' : 'DEVELOPMENT_TOKEN_RETURNED',
     };
+  }
+
+  async createInvitation(auth: AuthContext, input: CreateInvitationDto) {
+    this.validateAccess(input.roleCode, input.scopeType, input.departmentId);
+    const result = await this.create(auth, {
+      employeeNumber: input.employeeNumber,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      workEmail: input.email,
+      jobTitle: input.jobTitle,
+      departmentId: input.departmentId,
+      role: input.roleCode,
+      scope: input.scopeType,
+    });
+    return this.invitationView(auth, result.invitation.id, result.activationUrl);
+  }
+
+  async listInvitations(auth: AuthContext) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    await this.prisma.invitation.updateMany({
+      where: { organizationId: auth.organizationId, status: 'PENDING', expiresAt: { lte: new Date() } },
+      data: { status: 'EXPIRED' },
+    });
+    const rows = await this.prisma.invitation.findMany({ where: { organizationId: auth.organizationId }, orderBy: { createdAt: 'desc' }, take: 200 });
+    return Promise.all(rows.map((row) => this.invitationView(auth, row.id)));
+  }
+
+  async resendInvitation(auth: AuthContext, id: string) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    if (invitation.status === 'ACCEPTED') throw new BadRequestException('Activated accounts cannot be invited again');
+    if (invitation.status === 'REVOKED') throw new BadRequestException('Revoked invitations cannot be resent');
+    const recent = await this.prisma.emailOutbox.findFirst({ where: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION', createdAt: { gte: new Date(Date.now() - 60_000) } } });
+    if (recent) throw new BadRequestException('Wait one minute before resending this invitation');
+    const [user, organization] = await Promise.all([
+      this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } }, include: { employee: true } }),
+      this.prisma.organization.findUnique({ where: { id: auth.organizationId }, select: { name: true } }),
+    ]);
+    if (!user?.employee) throw new NotFoundException('Invited employee account is unavailable');
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 72 * 3_600_000);
+    await this.prisma.$transaction([
+      this.prisma.invitation.update({ where: { id }, data: { tokenHash: createHash('sha256').update(token).digest('hex'), status: 'PENDING', expiresAt, acceptedAt: null } }),
+      this.prisma.emailOutbox.create({ data: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION', subject: 'Your new CitiSphere activation link', payload: { firstName: user.employee.firstName, organizationName: organization?.name ?? auth.organizationSlug, organizationSlug: auth.organizationSlug, invitationId: id, activationUrl: this.activationUrl(token), expiresInHours: 72 } } }),
+      this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'INVITATION_RESENT', resourceType: 'Invitation', resourceId: id, metadata: { email: invitation.email } } }),
+    ]);
+    return this.invitationView(auth, id, this.developmentLink(token));
+  }
+
+  async revokeInvitation(auth: AuthContext, id: string) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    if (invitation.status !== 'PENDING') throw new BadRequestException('Only pending invitations can be revoked');
+    await this.prisma.$transaction([
+      this.prisma.invitation.update({ where: { id }, data: { status: 'REVOKED' } }),
+      this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'INVITATION_REVOKED', resourceType: 'Invitation', resourceId: id, metadata: { email: invitation.email } } }),
+    ]);
+    return { revoked: true };
+  }
+
+  async importInvitations(auth: AuthContext, csv: string) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const lines = csv.trim().split(/\r?\n/).filter(Boolean);
+    if (lines.length < 2) throw new BadRequestException('CSV must include a header and at least one employee row');
+    if (lines.length > 201) throw new BadRequestException('Import up to 200 employees at a time');
+    const headers = this.csvLine(lines[0]!).map((value) => value.trim());
+    const required = ['email', 'firstName', 'lastName', 'employeeNumber', 'jobTitle', 'roleCode', 'scopeType', 'departmentId'];
+    if (required.some((field) => !headers.includes(field))) throw new BadRequestException(`CSV headers must include: ${required.join(', ')}`);
+    let invited = 0; const errors: Array<{ row: number; message: string }> = [];
+    for (let index = 1; index < lines.length; index += 1) {
+      const values = this.csvLine(lines[index]!); const record = Object.fromEntries(headers.map((header, column) => [header, values[column]?.trim() ?? '']));
+      try {
+        await this.createInvitation(auth, { email: record.email!, firstName: record.firstName!, lastName: record.lastName!, employeeNumber: record.employeeNumber!, jobTitle: record.jobTitle!, departmentId: record.departmentId!, roleCode: (record.roleCode || 'EMPLOYEE') as CreateInvitationDto['roleCode'], scopeType: (record.scopeType || 'SELF') as CreateInvitationDto['scopeType'] });
+        invited += 1;
+      } catch (error) { errors.push({ row: index + 1, message: error instanceof Error ? error.message : 'Unable to invite employee' }); }
+    }
+    return { invited, failed: errors.length, errors };
+  }
+
+  private validateAccess(role: CreateInvitationDto['roleCode'], scope: CreateInvitationDto['scopeType'], departmentId: string) {
+    if (role === 'EMPLOYEE' && scope !== 'SELF') throw new BadRequestException('Employee access must use self scope');
+    if (role === 'HR' && scope !== 'ORGANIZATION') throw new BadRequestException('HR access must use organization scope');
+    if (role === 'EXECUTIVE' && !['DEPARTMENT', 'ORGANIZATION'].includes(scope)) throw new BadRequestException('Executive access must use department or organization scope');
+    if (scope === 'DEPARTMENT' && !departmentId) throw new BadRequestException('Department scope requires a department');
+  }
+
+  private csvLine(line: string) {
+    const values: string[] = []; let value = ''; let quoted = false;
+    for (let index = 0; index < line.length; index += 1) { const character = line[index]!; if (character === '"' && line[index + 1] === '"' && quoted) { value += '"'; index += 1; } else if (character === '"') quoted = !quoted; else if (character === ',' && !quoted) { values.push(value); value = ''; } else value += character; }
+    values.push(value); return values;
+  }
+
+  private async invitationView(auth: AuthContext, id: string, activationUrl?: string) {
+    const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    const [user, delivery] = await Promise.all([
+      this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } }, include: { employee: { include: { department: { select: { name: true } } } } } }),
+      this.prisma.emailOutbox.findFirst({ where: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION' }, orderBy: { createdAt: 'desc' }, select: { status: true, attempts: true, lastError: true, sentAt: true } }),
+    ]);
+    return { id: invitation.id, email: invitation.email, firstName: user?.employee?.firstName ?? '', lastName: user?.employee?.lastName ?? '', employeeNumber: user?.employee?.employeeNumber ?? '', jobTitle: user?.employee?.jobTitle ?? '', roleCode: invitation.role, scopeType: invitation.scope, status: invitation.status, expiresAt: invitation.expiresAt, department: user?.employee?.department ?? null, delivery: delivery ?? { status: 'PENDING', attempts: 0, lastError: null, sentAt: null }, activationUrl };
   }
 }

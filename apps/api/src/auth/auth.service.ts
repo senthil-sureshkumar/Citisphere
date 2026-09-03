@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { hash, verify } from 'argon2';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { ActivateDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
+import { ActivateDto, ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -103,6 +103,19 @@ export class AuthService {
     const result = await this.prisma.session.deleteMany({ where: { id: sessionId, userId } });
     if (!result.count) throw new BadRequestException('Session was not found');
     return { revoked: true };
+  }
+
+  async changePassword(userId: string, organizationId: string, currentSessionId: string, input: ChangePasswordDto) {
+    if (input.currentPassword === input.newPassword) throw new BadRequestException('Choose a password you have not already used');
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.passwordHash || !(await verify(user.passwordHash, input.currentPassword))) throw new UnauthorizedException('Current password is incorrect');
+    const passwordHash = await hash(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+      this.prisma.session.deleteMany({ where: { userId, id: { not: currentSessionId } } }),
+      this.prisma.auditLog.create({ data: { organizationId, actorUserId: userId, action: 'PASSWORD_CHANGED', resourceType: 'User', resourceId: userId } }),
+    ]);
+    return { message: 'Password changed. Other signed-in devices were securely disconnected.' };
   }
 
   serializeUser(organizationSlug: string, user: { id: string; organizationId: string; email: string; employee: { id: string; firstName: string; lastName: string } | null; assignments: Array<{ role: 'EMPLOYEE' | 'HR' | 'EXECUTIVE'; scope: 'SELF' | 'DIRECT_REPORTS' | 'DEPARTMENT' | 'ORGANIZATION'; departmentId: string | null }> }) {

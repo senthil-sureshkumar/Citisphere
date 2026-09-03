@@ -7,8 +7,9 @@ Updated: 3 September 2026
 - Multi-company schema and tenant-filtered data access
 - Opaque cookie sessions and role/scope guards
 - Employee, HR, and department executive access
-- Employee invitation and single-use activation
-- Durable invitation email outbox with retrying SMTP worker
+- Tenant-scoped invitations with individual creation, CSV import, expiry, resend throttling, revocation, audit history, and delivery state
+- Single-use activation, password recovery, password change, active-device review, and remote session revocation
+- Durable invitation email outbox with retrying SMTP worker, interrupted-job recovery, and a local Mailpit inbox
 - Live employee directory, detailed records, private contact self-service, and HR record maintenance
 - Effective-dated, reason-backed employee change history and audit events
 - Company identity/regional settings and live department, team, and location administration
@@ -32,14 +33,14 @@ Updated: 3 September 2026
 
 ## Infrastructure gate
 
-The Docker Compose stack contains PostgreSQL, Redis, API, web, and worker services. A real SMTP provider is optional locally but required for production invitation delivery. All committed Prisma migrations must be applied before starting the new API build.
+The Docker Compose stack contains PostgreSQL, Redis, API, web, worker, and Mailpit services. Mailpit receives real application emails locally; a transactional SMTP provider is required for production delivery. All committed Prisma migrations must be applied before starting the new API build.
 
 The source is now tracked in a local Git repository on `main`. Initial baseline commit: `a21c889`.
 
 ## Still required before public production
 
 - Encrypted object storage and signed upload/download URLs for document bytes
-- MFA, enhanced session/device management, and SSO
+- MFA, SSO, and risk-based authentication
 - Rate limiting, CSRF protection validation, and security review
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation, workforce planning, reports, and explainable intelligence releases

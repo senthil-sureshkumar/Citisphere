@@ -13,6 +13,21 @@ export class CreateEmployeeDto {
   @IsEnum(ScopeType) scope: ScopeType = ScopeType.SELF;
 }
 
+export class CreateInvitationDto {
+  @IsEmail() email!: string;
+  @IsString() @IsNotEmpty() @MaxLength(80) firstName!: string;
+  @IsString() @IsNotEmpty() @MaxLength(80) lastName!: string;
+  @IsString() @IsNotEmpty() @MaxLength(40) employeeNumber!: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) jobTitle!: string;
+  @IsString() @IsNotEmpty() departmentId!: string;
+  @IsEnum(RoleCode) roleCode: RoleCode = RoleCode.EMPLOYEE;
+  @IsEnum(ScopeType) scopeType: ScopeType = ScopeType.SELF;
+}
+
+export class ImportInvitationsDto {
+  @IsString() @IsNotEmpty() @MaxLength(100_000) csv!: string;
+}
+
 export class UpdateEmployeeDto {
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(80) firstName?: string;
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(80) lastName?: string;

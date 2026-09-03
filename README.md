@@ -7,13 +7,14 @@ This repository is separate from the completed prototype. It currently implement
 - Tenant-aware opaque cookie authentication
 - Fictional local organization and user seed
 - Employee, manager, HR, and department executive scopes
-- People directory and HR employee invitation
+- People directory and complete HR invitation administration
 - Governed employee record editing for identity, job, manager, department, team, location, and status
 - Employee self-service and HR-managed private contact and emergency details
 - Immutable, effective-dated employee change history with business reasons
 - Company settings plus department, team, and location administration with safe deletion
-- Single-use invitation activation
+- Single-use invitation activation, expiry, resend, revocation, CSV import, and delivery tracking
 - Single-use password recovery with session revocation
+- Authenticated password change and signed-in device management
 - Leave balances, request submission, manager/HR decision, and balance updates
 - HR-managed leave policies, automatic current-year balances, company holiday calendars, and employee cancellation
 - Holiday-aware working-day calculation and scoped organization attendance register
@@ -22,7 +23,7 @@ This repository is separate from the completed prototype. It currently implement
 - Employee profile and daily attendance check-in/check-out
 - Permission-aware document upload, download, and persistent file storage
 - Onboarding and offboarding plans with owned, auditable tasks
-- Durable invitation-email outbox with SMTP delivery and retry handling
+- Durable invitation-email outbox with SMTP delivery, retry handling, and interrupted-job recovery
 - Recruitment job openings and applicant-stage tracking
 - Performance goals, review cycles, courses, and learning progress
 - Platform operator authentication and transactional company provisioning
@@ -54,6 +55,7 @@ Open:
 - Web: http://localhost:3000
 - API health: http://localhost:4000/api/v1/health
 - API documentation: http://localhost:4000/api/docs
+- Local email inbox: http://localhost:8025
 
 Stop services:
 
@@ -87,7 +89,9 @@ Run the worker separately for invitation email delivery and background jobs:
 pnpm --filter @citisphere/worker dev
 ```
 
-Invitation emails remain safely queued until `SMTP_HOST` and `SMTP_FROM` are configured. Copy `.env.example` to `.env`, add the SMTP credentials supplied by your email provider, and restart the worker. Never commit real SMTP passwords.
+Docker Compose includes Mailpit for safe local email testing. Open http://localhost:8025 after inviting an employee to read the real activation email. No external email account is needed locally.
+
+For production delivery, copy `.env.example` to `.env`, configure the SMTP credentials supplied by your transactional-email provider, and restart the worker. Never commit real SMTP passwords.
 
 For production hosting, secrets, persistent document storage and same-origin API proxying, follow [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
