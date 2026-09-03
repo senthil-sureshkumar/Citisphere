@@ -23,3 +23,8 @@ export class UpdateLifecycleTaskDto {
 export class AttendanceNoteDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
+
+export class AttendanceRangeDto {
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+}

@@ -15,6 +15,8 @@ Updated: 3 September 2026
 - Safe organization-structure deletion that prevents removal of records still in use
 - Daily attendance check-in, check-out, and recent history
 - Leave balances, requests, decisions, notifications, and audit entries
+- Live HR time administration with leave-policy configuration, company holidays, scoped attendance reporting, and employee cancellation
+- Holiday-aware leave-day calculations that exclude weekends and tenant holidays
 - Permission-aware document metadata
 - Onboarding and offboarding plans with task status management
 - Recruitment openings, candidate records, and stage-managed applications

@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { AttendanceNoteDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
+import { AttendanceNoteDto, AttendanceRangeDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
 
 @Injectable()
 export class WorkforceService {
@@ -26,6 +26,7 @@ export class WorkforceService {
   attendanceToday(auth: AuthContext) {
     return this.prisma.attendanceEntry.findUnique({ where: { organizationId_employeeId_workDate: { organizationId: auth.organizationId, employeeId: auth.employeeId, workDate: this.today() } } });
   }
+  teamAttendance(auth:AuthContext,range:AttendanceRangeDto){const executive=auth.roles.find(item=>item.role==='EXECUTIVE');if(!this.isHr(auth)&&!executive)throw new ForbiddenException('HR or executive access is required');const today=this.today();const defaultFrom=new Date(today);defaultFrom.setUTCDate(defaultFrom.getUTCDate()-13);const from=range.from?new Date(`${range.from.slice(0,10)}T00:00:00.000Z`):defaultFrom;const to=range.to?new Date(`${range.to.slice(0,10)}T23:59:59.999Z`):new Date(today.getTime()+86_399_999);if(to<from)throw new BadRequestException('The attendance end date must follow the start date');const departmentId=executive?.scope==='DEPARTMENT'?executive.departmentId:undefined;return this.prisma.attendanceEntry.findMany({where:{organizationId:auth.organizationId,workDate:{gte:from,lte:to},employee:departmentId?{departmentId}:undefined},include:{employee:{select:{id:true,employeeNumber:true,firstName:true,lastName:true,jobTitle:true,department:{select:{name:true}},location:{select:{name:true}}}}},orderBy:[{workDate:'desc'},{checkInAt:'asc'}]})}
   async checkIn(auth: AuthContext, input: AttendanceNoteDto) {
     const workDate = this.today();
     if (await this.attendanceToday(auth)) throw new BadRequestException('Attendance has already been started today');

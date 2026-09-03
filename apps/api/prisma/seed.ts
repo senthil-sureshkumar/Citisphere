@@ -158,6 +158,21 @@ async function main() {
     update: { name: 'Annual Leave', annualDays: 18 },
     create: { organizationId: organization.id, code: 'ANNUAL', name: 'Annual Leave', annualDays: 18 },
   });
+  const sickPolicy = await prisma.leavePolicy.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'SICK' } },
+    update: { name: 'Sick Leave', annualDays: 10, active: true },
+    create: { organizationId: organization.id, code: 'SICK', name: 'Sick Leave', annualDays: 10 },
+  });
+
+  for (const holiday of [
+    { name: 'Republic Day', holidayDate: new Date('2026-01-26T00:00:00.000Z') },
+    { name: 'Independence Day', holidayDate: new Date('2026-08-15T00:00:00.000Z') },
+    { name: 'Gandhi Jayanti', holidayDate: new Date('2026-10-02T00:00:00.000Z') },
+  ]) await prisma.holiday.upsert({
+    where: { organizationId_holidayDate: { organizationId: organization.id, holidayDate: holiday.holidayDate } },
+    update: { name: holiday.name },
+    create: { organizationId: organization.id, ...holiday },
+  });
 
   for (const person of [hr, manager, employee]) {
     await prisma.leaveBalance.upsert({
@@ -177,6 +192,11 @@ async function main() {
         year: 2026,
         entitled: 18,
       },
+    });
+    await prisma.leaveBalance.upsert({
+      where: { organizationId_employeeId_policyId_year: { organizationId: organization.id, employeeId: person.employee.id, policyId: sickPolicy.id, year: 2026 } },
+      update: { entitled: 10 },
+      create: { organizationId: organization.id, employeeId: person.employee.id, policyId: sickPolicy.id, year: 2026, entitled: 10 },
     });
   }
 
