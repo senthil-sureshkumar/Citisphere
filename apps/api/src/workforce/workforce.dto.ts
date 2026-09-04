@@ -1,4 +1,5 @@
-import { IsBase64, IsDateString, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBase64, IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { DocumentCategory, LifecycleType, TaskStatus } from '../generated/prisma/enums';
 
 export class CreateDocumentDto {
@@ -14,6 +15,25 @@ export class CreateLifecyclePlanDto {
   @IsString() @IsNotEmpty() employeeId!: string;
   @IsEnum(LifecycleType) type!: LifecycleType;
   @IsDateString() targetDate!: string;
+  @IsOptional() @IsString() templateId?: string;
+}
+
+export class LifecycleTemplateTaskDto {
+  @IsString() @IsNotEmpty() @MaxLength(160) title!: string;
+  @IsOptional() @IsString() @MaxLength(500) description?: string;
+  @IsInt() @Min(-90) @Max(365) offsetDays = 0;
+}
+
+export class CreateLifecycleTemplateDto {
+  @IsString() @Matches(/^[A-Za-z0-9_-]{2,30}$/) code!: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) name!: string;
+  @IsEnum(LifecycleType) type!: LifecycleType;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => LifecycleTemplateTaskDto) tasks!: LifecycleTemplateTaskDto[];
+}
+
+export class UpdateLifecycleTemplateDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(120) name?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
 }
 
 export class UpdateLifecycleTaskDto {

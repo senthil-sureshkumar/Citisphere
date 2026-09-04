@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 3 September 2026
+Updated: 4 September 2026
 
 ## Verified now
 
@@ -19,8 +19,10 @@ Updated: 3 September 2026
 - Live HR time administration with leave-policy configuration, company holidays, scoped attendance reporting, and employee cancellation
 - Holiday-aware leave-day calculations that exclude weekends and tenant holidays
 - Permission-aware document metadata
-- Onboarding and offboarding plans with task status management
+- Reusable onboarding and offboarding templates with relative due dates, activation controls, safe deletion, and task progress
 - Recruitment openings, candidate records, and stage-managed applications
+- Atomic offer-to-hire conversion that creates an invited account, employee record, role assignment, leave balances, activation email, and onboarding plan
+- Connected BGO Pearl recruitment pipeline and lifecycle operations screens
 - Performance goals, employee review cycles, courses, and enrollment progress
 - Responsive BGO Pearl workspace
 - Permission-aware global search and user-controlled session revocation

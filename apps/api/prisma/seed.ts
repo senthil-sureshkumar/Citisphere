@@ -202,6 +202,28 @@ async function main() {
 
   const today = new Date();
   const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  const onboardingTemplate = await prisma.lifecycleTemplate.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'STANDARD_ONBOARDING' } },
+    update: { name: 'Standard employee onboarding', type: 'ONBOARDING', active: true },
+    create: { organizationId: organization.id, code: 'STANDARD_ONBOARDING', name: 'Standard employee onboarding', type: 'ONBOARDING' },
+  });
+  if (!await prisma.lifecycleTemplateTask.count({ where: { templateId: onboardingTemplate.id } })) await prisma.lifecycleTemplateTask.createMany({ data: [
+    { organizationId: organization.id, templateId: onboardingTemplate.id, title: 'Verify identity and employment records', description: 'People Operations verifies the signed offer and required identity records.', offsetDays: -7, sortOrder: 1 },
+    { organizationId: organization.id, templateId: onboardingTemplate.id, title: 'Prepare equipment and workspace', description: 'Manager and IT prepare role-specific access and equipment.', offsetDays: -3, sortOrder: 2 },
+    { organizationId: organization.id, templateId: onboardingTemplate.id, title: 'Complete policy acknowledgements', description: 'The employee reviews required company policies.', offsetDays: 1, sortOrder: 3 },
+    { organizationId: organization.id, templateId: onboardingTemplate.id, title: 'Schedule manager welcome meeting', description: 'Manager confirms the first-week plan and expectations.', offsetDays: 1, sortOrder: 4 },
+  ] });
+  const offboardingTemplate = await prisma.lifecycleTemplate.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'STANDARD_OFFBOARDING' } },
+    update: { name: 'Standard employee offboarding', type: 'OFFBOARDING', active: true },
+    create: { organizationId: organization.id, code: 'STANDARD_OFFBOARDING', name: 'Standard employee offboarding', type: 'OFFBOARDING' },
+  });
+  if (!await prisma.lifecycleTemplateTask.count({ where: { templateId: offboardingTemplate.id } })) await prisma.lifecycleTemplateTask.createMany({ data: [
+    { organizationId: organization.id, templateId: offboardingTemplate.id, title: 'Confirm final working date', offsetDays: -14, sortOrder: 1 },
+    { organizationId: organization.id, templateId: offboardingTemplate.id, title: 'Transfer responsibilities and access', offsetDays: -7, sortOrder: 2 },
+    { organizationId: organization.id, templateId: offboardingTemplate.id, title: 'Complete exit interview', offsetDays: -2, sortOrder: 3 },
+    { organizationId: organization.id, templateId: offboardingTemplate.id, title: 'Recover equipment and close access', offsetDays: 0, sortOrder: 4 },
+  ] });
   await prisma.attendanceEntry.upsert({
     where: { organizationId_employeeId_workDate: { organizationId: organization.id, employeeId: employee.employee.id, workDate } },
     update: {},
@@ -221,6 +243,7 @@ async function main() {
       data: {
         organizationId: organization.id,
         employeeId: employee.employee.id,
+        templateId: onboardingTemplate.id,
         type: 'ONBOARDING',
         status: 'IN_PROGRESS',
         targetDate: workDate,

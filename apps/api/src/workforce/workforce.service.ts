@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { AttendanceNoteDto, AttendanceRangeDto, CreateDocumentDto, CreateLifecyclePlanDto, UpdateLifecycleTaskDto } from './workforce.dto';
+import { AttendanceNoteDto, AttendanceRangeDto, CreateDocumentDto, CreateLifecyclePlanDto, CreateLifecycleTemplateDto, UpdateLifecycleTaskDto, UpdateLifecycleTemplateDto } from './workforce.dto';
 
 @Injectable()
 export class WorkforceService {
@@ -77,17 +77,28 @@ export class WorkforceService {
   }
 
   lifecyclePlans(auth: AuthContext) {
-    return this.prisma.lifecyclePlan.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployeeWhere(auth) }, include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } }, tasks: { include: { assignee: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } } }, orderBy: { dueAt: 'asc' } } }, orderBy: { targetDate: 'asc' } });
+    return this.prisma.lifecyclePlan.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployeeWhere(auth) }, include: { template: { select: { id: true, name: true } }, employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } }, tasks: { include: { assignee: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } } }, orderBy: { dueAt: 'asc' } } }, orderBy: { targetDate: 'asc' } });
   }
+  lifecycleTemplates(auth: AuthContext) { return this.prisma.lifecycleTemplate.findMany({ where: { organizationId: auth.organizationId }, include: { tasks: { orderBy: { sortOrder: 'asc' } }, _count: { select: { plans: true } } }, orderBy: [{ active: 'desc' }, { name: 'asc' }] }); }
+  async createLifecycleTemplate(auth: AuthContext, input: CreateLifecycleTemplateDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const code=input.code.trim().toUpperCase();
+    if(await this.prisma.lifecycleTemplate.findUnique({where:{organizationId_code:{organizationId:auth.organizationId,code}}}))throw new BadRequestException('A lifecycle template with this code already exists');
+    const template=await this.prisma.lifecycleTemplate.create({data:{organizationId:auth.organizationId,code,name:input.name.trim(),type:input.type,tasks:{create:input.tasks.map((task,index)=>({organizationId:auth.organizationId,title:task.title.trim(),description:task.description?.trim()||null,offsetDays:task.offsetDays,sortOrder:index+1}))}},include:{tasks:{orderBy:{sortOrder:'asc'}},_count:{select:{plans:true}}}});
+    await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'LIFECYCLE_TEMPLATE_CREATED',resourceType:'LifecycleTemplate',resourceId:template.id,metadata:{code,type:input.type,tasks:input.tasks.length}}});return template;
+  }
+  async updateLifecycleTemplate(auth:AuthContext,id:string,input:UpdateLifecycleTemplateDto){if(!this.isHr(auth))throw new ForbiddenException('Organization HR access is required');const template=await this.prisma.lifecycleTemplate.findFirst({where:{id,organizationId:auth.organizationId}});if(!template)throw new NotFoundException('Lifecycle template not found');const updated=await this.prisma.lifecycleTemplate.update({where:{id},data:{name:input.name?.trim(),active:input.active},include:{tasks:{orderBy:{sortOrder:'asc'}},_count:{select:{plans:true}}}});await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'LIFECYCLE_TEMPLATE_UPDATED',resourceType:'LifecycleTemplate',resourceId:id,metadata:{active:updated.active}}});return updated}
+  async deleteLifecycleTemplate(auth:AuthContext,id:string){if(!this.isHr(auth))throw new ForbiddenException('Organization HR access is required');const template=await this.prisma.lifecycleTemplate.findFirst({where:{id,organizationId:auth.organizationId},include:{_count:{select:{plans:true}}}});if(!template)throw new NotFoundException('Lifecycle template not found');if(template._count.plans)throw new BadRequestException('Templates already used by lifecycle plans must be deactivated instead');await this.prisma.lifecycleTemplate.delete({where:{id}});await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'LIFECYCLE_TEMPLATE_DELETED',resourceType:'LifecycleTemplate',resourceId:id}});return{deleted:true}}
   async createLifecyclePlan(auth: AuthContext, input: CreateLifecyclePlanDto) {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
     const employee = await this.prisma.employee.findFirst({ where: { id: input.employeeId, organizationId: auth.organizationId } });
     if (!employee) throw new NotFoundException('Employee not found');
-    const templates = input.type === 'ONBOARDING'
-      ? ['Verify identity and employment records', 'Prepare equipment and workspace', 'Complete policy acknowledgements', 'Schedule manager welcome meeting']
-      : ['Confirm final working date', 'Transfer responsibilities and access', 'Complete exit interview', 'Recover equipment and close access'];
     const targetDate = new Date(input.targetDate);
-    const plan = await this.prisma.lifecyclePlan.create({ data: { organizationId: auth.organizationId, employeeId: employee.id, type: input.type, status: 'IN_PROGRESS', targetDate, tasks: { create: templates.map((title) => ({ organizationId: auth.organizationId, title, dueAt: targetDate, assigneeUserId: auth.userId })) } }, include: { employee: true, tasks: true } });
+    const template=input.templateId?await this.prisma.lifecycleTemplate.findFirst({where:{id:input.templateId,organizationId:auth.organizationId,type:input.type,active:true},include:{tasks:{orderBy:{sortOrder:'asc'}}}}):await this.prisma.lifecycleTemplate.findFirst({where:{organizationId:auth.organizationId,type:input.type,active:true},include:{tasks:{orderBy:{sortOrder:'asc'}}},orderBy:{createdAt:'asc'}});
+    if(input.templateId&&!template)throw new NotFoundException('Active lifecycle template not found');
+    const fallback = input.type === 'ONBOARDING' ? ['Verify identity and employment records', 'Prepare equipment and workspace', 'Complete policy acknowledgements', 'Schedule manager welcome meeting'] : ['Confirm final working date', 'Transfer responsibilities and access', 'Complete exit interview', 'Recover equipment and close access'];
+    const taskDefinitions=template?.tasks.length?template.tasks:fallback.map((title,index)=>({title,description:null,offsetDays:0,sortOrder:index+1}));
+    const plan = await this.prisma.lifecyclePlan.create({ data: { organizationId: auth.organizationId, employeeId: employee.id,templateId:template?.id,type: input.type, status: 'IN_PROGRESS', targetDate, tasks: { create: taskDefinitions.map((task) => {const dueAt=new Date(targetDate);dueAt.setUTCDate(dueAt.getUTCDate()+task.offsetDays);return { organizationId: auth.organizationId, title:task.title,description:task.description,dueAt, assigneeUserId: auth.userId }}) } }, include: { employee: true,template:true, tasks: true } });
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: `${input.type}_PLAN_CREATED`, resourceType: 'LifecyclePlan', resourceId: plan.id, metadata: { employeeId: employee.id } } });
     return plan;
   }

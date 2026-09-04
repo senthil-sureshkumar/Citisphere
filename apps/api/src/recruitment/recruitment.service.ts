@@ -1,7 +1,8 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateApplicationDto, CreateJobDto, UpdateApplicationStageDto } from './recruitment.dto';
+import { ConvertCandidateDto, CreateApplicationDto, CreateJobDto, UpdateApplicationStageDto } from './recruitment.dto';
 
 @Injectable()
 export class RecruitmentService {
@@ -14,7 +15,7 @@ export class RecruitmentService {
   }
   applications(auth: AuthContext) {
     const departmentId = this.departmentScope(auth);
-    return this.prisma.jobApplication.findMany({ where: { organizationId: auth.organizationId, ...(this.canManage(auth) ? {} : departmentId ? { jobOpening: { departmentId } } : { id: '__none__' }) }, include: { candidate: true, jobOpening: { select: { id: true, title: true, departmentId: true } } }, orderBy: { appliedAt: 'desc' } });
+    return this.prisma.jobApplication.findMany({ where: { organizationId: auth.organizationId, ...(this.canManage(auth) ? {} : departmentId ? { jobOpening: { departmentId } } : { id: '__none__' }) }, include: { candidate: true, employee:{select:{id:true,employeeNumber:true,status:true}}, jobOpening: { select: { id: true, title: true, departmentId: true, department: { select: { id: true, name: true } } } } }, orderBy: { appliedAt: 'desc' } });
   }
   async createJob(auth: AuthContext, input: CreateJobDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
@@ -41,5 +42,29 @@ export class RecruitmentService {
     const updated = await this.prisma.jobApplication.update({ where: { id }, data: { stage: input.stage, note: input.note?.trim() || application.note } });
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'APPLICATION_STAGE_CHANGED', resourceType: 'JobApplication', resourceId: id, metadata: { from: application.stage, to: input.stage } } });
     return updated;
+  }
+
+  async convertCandidate(auth:AuthContext,id:string,input:ConvertCandidateDto){
+    if(!this.canManage(auth))throw new ForbiddenException('Organization HR access is required');
+    const application=await this.prisma.jobApplication.findFirst({where:{id,organizationId:auth.organizationId},include:{candidate:true,jobOpening:true}});
+    if(!application)throw new NotFoundException('Application not found');
+    if(application.employeeId)throw new ConflictException('This candidate is already connected to an employee record');
+    if(application.stage!=='OFFER')throw new BadRequestException('Move the candidate to offer before creating an employee record');
+    const departmentId=input.departmentId||application.jobOpening.departmentId;
+    if(!departmentId)throw new BadRequestException('Select a department for the new employee');
+    const [department,manager,existingUser,existingNumber,organization,template,leavePolicies]=await Promise.all([
+      this.prisma.department.findFirst({where:{id:departmentId,organizationId:auth.organizationId}}),
+      input.managerId?this.prisma.employee.findFirst({where:{id:input.managerId,organizationId:auth.organizationId}}):Promise.resolve(null),
+      this.prisma.user.findUnique({where:{organizationId_email:{organizationId:auth.organizationId,email:application.candidate.email}}}),
+      this.prisma.employee.findUnique({where:{organizationId_employeeNumber:{organizationId:auth.organizationId,employeeNumber:input.employeeNumber.trim()}}}),
+      this.prisma.organization.findUnique({where:{id:auth.organizationId},select:{name:true}}),
+      input.templateId?this.prisma.lifecycleTemplate.findFirst({where:{id:input.templateId,organizationId:auth.organizationId,type:'ONBOARDING',active:true},include:{tasks:{orderBy:{sortOrder:'asc'}}}}):this.prisma.lifecycleTemplate.findFirst({where:{organizationId:auth.organizationId,type:'ONBOARDING',active:true},include:{tasks:{orderBy:{sortOrder:'asc'}}},orderBy:{createdAt:'asc'}}),
+      this.prisma.leavePolicy.findMany({where:{organizationId:auth.organizationId,active:true}}),
+    ]);
+    if(!department)throw new NotFoundException('Department not found');if(input.managerId&&!manager)throw new NotFoundException('Manager not found');if(existingUser)throw new ConflictException('An account with this candidate email already exists');if(existingNumber)throw new ConflictException('Employee number is already in use');if(input.templateId&&!template)throw new NotFoundException('Active onboarding template not found');
+    const token=randomBytes(32).toString('base64url');const tokenHash=createHash('sha256').update(token).digest('hex');const startDate=new Date(input.startDate);const webOrigin=(process.env.WEB_ORIGIN??'http://localhost:3000').split(',')[0]!.trim();const activationUrl=`${webOrigin}/activate?token=${token}`;
+    const fallback=['Verify identity and employment records','Prepare equipment and workspace','Complete policy acknowledgements','Schedule manager welcome meeting'];const taskDefinitions=template?.tasks.length?template.tasks:fallback.map((title,index)=>({title,description:null,offsetDays:0,sortOrder:index+1}));
+    const result=await this.prisma.$transaction(async(tx)=>{const user=await tx.user.create({data:{organizationId:auth.organizationId,email:application.candidate.email,status:'INVITED'}});const employee=await tx.employee.create({data:{organizationId:auth.organizationId,userId:user.id,employeeNumber:input.employeeNumber.trim(),firstName:application.candidate.firstName,lastName:application.candidate.lastName,workEmail:application.candidate.email,jobTitle:input.jobTitle?.trim()||application.jobOpening.title,departmentId,managerId:input.managerId||null,status:'PREBOARDING',joinedAt:startDate}});await tx.roleAssignment.create({data:{organizationId:auth.organizationId,userId:user.id,role:'EMPLOYEE',scope:'SELF'}});const invitation=await tx.invitation.create({data:{organizationId:auth.organizationId,email:user.email,tokenHash,role:'EMPLOYEE',scope:'SELF',expiresAt:new Date(Date.now()+72*3_600_000)}});const plan=await tx.lifecyclePlan.create({data:{organizationId:auth.organizationId,employeeId:employee.id,templateId:template?.id,type:'ONBOARDING',status:'IN_PROGRESS',targetDate:startDate,tasks:{create:taskDefinitions.map(task=>{const dueAt=new Date(startDate);dueAt.setUTCDate(dueAt.getUTCDate()+task.offsetDays);return{organizationId:auth.organizationId,title:task.title,description:task.description,dueAt,assigneeUserId:auth.userId}})}}});if(leavePolicies.length)await tx.leaveBalance.createMany({data:leavePolicies.map(policy=>({organizationId:auth.organizationId,employeeId:employee.id,policyId:policy.id,year:startDate.getUTCFullYear(),entitled:policy.annualDays}))});await tx.jobApplication.update({where:{id},data:{stage:'HIRED',employeeId:employee.id,convertedAt:new Date()}});await tx.emailOutbox.create({data:{organizationId:auth.organizationId,recipient:user.email,template:'EMPLOYEE_ACTIVATION',subject:`Welcome to ${organization?.name??auth.organizationSlug} — activate your CitiSphere account`,payload:{firstName:employee.firstName,organizationName:organization?.name??auth.organizationSlug,organizationSlug:auth.organizationSlug,invitationId:invitation.id,activationUrl,expiresInHours:72}}});await tx.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'CANDIDATE_CONVERTED_TO_EMPLOYEE',resourceType:'JobApplication',resourceId:id,metadata:{employeeId:employee.id,planId:plan.id,templateId:template?.id??null}}});return{employee,invitation,plan}});
+    return{...result,activationUrl:process.env.NODE_ENV==='production'?undefined:activationUrl,delivery:'QUEUED'};
   }
 }

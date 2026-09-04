@@ -22,9 +22,10 @@ This repository is separate from the completed prototype. It currently implement
 - HR audit log
 - Employee profile and daily attendance check-in/check-out
 - Permission-aware document upload, download, and persistent file storage
-- Onboarding and offboarding plans with owned, auditable tasks
+- Reusable onboarding/offboarding templates with relative due dates and auditable task progress
 - Durable invitation-email outbox with SMTP delivery, retry handling, and interrupted-job recovery
-- Recruitment job openings and applicant-stage tracking
+- Recruitment job openings, applicant-stage tracking, and transactional candidate-to-employee conversion
+- Connected hiring that creates the employee account, activation invitation, leave balances, and onboarding plan together
 - Performance goals, review cycles, courses, and learning progress
 - Platform operator authentication and transactional company provisioning
 - Subscription records and plan limits
@@ -90,6 +91,8 @@ pnpm --filter @citisphere/worker dev
 ```
 
 Docker Compose includes Mailpit for safe local email testing. Open http://localhost:8025 after inviting an employee to read the real activation email. No external email account is needed locally.
+
+To test connected hiring, sign in as HR, open **Recruitment**, move a candidate to **Offer**, and choose **Hire**. CitiSphere creates the employee record and onboarding plan atomically, then queues the activation email in Mailpit. Reusable playbooks are managed from **Onboarding → Templates** or **Offboarding → Templates**.
 
 For production delivery, copy `.env.example` to `.env`, configure the SMTP credentials supplied by your transactional-email provider, and restart the worker. Never commit real SMTP passwords.
 

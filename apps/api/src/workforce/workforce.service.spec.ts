@@ -18,4 +18,11 @@ describe('WorkforceService attendance', () => {
     const service = new WorkforceService({ attendanceEntry: { findUnique: jest.fn().mockResolvedValue(null) } } as never, {} as never);
     await expect(service.checkOut(auth, {})).rejects.toThrow('Check in before checking out');
   });
+
+  it('protects lifecycle template creation from employee accounts', async () => {
+    const create = jest.fn();
+    const service = new WorkforceService({ lifecycleTemplate: { create } } as never, {} as never);
+    await expect(service.createLifecycleTemplate(auth, { code: 'STANDARD', name: 'Standard', type: 'ONBOARDING', tasks: [{ title: 'Welcome', offsetDays: 0 }] })).rejects.toThrow('Organization HR access is required');
+    expect(create).not.toHaveBeenCalled();
+  });
 });

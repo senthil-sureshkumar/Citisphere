@@ -1,4 +1,5 @@
 import type { AuthContext } from '../auth/auth.types';
+import { BadRequestException } from '@nestjs/common';
 import { RecruitmentService } from './recruitment.service';
 
 const baseAuth: AuthContext = {
@@ -20,5 +21,16 @@ describe('RecruitmentService tenant and role scope', () => {
     const service = new RecruitmentService({ jobOpening: { findMany } } as never);
     await service.jobs({ ...baseAuth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] });
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: 'org' } }));
+  });
+
+  it('refuses to create an employee before the candidate reaches offer', async () => {
+    const transaction = jest.fn();
+    const service = new RecruitmentService({
+      jobApplication: { findFirst: jest.fn().mockResolvedValue({ id: 'application', stage: 'INTERVIEW', employeeId: null, candidate: {}, jobOpening: {} }) },
+      $transaction: transaction,
+    } as never);
+    const hr = { ...baseAuth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
+    await expect(service.convertCandidate(hr, 'application', { employeeNumber: 'EMP-9', startDate: '2026-09-15' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
   });
 });
