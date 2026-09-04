@@ -33,7 +33,12 @@ export class AuthController {
   @Post('sessions/:id/revoke') revokeSession(@Req() request: Request, @Param('id') id: string) { return this.auth.revokeSession(request.auth!.userId, id); }
   @Post('logout') async logout(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
     await this.auth.logout(request.auth!.sessionId);
-    response.clearCookie(process.env.SESSION_COOKIE_NAME ?? 'citisphere_session', { path: '/' });
+    response.clearCookie(process.env.SESSION_COOKIE_NAME ?? 'citisphere_session', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
     return { message: 'Logged out' };
   }
 }

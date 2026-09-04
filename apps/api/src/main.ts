@@ -7,13 +7,30 @@ import express from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
+function assertProductionConfiguration() {
+  if (process.env.NODE_ENV !== 'production') return;
+  const required = ['DATABASE_URL', 'WEB_ORIGIN', 'PLATFORM_TOKEN_SECRET', 'ENGAGEMENT_ANONYMITY_SECRET'];
+  const missing = required.filter((key) => !process.env[key]?.trim());
+  if (missing.length) throw new Error(`Missing required production configuration: ${missing.join(', ')}`);
+  const origins = process.env.WEB_ORIGIN!.split(',').map((item) => item.trim()).filter(Boolean);
+  if (!origins.length || origins.some((origin) => !origin.startsWith('https://'))) throw new Error('WEB_ORIGIN must contain HTTPS origins in production');
+  for (const key of ['PLATFORM_TOKEN_SECRET', 'ENGAGEMENT_ANONYMITY_SECRET']) if (process.env[key]!.length < 32) throw new Error(`${key} must contain at least 32 characters`);
+}
+
 async function bootstrap() {
+  assertProductionConfiguration();
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   app.use(express.json({ limit: '35mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(helmet());
   app.use(cookieParser());
-  app.enableCors({ origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((item) => item.trim()), credentials: true });
+  app.enableCors({
+    origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((item) => item.trim()),
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    maxAge: 86_400,
+  });
   app.setGlobalPrefix('api');
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));

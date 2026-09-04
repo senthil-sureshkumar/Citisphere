@@ -1,11 +1,32 @@
 import type { NextConfig } from 'next';
 
+function contentSecurityPolicy() {
+  const connectSources = ["'self'"];
+  if (process.env.NODE_ENV !== 'production') connectSources.push('http://localhost:4000');
+  try { if (process.env.NEXT_PUBLIC_API_URL) connectSources.push(new URL(process.env.NEXT_PUBLIC_API_URL).origin); } catch { /* Invalid values fail at request time without weakening CSP. */ }
+  return [`default-src 'self'`, `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `img-src 'self' data: blob:`, `font-src 'self' data:`, `style-src 'self' 'unsafe-inline'`, `script-src 'self' 'unsafe-inline'`, `connect-src ${[...new Set(connectSources)].join(' ')}`, process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : ''].filter(Boolean).join('; ');
+}
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@citisphere/ui', '@citisphere/contracts'],
   output: 'standalone',
   async rewrites() {
     const target = process.env.API_PROXY_TARGET;
     return target ? [{ source: '/api/citisphere/:path*', destination: `${target.replace(/\/$/, '')}/:path*` }] : [];
+  },
+  async headers() {
+    const securityHeaders = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+      { key: 'Content-Security-Policy', value: contentSecurityPolicy() },
+    ];
+    if (process.env.NODE_ENV === 'production') securityHeaders.push({ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' });
+    return [{
+      source: '/(.*)',
+      headers: securityHeaders,
+    }];
   },
 };
 

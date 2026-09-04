@@ -32,6 +32,12 @@ Updated: 4 September 2026
 - Controlled policy versions, publishing, employee notifications, and acknowledgement evidence
 - Engagement pulse creation, anonymous one-response enforcement, and minimum-response analytics protection
 - Persistent local document bytes, password recovery, platform tenant provisioning, subscriptions, and controlled payroll workflows
+- Enterprise UI audit pass: calmer BGO Pearl surfaces, stronger typography, consistent focus states, larger controls, responsive shell rules, and reduced decorative motion
+- Accessible skip navigation, current-page navigation state, associated login labels, live status announcements, and branded not-found handling
+- Production metadata, canonical URL support, crawler policy, sitemap, generated application icon, CSP, HSTS, clickjacking protection, referrer policy, and restrictive browser permissions
+- Production startup validation for database, allowed origins, platform token, and engagement anonymity secrets
+- A working ESLint 9 / Next.js 16 configuration with zero warnings, alongside strict TypeScript checks
+- Clear distinction between API-connected workflows, unavailable live data, and local preview-only modules
 
 ## Infrastructure gate
 
@@ -43,9 +49,11 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 
 - Encrypted object storage and signed upload/download URLs for document bytes
 - MFA, SSO, and risk-based authentication
-- Rate limiting, CSRF protection validation, and security review
+- Independent penetration testing, dependency scanning, privacy review, and formal threat modelling
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation, workforce planning, reports, and explainable intelligence releases
 - CI/CD, staging, monitoring, alerting, backups, restore drills, and load testing
+- Decomposition of the remaining prototype-derived single-file workspace and stylesheet into smaller feature modules and design-system primitives
+- Full API replacement for modules explicitly marked as preview-only in the authenticated workspace
 
-Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds.
+Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, and the connected HR surfaces are real; screens labelled “Preview module” still use protected local sample records.

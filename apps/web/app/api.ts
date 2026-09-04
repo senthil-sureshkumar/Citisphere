@@ -29,7 +29,7 @@ export type ApiDashboard = {
   leave?: Array<{ entitled: string; used: string; pending: string; leaveType: { name: string } }>;
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api/citisphere' : 'http://localhost:4000/api/v1');
 type ErrorPayload = { message?: string | string[] };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -75,6 +75,7 @@ function dashboardCompatibility(summary: DashboardSummary): ApiDashboard {
 }
 
 export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
+  void _accessToken;
   if (path.startsWith('/dashboard')) return dashboardCompatibility(await request<DashboardSummary>('/dashboard')) as T;
   if (path === '/notifications') {
     const rows = await request<Array<{ status: string; createdAt: string }>>('/notifications');
