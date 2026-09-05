@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 4 September 2026
+Updated: 5 September 2026
 
 ## Verified now
 
@@ -41,6 +41,9 @@ Updated: 4 September 2026
 - Production startup validation for database, allowed origins, platform token, and engagement anonymity secrets
 - A working ESLint 9 / Next.js 16 configuration with zero warnings, alongside strict TypeScript checks
 - Clear distinction between API-connected workflows, unavailable live data, and local preview-only modules
+- Separate liveness and database-readiness probes, web-container health checks, request correlation IDs, and automatic container restart policies
+- GitHub Actions verification for dependency installation, generation, linting, type checks, tests, production builds, and Compose validation
+- Paired PostgreSQL and document-storage backup/restore scripts with an explicit destructive-restore confirmation gate
 
 ## Infrastructure gate
 
@@ -54,8 +57,8 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 - Independent penetration testing, dependency scanning, privacy review, and formal threat modelling
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
-- CI/CD, staging, monitoring, alerting, backups, restore drills, and load testing
+- Staging promotion, external monitoring/alerting, scheduled off-site backups, restore drills, and load testing
 - Decomposition of the remaining prototype-derived single-file workspace and stylesheet into smaller feature modules and design-system primitives
-- Full API replacement for modules explicitly marked as preview-only in the authenticated workspace
+- Deeper domain workflows and external integrations beyond the delivered connected foundation
 
-Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, and the connected HR surfaces are real; screens labelled “Preview module” still use protected local sample records.
+Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, payroll, benefits, engagement, reporting, email operations, and every authenticated navigation destination are now connected to guarded APIs. The public product demo intentionally remains sample data.

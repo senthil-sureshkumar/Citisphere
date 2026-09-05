@@ -16,6 +16,7 @@
     "db:migrate": "pnpm --filter @citisphere/api db:migrate",
     "db:deploy": "pnpm --filter @citisphere/api db:deploy",
     "db:seed": "pnpm --filter @citisphere/api db:seed",
+    "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/backup.ps1",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   }

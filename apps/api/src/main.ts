@@ -5,6 +5,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
+import { randomUUID } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 
 function assertProductionConfiguration() {
@@ -24,11 +26,18 @@ async function bootstrap() {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(helmet());
   app.use(cookieParser());
+  app.use((request: Request, response: Response, next: NextFunction) => {
+    const supplied = request.header('x-request-id')?.trim();
+    const requestId = supplied && supplied.length <= 128 ? supplied : randomUUID();
+    response.setHeader('x-request-id', requestId);
+    next();
+  });
   app.enableCors({
     origin: (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',').map((item) => item.trim()),
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
+    exposedHeaders: ['X-Request-ID'],
     maxAge: 86_400,
   });
   app.setGlobalPrefix('api');

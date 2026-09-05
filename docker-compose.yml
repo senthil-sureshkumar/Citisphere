@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-citisphere}
       POSTGRES_USER: ${POSTGRES_USER:-citisphere}
@@ -17,6 +18,7 @@ services:
 
   redis:
     image: redis:8-alpine
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
@@ -29,6 +31,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.27
+    restart: unless-stopped
     ports:
       - "8025:8025"
     environment:
@@ -36,6 +39,8 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
 
   api:
+    restart: unless-stopped
+    init: true
     build:
       context: .
       dockerfile: infrastructure/Dockerfile.api
@@ -62,12 +67,14 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/ready"]
       interval: 10s
       timeout: 5s
       retries: 12
 
   web:
+    restart: unless-stopped
+    init: true
     build:
       context: .
       dockerfile: infrastructure/Dockerfile.web
@@ -83,8 +90,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   worker:
+    restart: unless-stopped
+    init: true
     build:
       context: .
       dockerfile: infrastructure/Dockerfile.worker

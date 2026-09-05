@@ -26,6 +26,13 @@ Required secrets and configuration:
 
 The Railway API service can use `infrastructure/railway.api.toml`. Attach PostgreSQL and a persistent document volume before the first deployment.
 
+The API exposes two deliberately small public probes:
+
+- `/api/v1/health` confirms that the process is alive.
+- `/api/v1/ready` confirms that the API can query PostgreSQL and is ready to receive traffic.
+
+Configure the load balancer and container orchestrator to use the readiness endpoint. Every API response also includes an `X-Request-ID` header so an individual failed request can be correlated across proxy and application logs. Set `APP_VERSION` and `APP_COMMIT` from the release pipeline to identify the running build.
+
 ## Worker service
 
 Build with `infrastructure/Dockerfile.worker`. It uses the same `DATABASE_URL`, plus:
@@ -69,3 +76,25 @@ pnpm build
 ```
 
 After deployment, verify `/api/v1/health`, account activation, password recovery, file upload/download, payroll role separation, tenant suspension, and logout. Back up PostgreSQL and the document volume together.
+
+## Local backup and restore
+
+With the Compose stack running, create a paired database and document snapshot from the repository root:
+
+```powershell
+pnpm backup
+```
+
+Snapshots are written beneath the ignored `backups` directory. Keep all three files in a snapshot folder together. Copy production snapshots to encrypted, access-controlled off-site storage and apply a tested retention policy.
+
+Restoring replaces the current database and document storage. Stop user traffic, verify the snapshot path, and run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/restore.ps1 -Snapshot "D:\path\to\citisphere-YYYYMMDD-HHMMSS" -ConfirmRestore
+```
+
+After every restore, recreate the API and worker, check `/api/v1/ready`, sign in with a non-privileged test account, and verify one document download. A backup is not production-ready until a restore drill has succeeded.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` verifies every pull request and every push to `main`. Protect `main` in GitHub and require the **CitiSphere CI / verify** check before merge. Deployment should only consume a commit that passed this workflow; use a separate staging environment before production promotion.
