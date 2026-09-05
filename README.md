@@ -95,6 +95,8 @@ pnpm --filter @citisphere/worker dev
 
 Docker Compose includes Mailpit for safe local email testing. Open http://localhost:8025 after inviting an employee to read the real activation email. No external email account is needed locally.
 
+The local Compose worker is intentionally pinned to Mailpit on port 1025 and waits for the API migration/health check before starting. Production SMTP values are supplied directly to the deployed worker service, not to the local Compose stack.
+
 To test connected hiring, sign in as HR, open **Recruitment**, move a candidate to **Offer**, and choose **Hire**. CitiSphere creates the employee record and onboarding plan atomically, then queues the activation email in Mailpit. Reusable playbooks are managed from **Onboarding → Templates** or **Offboarding → Templates**.
 
 For production delivery, copy `.env.example` to `.env`, configure the SMTP credentials supplied by your transactional-email provider, and restart the worker. Never commit real SMTP passwords.
