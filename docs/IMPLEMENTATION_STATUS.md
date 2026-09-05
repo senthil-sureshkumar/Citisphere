@@ -44,6 +44,11 @@ Updated: 5 September 2026
 - Separate liveness and database-readiness probes, web-container health checks, request correlation IDs, and automatic container restart policies
 - GitHub Actions verification for dependency installation, generation, linting, type checks, tests, production builds, and Compose validation
 - Paired PostgreSQL and document-storage backup/restore scripts with an explicit destructive-restore confirmation gate
+- Backup SHA-256 manifests, local retention, daily Task Scheduler setup, and a non-destructive isolated database restore drill
+- Protected Prometheus metrics, structured failure responses, request correlation, optional Prometheus/Grafana monitoring, and actionable baseline alerts
+- Automated role acceptance smoke tests, load thresholds, formal employee/HR/executive UAT scenarios, an alpha release gate, a threat model, and a privacy-review workbook
+- GitHub dependency auditing, CodeQL, secret scanning, Trivy scanning, Dependabot, and verified non-publishing alpha container builds
+- Installable alpha web metadata plus consistent loading and recoverable route-error states
 
 ## Infrastructure gate
 
@@ -53,12 +58,12 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 
 ## Still required before public production
 
-- Enterprise SSO (OIDC/SAML), identity-provider lifecycle management, and risk-based authentication beyond the delivered email verification and lockout controls
+- Enterprise SSO (OIDC/SAML), identity-provider lifecycle management, and risk-based authentication beyond the delivered email verification and lockout controls; this remains an external-provider beta gate
 - Independent penetration testing, dependency scanning, privacy review, and formal threat modelling
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
-- Staging promotion, external monitoring/alerting, scheduled off-site backups, restore drills, and load testing
+- Provisioning the real staging/production environments, external alert destinations, encrypted off-site backup ownership, and organization-specific load baselines
 - Decomposition of the remaining prototype-derived single-file workspace and stylesheet into smaller feature modules and design-system primitives
 - Deeper domain workflows and external integrations beyond the delivered connected foundation
 
-Do not describe this repository as the complete CitiSphere product yet. It is a production-oriented Core HR and employee lifecycle foundation with verified builds. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, payroll, benefits, engagement, reporting, email operations, and every authenticated navigation destination are now connected to guarded APIs. The public product demo intentionally remains sample data.
+Do not describe this repository as a general-availability CitiSphere product yet. It is `0.2.0-alpha.1`: a production-oriented Core HR and employee-lifecycle build prepared for controlled staging and role-based acceptance. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, payroll, benefits, engagement, reporting, email operations, and every authenticated navigation destination are connected to guarded APIs. Human UAT, independent security/privacy approval, real provider configuration, and enterprise SSO certification remain external release gates. The public product demo intentionally remains sample data.

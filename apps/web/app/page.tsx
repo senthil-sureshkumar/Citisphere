@@ -19,7 +19,7 @@ const modules = [
     { name: 'Engagement', copy: 'Turn responsible employee listening into practical action.', tone: 'blue', icon: HeartPulse },
     { name: 'Workforce Intelligence', copy: 'Give leaders permission-aware signals, forecasts and decisions.', tone: 'orange', icon: Sparkles },
 ];
-function Logo() { return <span className="brand"><i className="brand-mark" aria-hidden="true"/><b>Citi<span>Sphere</span></b></span>; }
+function Logo() { return <span className="brand"><i className="brand-mark" aria-hidden="true"/><b>Citi<span>Sphere</span></b><small className="release-badge">Alpha</small></span>; }
 function ProductPreview({ onOpen }: {
     onOpen: () => void;
 }) {

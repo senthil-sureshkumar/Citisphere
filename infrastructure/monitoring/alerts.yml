@@ -1,0 +1,27 @@
+groups:
+  - name: citisphere-alpha
+    rules:
+      - alert: CitiSphereApiUnavailable
+        expr: up{job="citisphere-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: CitiSphere API metrics endpoint is unavailable
+          description: The API has not been scrapeable for two minutes.
+      - alert: CitiSphereDatabaseUnavailable
+        expr: citisphere_dependency_up{name="database"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: CitiSphere cannot reach PostgreSQL
+          description: The latest database readiness check failed.
+      - alert: CitiSphereElevatedServerErrors
+        expr: sum(rate(citisphere_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(citisphere_http_requests_total[5m])), 0.001) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: CitiSphere server error rate is above 2%
+          description: Investigate request IDs in API and proxy logs.

@@ -1,5 +1,7 @@
 param(
-  [string]$Destination = (Join-Path $PSScriptRoot '..\..\backups')
+  [string]$Destination = (Join-Path $PSScriptRoot '..\..\backups'),
+  [ValidateRange(1, 3650)]
+  [int]$RetentionDays = 14
 )
 
 $ErrorActionPreference = 'Stop'
@@ -7,6 +9,13 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $backupRoot = [System.IO.Path]::GetFullPath($Destination)
 $timestamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $snapshot = Join-Path $backupRoot "citisphere-$timestamp"
+
+function Get-Sha256([string]$Path) {
+  $stream = [System.IO.File]::OpenRead($Path)
+  $algorithm = [System.Security.Cryptography.SHA256]::Create()
+  try { return ([System.BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+  finally { $algorithm.Dispose(); $stream.Dispose() }
+}
 
 New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
 Push-Location $repositoryRoot
@@ -30,13 +39,23 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Could not copy the document backup from the container.' }
   docker compose exec -T api rm -f /tmp/citisphere-documents.tar.gz
 
+  $databaseHash = Get-Sha256 $databaseFile
+  $documentsHash = Get-Sha256 $documentsFile
   @{
     createdAt = (Get-Date).ToUniversalTime().ToString('o')
     database = 'database.dump'
+    databaseSha256 = $databaseHash
     documents = 'documents.tar.gz'
+    documentsSha256 = $documentsHash
+    retentionDays = $RetentionDays
     note = 'Restore PostgreSQL and document storage from the same snapshot.'
   } | ConvertTo-Json | Set-Content (Join-Path $snapshot 'manifest.json')
+  $cutoff = (Get-Date).AddDays(-$RetentionDays)
+  Get-ChildItem $backupRoot -Directory -Filter 'citisphere-*' | Where-Object { $_.LastWriteTime -lt $cutoff } | Remove-Item -Recurse -Force
   Write-Host "Backup completed: $snapshot"
+} catch {
+  if (Test-Path $snapshot) { Remove-Item $snapshot -Recurse -Force }
+  throw
 } finally {
   Pop-Location
 }

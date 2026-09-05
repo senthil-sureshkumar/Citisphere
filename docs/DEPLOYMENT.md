@@ -1,4 +1,6 @@
-# CitiSphere production deployment
+# CitiSphere alpha deployment reference
+
+For a complete beginner-friendly deployment sequence, use `docs/DEPLOY_ALPHA_STEP_BY_STEP.md`. This file is the concise engineering reference.
 
 CitiSphere is deployed as three application services plus PostgreSQL and Redis. Do not run the development seed in production.
 
@@ -17,6 +19,7 @@ Required secrets and configuration:
 - `PLATFORM_ADMIN_PASSWORD` — a unique long password stored only in the host secret manager
 - `PLATFORM_TOKEN_SECRET` — at least 32 random characters
 - `ENGAGEMENT_ANONYMITY_SECRET` — a different secret of at least 32 random characters, used only to pseudonymize pulse respondents
+- `METRICS_TOKEN` — another independent secret of at least 32 random characters used as the bearer token for `/api/v1/metrics`
 - `STORAGE_DRIVER=s3` — required for production document storage
 - `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
 - `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE` when using an S3-compatible provider
@@ -30,6 +33,7 @@ The API exposes two deliberately small public probes:
 
 - `/api/v1/health` confirms that the process is alive.
 - `/api/v1/ready` confirms that the API can query PostgreSQL and is ready to receive traffic.
+- `/api/v1/metrics` exposes low-cardinality Prometheus operational metrics and requires `Authorization: Bearer <METRICS_TOKEN>` in production.
 
 Configure the load balancer and container orchestrator to use the readiness endpoint. Every API response also includes an `X-Request-ID` header so an individual failed request can be correlated across proxy and application logs. Set `APP_VERSION` and `APP_COMMIT` from the release pipeline to identify the running build.
 
@@ -98,3 +102,5 @@ After every restore, recreate the API and worker, check `/api/v1/ready`, sign in
 ## Continuous integration
 
 `.github/workflows/ci.yml` verifies every pull request and every push to `main`. Protect `main` in GitHub and require the **CitiSphere CI / verify** check before merge. Deployment should only consume a commit that passed this workflow; use a separate staging environment before production promotion.
+
+`.github/workflows/security.yml` adds dependency auditing, CodeQL, secret scanning and Trivy filesystem scanning. `.github/workflows/alpha-release.yml` repeats verification and builds every application container for an approved alpha tag without publishing any image or deploying externally.

@@ -28,6 +28,7 @@ import { OrganizationModule } from './organization/organization.module';
 import { BenefitsModule } from './benefits/benefits.module';
 import { InsightsModule } from './insights/insights.module';
 import { EmailOperationsModule } from './email-operations/email-operations.module';
+import { OperationsService } from './operations/operations.service';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { EmailOperationsModule } from './email-operations/email-operations.modul
   ],
   controllers: [AppController],
   providers: [
+    OperationsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: SessionGuard },

@@ -1,6 +1,6 @@
 {
   "name": "citisphere",
-  "version": "0.1.0",
+  "version": "0.2.0-alpha.1",
   "private": true,
   "packageManager": "pnpm@11.19.0",
   "engines": { "node": ">=22.18.0" },
@@ -17,6 +17,10 @@
     "db:deploy": "pnpm --filter @citisphere/api db:deploy",
     "db:seed": "pnpm --filter @citisphere/api db:seed",
     "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/backup.ps1",
+    "restore:drill": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/restore-drill.ps1",
+    "load:test": "node infrastructure/scripts/load-test.mjs",
+    "uat": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/uat.ps1",
+    "release:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-alpha.ps1",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   }

@@ -1,6 +1,6 @@
 # CitiSphere
 
-CitiSphere is a production-oriented, multi-company people operations and workforce intelligence platform.
+CitiSphere `0.2.0-alpha.1` is a production-oriented, multi-company people operations and workforce intelligence platform prepared for controlled role-based acceptance testing.
 
 This repository is separate from the completed prototype. It currently implements the verified production foundation and connected people-workflow releases:
 
@@ -38,6 +38,8 @@ This repository is separate from the completed prototype. It currently implement
 - Privacy-threshold engagement pulses with anonymous response storage and protected analytics
 - Role-aware BGO Pearl workspace with live people, organization structure, profile, and company settings screens
 - Next.js web, NestJS API, PostgreSQL, Redis worker foundation, Prisma migrations, and Docker Compose
+- Protected Prometheus metrics, structured request IDs, optional local Grafana/Prometheus monitoring, security scanning, load thresholds, backup checksums, and isolated restore drills
+- Employee, HR, and executive acceptance smoke tests plus a formal human UAT workbook
 
 ## Requirements
 
@@ -101,7 +103,7 @@ To test connected hiring, sign in as HR, open **Recruitment**, move a candidate 
 
 For production delivery, copy `.env.example` to `.env`, configure the SMTP credentials supplied by your transactional-email provider, and restart the worker. Never commit real SMTP passwords.
 
-For production hosting, secrets, persistent document storage and same-origin API proxying, follow [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+For a beginner-friendly staging and production walkthrough, follow [docs/DEPLOY_ALPHA_STEP_BY_STEP.md](./docs/DEPLOY_ALPHA_STEP_BY_STEP.md). The shorter infrastructure reference remains in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
 ## Fictional development accounts
 
@@ -124,6 +126,20 @@ pnpm typecheck
 pnpm build
 pnpm test
 ```
+
+Complete alpha release verification:
+
+```powershell
+$env:CITISPHERE_UAT_PASSWORD = 'CitiSphere2026!'
+pnpm release:verify
+```
+
+Release governance:
+
+- [Alpha release gate](./docs/ALPHA_RELEASE.md)
+- [Role-based UAT](./docs/UAT.md)
+- [Threat model](./docs/THREAT_MODEL.md)
+- [Privacy review](./docs/PRIVACY_REVIEW.md)
 
 ## Repository
 
