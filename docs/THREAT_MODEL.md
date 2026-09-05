@@ -35,4 +35,4 @@
 
 ## Release rule
 
-Revisit this model when adding SSO, billing, payroll-provider synchronization, mobile clients, AI-generated decisions, or new categories of sensitive data. An external penetration test and organization-specific privacy review remain mandatory before public production.
+Revisit this model when adding SSO, billing, payroll-provider synchronization, mobile clients, automated decision support, or new categories of sensitive data. An external penetration test and organization-specific privacy review remain mandatory before public production.

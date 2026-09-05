@@ -63,7 +63,7 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
 - Provisioning the real staging/production environments, external alert destinations, encrypted off-site backup ownership, and organization-specific load baselines
-- Decomposition of the remaining prototype-derived single-file workspace and stylesheet into smaller feature modules and design-system primitives
+- Decomposition of the remaining large workspace and stylesheet into smaller feature modules and design-system primitives
 - Deeper domain workflows and external integrations beyond the delivered connected foundation
 
 Do not describe this repository as a general-availability CitiSphere product yet. It is `0.2.0-alpha.1`: a production-oriented Core HR and employee-lifecycle build prepared for controlled staging and role-based acceptance. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, payroll, benefits, engagement, reporting, email operations, and every authenticated navigation destination are connected to guarded APIs. Human UAT, independent security/privacy approval, real provider configuration, and enterprise SSO certification remain external release gates. The public product demo intentionally remains sample data.

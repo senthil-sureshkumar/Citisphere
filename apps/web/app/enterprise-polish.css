@@ -63,3 +63,22 @@
 .route-loading>section{display:grid;justify-items:center;text-align:center}.route-loading>section>i{width:54px;height:54px;border:5px solid rgba(93,120,201,.16);border-top-color:var(--blue);border-radius:50%;animation:alpha-spin .85s linear infinite}.route-loading>section>div{width:100%;display:grid;gap:10px;margin:28px 0}.route-loading>section>div span{height:12px;border-radius:999px;background:linear-gradient(90deg,var(--paper-soft),#fff,var(--paper-soft));background-size:200% 100%;animation:alpha-shimmer 1.4s ease infinite}.route-loading>section>div span:nth-child(2){width:82%}.route-loading>section>div span:nth-child(3){width:64%}.route-loading p{margin:0;color:var(--muted);font-size:15px;font-weight:700}
 @keyframes alpha-spin{to{transform:rotate(360deg)}}@keyframes alpha-shimmer{to{background-position:-200% 0}}
 @media(max-width:560px){.brand .release-badge{font-size:10px;padding:0 6px}.route-error a{display:flex;margin:18px 0 0}}
+
+/* Marketing surface: clear feature hierarchy and consistent BGO Pearl rhythm. */
+.platform{padding-block:clamp(88px,9vw,132px)}
+.platform-heading{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.7fr);align-items:end;gap:clamp(28px,6vw,84px);padding-bottom:32px;border-bottom:1px solid var(--line)}
+.platform-heading h2{max-width:720px;margin-bottom:0}
+.platform-heading .section-lead{max-width:520px;margin:0;font-size:1rem;line-height:1.7}
+.module-grid.expanded-modules{margin-top:32px;gap:16px}
+.module-card{min-height:390px;padding:24px}
+.module-card .module-card-head{align-items:center}
+.module-card .module-card-head>small{display:grid;place-items:center;width:32px;height:32px;border:1px solid var(--line);border-radius:999px;color:var(--text-muted);font-size:.75rem;font-weight:750}
+.module-card h3{margin:34px 0 10px;font-size:1.25rem;line-height:1.25}
+.module-card>p{min-height:72px;margin:0;color:var(--text-secondary)}
+.module-card ul{display:grid;gap:9px;margin:20px 0 24px;padding:18px 0 0;border-top:1px solid var(--line);list-style:none}
+.module-card li{display:flex;align-items:flex-start;gap:9px;color:var(--text-secondary);font-size:.8125rem;line-height:1.45}
+.module-card li svg{flex:0 0 auto;margin-top:2px;color:var(--green);stroke-width:2.4}
+.module-card>button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:42px;padding:0 2px;border-top:1px solid transparent;font-weight:750}
+.module-card>button span{transition:transform .18s ease}
+.module-card>button:hover span{transform:translateX(4px)}
+@media(max-width:900px){.platform-heading{grid-template-columns:1fr;align-items:start}.platform-heading .section-lead{max-width:680px}.module-card>p{min-height:auto}}

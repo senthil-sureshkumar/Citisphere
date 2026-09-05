@@ -2,7 +2,7 @@
 
 Status: Product definition draft 1  
 Workspace: `D:\Projects\Citisphere`  
-Prototype status: frozen demonstration reference, not production source code
+Release status: controlled alpha, not approved for general availability
 
 ## 1. Vision
 
@@ -34,7 +34,7 @@ CitiSphere is a multi-company people operations and workforce intelligence platf
 - One source of truth for people, jobs, teams, employment, and compensation.
 - Important changes retain effective dates, history, actor, reason, before, and after.
 - Analytics show formula, source, scope, freshness, and data quality.
-- AI suggests; humans approve sensitive decisions.
+- Automation may assist; accountable people approve sensitive decisions.
 - Accessibility, responsiveness, error handling, and auditability are acceptance criteria.
 
 ## 5. Users and access
@@ -133,11 +133,11 @@ Surveys with anonymity thresholds, action plans, compensation bands/reviews, pay
 
 SSO/SCIM, public APIs/webhooks, integration marketplace, regional packs, mobile/PWA after workflow validation, statutory payroll with specialists, and permission-aware cited AI assistance.
 
-## 8. Improvements over the prototype
+## 8. Product and engineering improvements
 
 ### Product and UX
 
-- Real tenant users and assignments replace demo personas.
+- Real tenant users and assignments replace sample-only access.
 - Separate company administration, HR work, and platform operations.
 - Replace generic popups with domain workflows and explicit outcomes.
 - Add configurable states, approvals, reasons, ownership, due dates, SLAs, and histories.
