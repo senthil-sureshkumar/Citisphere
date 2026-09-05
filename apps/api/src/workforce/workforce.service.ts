@@ -76,6 +76,13 @@ export class WorkforceService {
     return { document, content: await this.storage.read(document.storageKey) };
   }
 
+  async documentDownloadUrl(auth: AuthContext, id: string) {
+    const employeeIds = (await this.prisma.employee.findMany({ where: this.scopedEmployeeWhere(auth), select: { id: true } })).map((item) => item.id);
+    const document = await this.prisma.employeeDocument.findFirst({ where: { id, organizationId: auth.organizationId, employeeId: { in: employeeIds } } });
+    if (!document) throw new NotFoundException('Document not found');
+    return { url: await this.storage.downloadUrl(document.storageKey), expiresInSeconds: 300 };
+  }
+
   lifecyclePlans(auth: AuthContext) {
     return this.prisma.lifecyclePlan.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployeeWhere(auth) }, include: { template: { select: { id: true, name: true } }, employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } }, tasks: { include: { assignee: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } } }, orderBy: { dueAt: 'asc' } } }, orderBy: { targetDate: 'asc' } });
   }

@@ -9,7 +9,10 @@ Updated: 4 September 2026
 - Employee, HR, and department executive access
 - Tenant-scoped invitations with individual creation, CSV import, expiry, resend throttling, revocation, audit history, and delivery state
 - Single-use activation, password recovery, password change, active-device review, and remote session revocation
-- Durable invitation email outbox with retrying SMTP worker, interrupted-job recovery, and a local Mailpit inbox
+- Durable production email outbox for invitations, password resets, sign-in verification and security notices, with exponential retries, interrupted-job recovery, HR delivery operations, SMTP verification, and a local Mailpit inbox
+- Optional email sign-in verification, brute-force lockout, device/session management, and security audit events
+- S3-compatible production document storage with presigned downloads and server-side encryption; local storage remains available for Docker development
+- Live benefit plans and employee enrollments, plus scope-aware workforce insights and CSV reporting
 - Live employee directory, detailed records, private contact self-service, and HR record maintenance
 - Effective-dated, reason-backed employee change history and audit events
 - Company identity/regional settings and live department, team, and location administration
@@ -41,17 +44,16 @@ Updated: 4 September 2026
 
 ## Infrastructure gate
 
-The Docker Compose stack contains PostgreSQL, Redis, API, web, worker, and Mailpit services. Mailpit receives real application emails locally; a transactional SMTP provider is required for production delivery. All committed Prisma migrations must be applied before starting the new API build.
+The Docker Compose stack contains PostgreSQL, Redis, API, web, worker, and Mailpit services. Mailpit receives real application emails locally. Production requires a transactional SMTP provider and S3-compatible object storage. All committed Prisma migrations must be applied before starting the new API build.
 
 The source is now tracked in a local Git repository on `main`. Initial baseline commit: `a21c889`.
 
 ## Still required before public production
 
-- Encrypted object storage and signed upload/download URLs for document bytes
-- MFA, SSO, and risk-based authentication
+- Enterprise SSO (OIDC/SAML), identity-provider lifecycle management, and risk-based authentication beyond the delivered email verification and lockout controls
 - Independent penetration testing, dependency scanning, privacy review, and formal threat modelling
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
-- Advanced compensation, workforce planning, reports, and explainable intelligence releases
+- Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
 - CI/CD, staging, monitoring, alerting, backups, restore drills, and load testing
 - Decomposition of the remaining prototype-derived single-file workspace and stylesheet into smaller feature modules and design-system primitives
 - Full API replacement for modules explicitly marked as preview-only in the authenticated workspace

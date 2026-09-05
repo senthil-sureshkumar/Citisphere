@@ -18,6 +18,7 @@ export class WorkforceController {
   @Post('documents') createDocument(@Req() request: Request, @Body() input: CreateDocumentDto) { return this.workforce.createDocument(request.auth!, input); }
   @Delete('documents/:id') deleteDocument(@Req() request: Request, @Param('id') id: string) { return this.workforce.deleteDocument(request.auth!, id); }
   @Get('documents/:id/content') async documentContent(@Req() request: Request, @Res({ passthrough: true }) response: Response, @Param('id') id: string) { const result = await this.workforce.documentContent(request.auth!, id); response.setHeader('Content-Type', result.document.contentType); response.setHeader('Content-Disposition', `attachment; filename="${result.document.fileName.replace(/["\\\r\n]/g, '_')}"`); response.setHeader('Content-Length', result.content.length); return new StreamableFile(result.content); }
+  @Get('documents/:id/download-url') documentDownloadUrl(@Req() request: Request, @Param('id') id: string) { return this.workforce.documentDownloadUrl(request.auth!, id); }
   @Get('lifecycle/plans') plans(@Req() request: Request) { return this.workforce.lifecyclePlans(request.auth!); }
   @Get('lifecycle/templates') templates(@Req() request: Request) { return this.workforce.lifecycleTemplates(request.auth!); }
   @Roles(RoleCode.HR) @Post('lifecycle/templates') createTemplate(@Req() request: Request, @Body() input: CreateLifecycleTemplateDto) { return this.workforce.createLifecycleTemplate(request.auth!, input); }

@@ -25,12 +25,15 @@ import { ServiceRequestsModule } from './service-requests/service-requests.modul
 import { PoliciesModule } from './policies/policies.module';
 import { EngagementModule } from './engagement/engagement.module';
 import { OrganizationModule } from './organization/organization.module';
+import { BenefitsModule } from './benefits/benefits.module';
+import { InsightsModule } from './insights/insights.module';
+import { EmailOperationsModule } from './email-operations/email-operations.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
     PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
-    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule, OrganizationModule,
+    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule, OrganizationModule, BenefitsModule, InsightsModule, EmailOperationsModule,
   ],
   controllers: [AppController],
   providers: [

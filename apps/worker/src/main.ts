@@ -22,6 +22,10 @@ const transporter = smtpConfigured ? nodemailer.createTransport({
   auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
 }) : null;
 
+if (process.env.NODE_ENV === 'production' && !smtpConfigured) {
+  throw new Error('Production email delivery requires SMTP_HOST and SMTP_FROM');
+}
+
 function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]!);
 }
@@ -42,13 +46,25 @@ function renderEmail(row: OutboxRow) {
       html: `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><h1 style="font-size:30px">Reset your password</h1><p>Hello ${firstName},</p><p>We received a password reset request for your ${escapeHtml(row.payload.organizationName ?? '')} CitiSphere account.</p><p><a href="${resetUrl}" style="display:inline-block;padding:13px 20px;border-radius:12px;background:#647fd2;color:#fff;text-decoration:none;font-weight:700">Create new password</a></p><p style="color:#6e7772;font-size:13px">This link expires in ${escapeHtml(row.payload.expiresInMinutes ?? 30)} minutes and can be used once. Ignore this message if you did not request it.</p></div>`,
     };
   }
+  if (row.template === 'LOGIN_VERIFICATION') {
+    return {
+      text: `Hello ${String(row.payload.firstName ?? '')}, your CitiSphere verification code is ${String(row.payload.code ?? '')}. It expires in ${String(row.payload.expiresInMinutes ?? 10)} minutes.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><p style="color:#647fd2;font-weight:700;letter-spacing:.08em">CITISPHERE SECURITY</p><h1 style="font-size:28px">Confirm your sign-in</h1><p>Hello ${firstName},</p><p>Use this one-time code to finish signing in to ${escapeHtml(row.payload.organizationName ?? 'your company')}.</p><p style="font-size:32px;letter-spacing:.25em;font-weight:800;padding:18px 20px;background:#f2f5f2;border-radius:12px;text-align:center">${escapeHtml(row.payload.code)}</p><p style="color:#6e7772;font-size:13px">The code expires in ${escapeHtml(row.payload.expiresInMinutes ?? 10)} minutes. Never share it with anyone.</p></div>`,
+    };
+  }
+  if (row.template === 'SECURITY_NOTICE') {
+    return {
+      text: `Hello ${String(row.payload.firstName ?? '')}, ${String(row.payload.action ?? 'Your CitiSphere security settings changed.')}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><p style="color:#647fd2;font-weight:700;letter-spacing:.08em">CITISPHERE SECURITY</p><h1 style="font-size:28px">Security setting changed</h1><p>Hello ${firstName},</p><p>${escapeHtml(row.payload.action)}</p><p style="color:#6e7772;font-size:13px">If you did not make this change, reset your password and contact your People Operations team immediately.</p></div>`,
+    };
+  }
   throw new Error(`Unsupported email template: ${row.template}`);
 }
 
 async function claimEmail(client: PoolClient) {
   await client.query('BEGIN');
   await client.query(`UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`);
-  const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' ORDER BY "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
+  const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW() ORDER BY "nextAttemptAt" ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
   const row = result.rows[0];
   if (!row) { await client.query('COMMIT'); return null; }
   await client.query(`UPDATE "EmailOutbox" SET "status" = 'PROCESSING', "attempts" = "attempts" + 1, "updatedAt" = NOW() WHERE "id" = $1`, [row.id]);
@@ -64,14 +80,15 @@ async function processEmailOutbox() {
     row = await claimEmail(client);
     if (!row) return;
     const content = renderEmail(row);
-    await transporter.sendMail({ from: process.env.SMTP_FROM, to: row.recipient, subject: row.subject, ...content });
-    await pool.query(`UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [row.id]);
+    const result = await transporter.sendMail({ from: process.env.SMTP_FROM, to: row.recipient, subject: row.subject, ...content });
+    await pool.query(`UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [row.id, result.messageId || null]);
     console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, recipient: row.recipient }));
   } catch (error) {
     if (row) {
       const message = error instanceof Error ? error.message : 'Unknown email delivery error';
       const nextStatus = row.attempts + 1 >= 5 ? 'FAILED' : 'PENDING';
-      await pool.query(`UPDATE "EmailOutbox" SET "status" = $2::"EmailStatus", "lastError" = $3, "updatedAt" = NOW() WHERE "id" = $1`, [row.id, nextStatus, message.slice(0, 1000)]);
+      const delayMinutes = Math.min(60, 2 ** Math.min(row.attempts, 5));
+      await pool.query(`UPDATE "EmailOutbox" SET "status" = $2::"EmailStatus", "lastError" = $3, "nextAttemptAt" = NOW() + ($4 * INTERVAL '1 minute'), "updatedAt" = NOW() WHERE "id" = $1`, [row.id, nextStatus, message.slice(0, 1000), delayMinutes]);
       console.error(JSON.stringify({ event: 'email.failed', outboxId: row.id, message }));
     } else {
       console.error(JSON.stringify({ event: 'outbox.failed', message: error instanceof Error ? error.message : String(error) }));
@@ -84,7 +101,7 @@ async function processEmailOutbox() {
 async function drainEmailOutbox() {
   if (!transporter) return;
   for (let count = 0; count < 20; count += 1) {
-    const pending = await pool.query<{ count: string }>(`SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING'`);
+    const pending = await pool.query<{ count: string }>(`SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW()`);
     if (Number(pending.rows[0]?.count ?? 0) === 0) return;
     await processEmailOutbox();
   }
@@ -110,4 +127,5 @@ async function shutdown() {
 }
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
+if (transporter) void transporter.verify().then(() => console.log(JSON.stringify({ event: 'email.provider.ready', provider: 'smtp' }))).catch((error) => console.error(JSON.stringify({ event: 'email.provider.failed', provider: 'smtp', message: error instanceof Error ? error.message : String(error) })));
 console.log(JSON.stringify({ service: 'citisphere-worker', status: 'ready', emailDelivery: smtpConfigured ? 'smtp' : 'disabled-until-smtp-configured' }));

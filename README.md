@@ -23,7 +23,10 @@ This repository is separate from the completed prototype. It currently implement
 - Employee profile and daily attendance check-in/check-out
 - Permission-aware document upload, download, and persistent file storage
 - Reusable onboarding/offboarding templates with relative due dates and auditable task progress
-- Durable invitation-email outbox with SMTP delivery, retry handling, and interrupted-job recovery
+- Durable production email outbox for invitations, password resets, sign-in codes and security notices, with SMTP delivery, exponential retries, interrupted-job recovery, and HR delivery operations
+- Optional email sign-in verification, login lockout protection, password changes, and signed-in device management
+- S3-compatible production document storage with server-side encryption and presigned downloads
+- Benefit-plan administration, employee enrollments, scope-aware workforce insights, and CSV reporting
 - Recruitment job openings, applicant-stage tracking, and transactional candidate-to-employee conversion
 - Connected hiring that creates the employee account, activation invitation, leave balances, and onboarding plan together
 - Performance goals, review cycles, courses, and learning progress

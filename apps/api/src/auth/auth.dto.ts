@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, Length, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsNotEmpty, IsString, Length, Matches, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsString() @IsNotEmpty() organizationSlug!: string;
@@ -24,4 +24,14 @@ export class ResetPasswordDto {
 export class ChangePasswordDto {
   @IsString() @MinLength(10) currentPassword!: string;
   @IsString() @MinLength(12) newPassword!: string;
+}
+
+export class VerifyMfaDto {
+  @IsString() @Length(32, 200) challengeToken!: string;
+  @IsString() @Matches(/^\d{6}$/) code!: string;
+}
+
+export class MfaPreferenceDto {
+  @IsBoolean() enabled!: boolean;
+  @IsString() @MinLength(10) currentPassword!: string;
 }

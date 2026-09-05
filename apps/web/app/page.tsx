@@ -2,7 +2,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Award, BarChart3, BriefcaseBusiness, Building2, Check, CheckCircle2, ChevronDown, Clock3, CreditCard, Eye, EyeOff, HeartPulse, History, LayoutDashboard, LockKeyhole, Mail, ShieldCheck, Sparkles, Trash2, TrendingUp, User, UserPlus, UserSearch, UsersRound, WalletCards, X } from 'lucide-react';
-import { ApiSession, apiActivate, apiForgotPassword, apiInvitation, apiLogin, apiRequest, apiResetPassword, restoreSession, storeSession } from './api';
+import { ApiSession, apiActivate, apiForgotPassword, apiInvitation, apiLogin, apiRequest, apiResetPassword, apiVerifyMfa, restoreSession, storeSession } from './api';
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
 
@@ -58,13 +58,14 @@ function Login({ onBack, onEnter, onDemo, onPlatform }: {
     const [remember, setRemember] = useState(true);
     const [message, setMessage] = useState('');
     const [loading, setLoading] = useState(false);
+    const [challenge, setChallenge] = useState('');
+    const [verificationCode, setVerificationCode] = useState('');
     useEffect(() => { document.body.dataset.citisphereEnvironment = isDevelopment ? 'development' : 'production'; return () => { delete document.body.dataset.citisphereEnvironment; }; }, []);
     useEffect(() => { const saved = window.localStorage.getItem('citisphere-remembered-email'); const savedOrganization=window.localStorage.getItem('citisphere-organization-slug'); if (saved||savedOrganization) {
         const timer = window.setTimeout(() => {if(saved)setEmail(saved);if(savedOrganization)setOrganizationSlug(savedOrganization)}, 0);
         return () => window.clearTimeout(timer);
     } }, []);
-    async function submit(event: FormEvent) { event.preventDefault(); const normalized = email.trim().toLowerCase(); setLoading(true); setMessage(''); try {
-        const session = await apiLogin(normalized, password, organizationSlug.trim().toLowerCase());
+    function enterSession(session: ApiSession, normalized: string) {
         const assignment = session.user.assignments.find(item=>item.role==='HR') ?? session.user.assignments.find(item=>item.role==='EXECUTIVE') ?? session.user.assignments[0];
         const nextRole = assignment?.role === 'HR' ? 'HR' : assignment?.role === 'EXECUTIVE' ? 'Executive' : 'Employee';
         const nextPersona = assignment?.executivePosition === 'DEPARTMENT_HEAD' ? 'Department Head' : assignment?.executivePosition ?? 'CEO';
@@ -72,8 +73,15 @@ function Login({ onBack, onEnter, onDemo, onPlatform }: {
         else window.localStorage.removeItem('citisphere-remembered-email');
         window.localStorage.setItem('citisphere-organization-slug',organizationSlug.trim().toLowerCase());
         storeSession(session, remember); onEnter(nextRole, nextPersona, session);
+    }
+    async function submit(event: FormEvent) { event.preventDefault(); const normalized = email.trim().toLowerCase(); setLoading(true); setMessage(''); try {
+        if (challenge) { enterSession(await apiVerifyMfa(challenge, verificationCode), normalized); return; }
+        const result = await apiLogin(normalized, password, organizationSlug.trim().toLowerCase());
+        if ('mfaRequired' in result) { setChallenge(result.challengeToken); setMessage('A six-digit verification code was sent to your work email.'); setLoading(false); return; }
+        enterSession(result, normalized);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to connect to CitiSphere.'); setLoading(false); } }
     async function recover() { if(!email.includes('@')){setMessage('Enter your work email first.');return} try{const result=await apiForgotPassword(organizationSlug.trim().toLowerCase(),email.trim().toLowerCase());setMessage(result.message)}catch(error){setMessage(error instanceof Error?error.message:'Unable to request a reset link.')} }
+    if (challenge) return <main className="login-view signin-view"><button className="back-home" onClick={()=>{setChallenge('');setVerificationCode('');setMessage('')}}>← Back to login</button><section className="login-story signin-story"><Logo/><div><p className="eyebrow">Email verification</p><h1>One more step.<br/>Confirm it’s you.</h1><p>A short-lived code protects your workspace even when a password is exposed.</p></div></section><section className="login-panel auth-login"><div><div className="login-panel-mark"><span><ShieldCheck size={20}/></span><div><b>Two-step verification</b><small>{email}</small></div></div><p className="eyebrow">Secure sign-in</p><h2>Enter your verification code</h2><p className="login-help">Use the six-digit code sent to your work email. It expires after ten minutes.</p><form onSubmit={submit}><label htmlFor="verification-code">Verification code</label><div className="form-field"><LockKeyhole size={18}/><input id="verification-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={event=>setVerificationCode(event.target.value.replace(/\D/g,'').slice(0,6))} autoFocus required/></div>{message&&<div className="auth-message" role="status" aria-live="polite">{message}</div>}<button className="button sign-in" disabled={loading||verificationCode.length!==6}>{loading?'Verifying…':'Verify and enter workspace →'}</button></form></div></section></main>;
     return <main className="login-view signin-view"><button className="back-home" onClick={onBack}>← Back to homepage</button><section className="login-story signin-story"><Logo /><div><p className="eyebrow">One secure people platform</p><h1>Welcome back.<br />Your workspace is ready.</h1><p>Continue to the exact employee, HR or leadership scope assigned to your account.</p></div><div className="login-value-card"><span><ShieldCheck size={22}/></span><div><b>Protected by role and scope</b><p>Personal records stay private. Organization data follows your assigned permissions.</p></div>{[['Workforce signals', 'Live'], ['Audit trail', 'Enabled'], ['Data scope', 'Verified']].map(([label, value]) => <article key={label}><small>{label}</small><strong>{value}</strong></article>)}</div></section><section className="login-panel auth-login"><div><div className="login-panel-mark"><span><LockKeyhole size={20}/></span><div><b>Secure access</b><small>Invite-only company workspace</small></div></div><p className="eyebrow">Welcome back</p><h2>Log in to CitiSphere</h2><p className="login-help">Enter the company code included in your invitation and your work account.</p><form onSubmit={submit}><label htmlFor="company-code">Company code</label><div className="form-field"><Building2 size={18}/><input id="company-code" value={organizationSlug} onChange={event=>setOrganizationSlug(event.target.value)} placeholder="company-name" required/></div><label htmlFor="work-email">Work email</label><div className="form-field"><Mail size={18}/><input id="work-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@company.com" required/></div><div className="password-label"><label htmlFor="work-password">Password</label><button type="button" onClick={recover}>Forgot password?</button></div><div className="form-field"><LockKeyhole size={18}/><input id="work-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required/><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></div><label className="remember-row"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}/> Remember my work email on this device</label>{message && <div className="auth-message" role="status" aria-live="polite">{message}</div>}<button className="button sign-in" disabled={loading}>{loading ? 'Logging in…' : 'Log in securely →'}</button></form>{isDevelopment&&<div className="prototype-credential"><ShieldCheck size={18}/><div><b>Northstar development access</b><span>northstar-labs · maya@northstar.local · CitiSphere2026!</span></div></div>}<div className="signin-demo-link"><span>Want to explore without logging in?</span><button onClick={onDemo}>Choose a demo account</button></div><button className="platform-admin-entry" onClick={onPlatform}>CitiSphere platform administration</button></div></section></main>;
 }
 function DemoLogin({ onBack, onEnter }: {
@@ -95,7 +103,9 @@ function DemoLogin({ onBack, onEnter }: {
     const executivePersona = personas.find(item => item[0] === persona)!;
     const email = role === 'Executive' ? executivePersona[3] : selected.email;
     async function submit(e: FormEvent) { e.preventDefault(); setLoading(true); setMessage(''); try {
-        const session = await apiLogin(email, 'pearl2026'); storeSession(session); onEnter(role, persona, session);
+        const session = await apiLogin(email, 'pearl2026');
+        if ('mfaRequired' in session) throw new Error('This demo account requires email verification. Use the standard login form.');
+        storeSession(session); onEnter(role, persona, session);
     } catch (error) {
         const reason = error instanceof Error ? error.message : 'Demo authentication failed.';
         setMessage(`Live demo unavailable: ${reason} Opening protected sample data instead.`);

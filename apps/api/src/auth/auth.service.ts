@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { ActivateDto, ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from './auth.dto';
+import { ActivateDto, ChangePasswordDto, ForgotPasswordDto, LoginDto, MfaPreferenceDto, ResetPasswordDto, VerifyMfaDto } from './auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -16,8 +16,26 @@ export class AuthService {
       where: { organizationId_email: { organizationId: organization.id, email: input.email.trim().toLowerCase() } },
       include: { employee: true, assignments: true },
     });
+    if (user?.lockedUntil && user.lockedUntil > new Date()) throw new UnauthorizedException('Account temporarily locked. Try again later or reset your password');
     if (!user?.passwordHash || !user.employee || user.status !== 'ACTIVE' || !(await verify(user.passwordHash, input.password))) {
+      if (user) {
+        const failures = user.failedLoginAttempts + 1;
+        await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: failures >= 5 ? 0 : failures, lockedUntil: failures >= 5 ? new Date(Date.now() + 15 * 60_000) : null } });
+      }
       throw new UnauthorizedException('Invalid organization or credentials');
+    }
+    await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
+    if (user.mfaEnabled) {
+      const challengeToken = randomBytes(32).toString('base64url');
+      const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+      const expiresAt = new Date(Date.now() + 10 * 60_000);
+      await this.prisma.$transaction([
+        this.prisma.mfaChallenge.deleteMany({ where: { userId: user.id, usedAt: null } }),
+        this.prisma.mfaChallenge.create({ data: { organizationId: organization.id, userId: user.id, challengeTokenHash: this.digest(challengeToken), codeHash: this.digest(`${challengeToken}:${code}`), expiresAt } }),
+        this.prisma.emailOutbox.create({ data: { organizationId: organization.id, recipient: user.email, template: 'LOGIN_VERIFICATION', subject: 'Your CitiSphere verification code', payload: { firstName: user.employee.firstName, organizationName: organization.name, code, expiresInMinutes: 10 } } }),
+        this.prisma.auditLog.create({ data: { organizationId: organization.id, actorUserId: user.id, action: 'MFA_CHALLENGE_CREATED', resourceType: 'User', resourceId: user.id } }),
+      ]);
+      return { mfaRequired: true as const, challengeToken, expiresAt };
     }
     const token = randomBytes(48).toString('base64url');
     const ttlDays = Number(process.env.SESSION_TTL_DAYS ?? 7);
@@ -34,6 +52,28 @@ export class AuthService {
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.prisma.auditLog.create({ data: { organizationId: organization.id, actorUserId: user.id, action: 'LOGIN', resourceType: 'Session', resourceId: session.id } });
     return { token, expiresAt: session.expiresAt, user: this.serializeUser(organization.slug, user) };
+  }
+
+  async verifyMfa(input: VerifyMfaDto, metadata: { ipAddress?: string; userAgent?: string } = {}) {
+    const challenge = await this.prisma.mfaChallenge.findUnique({ where: { challengeTokenHash: this.digest(input.challengeToken) }, include: { user: { include: { employee: true, assignments: true, organization: true } } } });
+    if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date() || challenge.attempts >= 5) throw new UnauthorizedException('Verification code is invalid or expired');
+    const expectedCodeHash = Buffer.from(challenge.codeHash, 'hex');
+    const submittedCodeHash = Buffer.from(this.digest(`${input.challengeToken}:${input.code}`), 'hex');
+    if (!timingSafeEqual(expectedCodeHash, submittedCodeHash)) {
+      await this.prisma.mfaChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
+      throw new UnauthorizedException('Verification code is invalid or expired');
+    }
+    const token = randomBytes(48).toString('base64url');
+    const ttlDays = Number(process.env.SESSION_TTL_DAYS ?? 7);
+    const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
+    const session = await this.prisma.$transaction(async (tx) => {
+      await tx.mfaChallenge.update({ where: { id: challenge.id }, data: { usedAt: new Date() } });
+      const created = await tx.session.create({ data: { organizationId: challenge.organizationId, userId: challenge.userId, tokenHash: this.digest(token), expiresAt, ipAddress: metadata.ipAddress?.slice(0, 100), userAgent: metadata.userAgent?.slice(0, 500) } });
+      await tx.user.update({ where: { id: challenge.userId }, data: { lastLoginAt: new Date() } });
+      await tx.auditLog.create({ data: { organizationId: challenge.organizationId, actorUserId: challenge.userId, action: 'MFA_LOGIN_VERIFIED', resourceType: 'Session', resourceId: created.id } });
+      return created;
+    });
+    return { token, expiresAt: session.expiresAt, user: this.serializeUser(challenge.user.organization.slug, challenge.user) };
   }
 
   async activate(input: ActivateDto) {
@@ -116,6 +156,23 @@ export class AuthService {
       this.prisma.auditLog.create({ data: { organizationId, actorUserId: userId, action: 'PASSWORD_CHANGED', resourceType: 'User', resourceId: userId } }),
     ]);
     return { message: 'Password changed. Other signed-in devices were securely disconnected.' };
+  }
+
+  async mfaStatus(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mfaEnabled: true } });
+    return user;
+  }
+
+  async setMfa(userId: string, organizationId: string, input: MfaPreferenceDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { employee: true, organization: true } });
+    if (!user?.passwordHash || !(await verify(user.passwordHash, input.currentPassword))) throw new UnauthorizedException('Current password is incorrect');
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { mfaEnabled: input.enabled } }),
+      this.prisma.mfaChallenge.deleteMany({ where: { userId, usedAt: null } }),
+      this.prisma.emailOutbox.create({ data: { organizationId, recipient: user.email, template: 'SECURITY_NOTICE', subject: `CitiSphere email verification ${input.enabled ? 'enabled' : 'disabled'}`, payload: { firstName: user.employee?.firstName ?? 'there', organizationName: user.organization.name, action: `Email verification was ${input.enabled ? 'enabled' : 'disabled'} for your account.` } } }),
+      this.prisma.auditLog.create({ data: { organizationId, actorUserId: userId, action: input.enabled ? 'MFA_ENABLED' : 'MFA_DISABLED', resourceType: 'User', resourceId: userId } }),
+    ]);
+    return { mfaEnabled: input.enabled };
   }
 
   serializeUser(organizationSlug: string, user: { id: string; organizationId: string; email: string; employee: { id: string; firstName: string; lastName: string } | null; assignments: Array<{ role: 'EMPLOYEE' | 'HR' | 'EXECUTIVE'; scope: 'SELF' | 'DIRECT_REPORTS' | 'DEPARTMENT' | 'ORGANIZATION'; departmentId: string | null }> }) {

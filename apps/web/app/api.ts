@@ -21,6 +21,8 @@ export type ApiSession = {
   };
 };
 
+export type MfaChallenge = { mfaRequired: true; challengeToken: string; expiresAt: string };
+
 export type ApiDashboard = {
   workspace: 'EMPLOYEE' | 'HR' | 'EXECUTIVE';
   metrics?: Record<string, number | string | null>;
@@ -59,7 +61,14 @@ function compatibleSession(user: SessionUser): ApiSession {
 }
 
 export async function apiLogin(email: string, password: string, organizationSlug = 'northstar-labs') {
-  const result = await request<{ user: SessionUser }>('/auth/login', { method: 'POST', body: JSON.stringify({ organizationSlug, email, password }) });
+  const result = await request<{ user?: SessionUser; mfaRequired?: boolean; challengeToken?: string; expiresAt?: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ organizationSlug, email, password }) });
+  if (result.mfaRequired && result.challengeToken && result.expiresAt) return { mfaRequired: true, challengeToken: result.challengeToken, expiresAt: result.expiresAt } as MfaChallenge;
+  if (!result.user) throw new Error('CitiSphere could not establish a session');
+  return compatibleSession(result.user);
+}
+
+export async function apiVerifyMfa(challengeToken: string, code: string) {
+  const result = await request<{ user: SessionUser }>('/auth/login/verify', { method: 'POST', body: JSON.stringify({ challengeToken, code }) });
   return compatibleSession(result.user);
 }
 

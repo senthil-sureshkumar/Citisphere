@@ -17,7 +17,12 @@ Required secrets and configuration:
 - `PLATFORM_ADMIN_PASSWORD` — a unique long password stored only in the host secret manager
 - `PLATFORM_TOKEN_SECRET` — at least 32 random characters
 - `ENGAGEMENT_ANONYMITY_SECRET` — a different secret of at least 32 random characters, used only to pseudonymize pulse respondents
-- `STORAGE_ROOT=/data/documents` — mount a persistent encrypted volume at this path
+- `STORAGE_DRIVER=s3` — required for production document storage
+- `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`
+- `S3_ENDPOINT` and `S3_FORCE_PATH_STYLE` when using an S3-compatible provider
+- `S3_SERVER_SIDE_ENCRYPTION=AES256`, or `aws:kms` with `S3_KMS_KEY_ID`
+
+`STORAGE_DRIVER=local` with `STORAGE_ROOT=/data/documents` is supported for local Docker development only. Production startup intentionally fails when local document storage is selected so uploaded employee records cannot be lost with an ephemeral container.
 
 The Railway API service can use `infrastructure/railway.api.toml`. Attach PostgreSQL and a persistent document volume before the first deployment.
 
@@ -33,7 +38,13 @@ Build with `infrastructure/Dockerfile.worker`. It uses the same `DATABASE_URL`, 
 - `SMTP_PASSWORD`
 - `SMTP_FROM`
 
-The worker sends account activation and password-reset messages from the durable email outbox. Without SMTP settings, messages remain queued rather than being discarded.
+The worker sends account activation, password-reset, sign-in verification and security-notice messages from the durable email outbox. Configure these values from a transactional SMTP provider and verify its sending domain. Production worker startup intentionally fails without `SMTP_HOST` and `SMTP_FROM`; development leaves mail queued when SMTP is absent. Failed deliveries use exponential backoff and authorized HR operators can inspect and retry them from **HR Operations**.
+
+For a production rollout, use a dedicated sender such as `CitiSphere <no-reply@your-domain.com>`, publish the provider's SPF and DKIM records, configure DMARC, and keep SMTP credentials only in the deployment secret store. Never add them to `.env.example` or Git.
+
+## Account security
+
+Users can enable email-based sign-in verification from **My Space → Security**. Password login then creates a single-use, six-digit code valid for ten minutes. Five invalid password attempts lock the account for fifteen minutes, active sessions can be revoked, and password changes disconnect other devices.
 
 ## Web service
 
