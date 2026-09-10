@@ -10,29 +10,29 @@ import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './operations/all-exceptions.filter';
 import { OperationsService } from './operations/operations.service';
-
-function assertProductionConfiguration() {
-  if (process.env.NODE_ENV !== 'production') return;
-  const required = ['DATABASE_URL', 'WEB_ORIGIN', 'PLATFORM_TOKEN_SECRET', 'ENGAGEMENT_ANONYMITY_SECRET', 'METRICS_TOKEN'];
-  const missing = required.filter((key) => !process.env[key]?.trim());
-  if (missing.length) throw new Error(`Missing required production configuration: ${missing.join(', ')}`);
-  const origins = process.env.WEB_ORIGIN!.split(',').map((item) => item.trim()).filter(Boolean);
-  if (!origins.length || origins.some((origin) => !origin.startsWith('https://'))) throw new Error('WEB_ORIGIN must contain HTTPS origins in production');
-  for (const key of ['PLATFORM_TOKEN_SECRET', 'ENGAGEMENT_ANONYMITY_SECRET', 'METRICS_TOKEN']) if (process.env[key]!.length < 32) throw new Error(`${key} must contain at least 32 characters`);
-}
+import { assertRuntimeConfiguration } from './configuration';
 
 async function bootstrap() {
-  assertProductionConfiguration();
+  assertRuntimeConfiguration();
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  if (process.env.TRUST_PROXY === 'true') app.getHttpAdapter().getInstance().set('trust proxy', 1);
   const operations = app.get(OperationsService);
   app.use(express.json({ limit: '35mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-  app.use(helmet());
+  app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'same-site' },
+    hsts: process.env.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true, preload: true } : false,
+  }));
   app.use(cookieParser());
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Pragma', 'no-cache');
+    next();
+  });
   app.use((request: Request, response: Response, next: NextFunction) => {
     const startedAt = process.hrtime.bigint();
     const supplied = request.header('x-request-id')?.trim();
-    const requestId = supplied && supplied.length <= 128 ? supplied : randomUUID();
+    const requestId = supplied && /^[A-Za-z0-9._:-]{1,128}$/.test(supplied) ? supplied : randomUUID();
     response.setHeader('x-request-id', requestId);
     response.once('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
@@ -52,8 +52,10 @@ async function bootstrap() {
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
-  const swagger = new DocumentBuilder().setTitle('CitiSphere API').setDescription('CitiSphere Core HR alpha API').setVersion(process.env.APP_VERSION ?? '0.2.0-alpha.1').build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
+  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_API_DOCS === 'true') {
+    const swagger = new DocumentBuilder().setTitle('CitiSphere API').setDescription('CitiSphere people operations API').setVersion(process.env.APP_VERSION ?? '0.2.0').build();
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
+  }
   await app.listen(Number(process.env.PORT ?? 4000), '0.0.0.0');
 }
 

@@ -136,12 +136,20 @@ pnpm release:verify
 
 Release governance:
 
+- [User manual](./docs/USER_MANUAL.md)
+- [Project overview and demonstration flow](./PROJECT_OVERVIEW.md)
 - [Product feature guide](./docs/FEATURE_GUIDE.md)
 - [Local development guide](./docs/LOCAL_DEVELOPMENT.md)
 - [Alpha release gate](./docs/ALPHA_RELEASE.md)
 - [Role-based UAT](./docs/UAT.md)
 - [Threat model](./docs/THREAT_MODEL.md)
 - [Privacy review](./docs/PRIVACY_REVIEW.md)
+- [Security and production operations](./docs/SECURITY.md)
+- [Launch readiness gate](./docs/LAUNCH_READINESS.md)
+- [Technical release evidence](./docs/TECHNICAL_RELEASE_EVIDENCE.md)
+- [Incident response runbook](./docs/INCIDENT_RESPONSE.md)
+- [Data retention and tenant termination](./docs/DATA_RETENTION.md)
+- [Privileged access review](./docs/ACCESS_REVIEW.md)
 
 ## Repository
 

@@ -1,11 +1,13 @@
 import { ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateOrganizationDto, PlatformLoginDto, UpdateOrganizationDto } from './platform.dto';
+import { CreateOrganizationDto, PlatformLoginDto, RetireOrganizationDto, UpdateOrganizationDto } from './platform.dto';
 
 @Injectable()
 export class PlatformService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private adminEmail() { return process.env.PLATFORM_ADMIN_EMAIL || (process.env.NODE_ENV === 'production' ? '' : 'owner@citisphere.local'); }
 
   private secret() {
     const configured = process.env.PLATFORM_TOKEN_SECRET;
@@ -21,13 +23,14 @@ export class PlatformService {
   private sign(payload: string) { return createHmac('sha256', this.secret()).update(payload).digest('base64url'); }
 
   login(input: PlatformLoginDto) {
-    const expectedEmail = process.env.PLATFORM_ADMIN_EMAIL || (process.env.NODE_ENV === 'production' ? '' : 'owner@citisphere.local');
+    const expectedEmail = this.adminEmail();
     const expectedPassword = process.env.PLATFORM_ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'CitiSphereAdmin2026!');
     if (!expectedEmail || !expectedPassword || !this.safeEqual(input.email.trim().toLowerCase(), expectedEmail.toLowerCase()) || !this.safeEqual(input.password, expectedPassword)) {
       throw new UnauthorizedException('Platform administrator credentials are invalid');
     }
-    const payload = Buffer.from(JSON.stringify({ sub: input.email.trim().toLowerCase(), exp: Date.now() + 8 * 3_600_000 })).toString('base64url');
-    return { accessToken: `${payload}.${this.sign(payload)}`, expiresIn: 28_800 };
+    const now = Date.now();
+    const payload = Buffer.from(JSON.stringify({ sub: input.email.trim().toLowerCase(), aud: 'citisphere-platform', iat: now, exp: now + 2 * 3_600_000, jti: randomBytes(16).toString('hex') })).toString('base64url');
+    return { accessToken: `${payload}.${this.sign(payload)}`, expiresIn: 7_200 };
   }
 
   authorize(header?: string) {
@@ -35,8 +38,10 @@ export class PlatformService {
     const [payload, signature] = token.split('.');
     if (!payload || !signature || !this.safeEqual(signature, this.sign(payload))) throw new ForbiddenException('Platform administrator access is required');
     try {
-      const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { exp: number };
-      if (!decoded.exp || decoded.exp <= Date.now()) throw new Error('expired');
+      const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString()) as { sub?: string; aud?: string; iat?: number; exp?: number; jti?: string };
+      const expectedEmail = this.adminEmail().trim().toLowerCase();
+      if (!decoded.exp || decoded.exp <= Date.now() || !decoded.iat || decoded.iat > Date.now() + 60_000 || decoded.aud !== 'citisphere-platform' || !decoded.jti || !expectedEmail || decoded.sub !== expectedEmail) throw new Error('invalid');
+      return decoded.sub;
     } catch { throw new ForbiddenException('Platform administrator session is invalid or expired'); }
   }
 
@@ -75,14 +80,24 @@ export class PlatformService {
   }
 
   async update(id: string, input: UpdateOrganizationDto) {
-    const organization = await this.prisma.organization.update({ where: { id }, data: { status: input.status } });
+    const organization = await this.prisma.organization.update({ where: { id }, data: { status: input.status, ...(input.status === 'ACTIVE' ? { deletionRequestedAt: null, deletionRequestedBy: null, deletionReason: null, purgeAfter: null } : {}) } });
     if (input.status === 'SUSPENDED') await this.prisma.session.deleteMany({ where: { organizationId: id } });
     await this.prisma.auditLog.create({ data: { organizationId: id, action: `ORGANIZATION_${input.status}`, resourceType: 'Organization', resourceId: id } });
     return organization;
   }
 
-  async remove(id: string) {
-    await this.prisma.organization.delete({ where: { id } });
-    return { deleted: true };
+  async retire(id: string, input: RetireOrganizationDto, operatorEmail: string) {
+    const organization = await this.prisma.organization.findUnique({ where: { id } });
+    if (!organization) throw new ConflictException('Company workspace was not found');
+    if (input.confirmation.trim().toLowerCase() !== organization.slug) throw new ConflictException('Company code confirmation does not match');
+    const requestedAt = new Date();
+    const purgeAfter = new Date(requestedAt.getTime() + 30 * 86_400_000);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.organization.update({ where: { id }, data: { status: 'SUSPENDED', deletionRequestedAt: requestedAt, deletionRequestedBy: operatorEmail, deletionReason: input.reason.trim(), purgeAfter } });
+      await tx.session.deleteMany({ where: { organizationId: id } });
+      await tx.auditLog.create({ data: { organizationId: id, action: 'ORGANIZATION_DELETION_SCHEDULED', resourceType: 'Organization', resourceId: id, reason: input.reason.trim(), metadata: { requestedBy: operatorEmail, purgeAfter: purgeAfter.toISOString() } } });
+      return result;
+    });
+    return { organization: updated, deletionScheduled: true, purgeAfter };
   }
 }

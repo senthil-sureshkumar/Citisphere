@@ -21,5 +21,6 @@ COPY --from=build /workspace/apps/api/prisma ./prisma
 COPY --from=build /workspace/apps/api/src/generated ./src/generated
 COPY --from=build /workspace/apps/api/package.json ./
 COPY --from=build /workspace/apps/api/prisma.config.ts ./
+USER node
 EXPOSE 4000
 CMD ["node", "dist/src/main.js"]

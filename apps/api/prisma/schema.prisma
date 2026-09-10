@@ -209,6 +209,10 @@ model Organization {
   primaryColor           String                  @default("#568E68")
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
+  deletionRequestedAt    DateTime?
+  deletionRequestedBy    String?
+  deletionReason         String?
+  purgeAfter             DateTime?
   departments            Department[]
   users                  User[]
   employees              Employee[]
@@ -247,6 +251,8 @@ model Organization {
   benefitPlans           BenefitPlan[]
   benefitEnrollments     BenefitEnrollment[]
   mfaChallenges          MfaChallenge[]
+
+  @@index([status, purgeAfter])
 }
 
 model Department {

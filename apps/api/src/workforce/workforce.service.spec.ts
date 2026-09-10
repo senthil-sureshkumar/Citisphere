@@ -25,4 +25,14 @@ describe('WorkforceService attendance', () => {
     await expect(service.createLifecycleTemplate(auth, { code: 'STANDARD', name: 'Standard', type: 'ONBOARDING', tasks: [{ title: 'Welcome', offsetDays: 0 }] })).rejects.toThrow('Organization HR access is required');
     expect(create).not.toHaveBeenCalled();
   });
+
+  it('limits department executives to document owners in their assigned department', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 'engineering-employee' }]);
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const service = new WorkforceService({ employee: { findMany }, employeeDocument: { findFirst } } as never, { read: jest.fn() } as never);
+    const departmentHead = { ...auth, roles: [{ role: 'EXECUTIVE', scope: 'DEPARTMENT', departmentId: 'engineering' }] } as AuthContext;
+    await expect(service.documentContent(departmentHead, 'foreign-document')).rejects.toThrow('Document not found');
+    expect(findMany).toHaveBeenCalledWith({ where: { organizationId: 'org', departmentId: 'engineering' }, select: { id: true } });
+    expect(findFirst).toHaveBeenCalledWith({ where: { id: 'foreign-document', organizationId: 'org', employeeId: { in: ['engineering-employee'] } } });
+  });
 });

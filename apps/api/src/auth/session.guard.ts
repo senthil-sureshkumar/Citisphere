@@ -37,7 +37,9 @@ export class SessionGuard implements CanActivate {
       email: session.user.email,
       roles: session.user.assignments.map((entry) => ({ role: entry.role, scope: entry.scope, departmentId: entry.departmentId })),
     };
-    void this.prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
+    if (session.lastSeenAt.getTime() < Date.now() - 5 * 60_000) {
+      void this.prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
+    }
     return true;
   }
 }

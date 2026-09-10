@@ -41,6 +41,8 @@ services:
   api:
     restart: unless-stopped
     init: true
+    # Local named-volume development uses root; the production profile runs this image as the non-root node user.
+    user: root
     build:
       context: .
       dockerfile: infrastructure/Dockerfile.api
@@ -48,8 +50,8 @@ services:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-citisphere_local}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
       PORT: 4000
-      APP_VERSION: 0.2.0-alpha.1
-      APP_RELEASE_CHANNEL: alpha
+      APP_VERSION: 0.2.0
+      APP_RELEASE_CHANNEL: preview
       WEB_ORIGIN: http://localhost:3000
       SESSION_COOKIE_NAME: citisphere_session
       SESSION_TTL_DAYS: 7

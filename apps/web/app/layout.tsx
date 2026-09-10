@@ -8,7 +8,7 @@ const origin=process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
 export const metadata:Metadata={
   metadataBase:new URL(origin),
-  applicationName:'CitiSphere Alpha',
+  applicationName:'CitiSphere',
   manifest:'/manifest.webmanifest',
   title:{default:'CitiSphere — Workforce management and intelligence',template:'%s | CitiSphere'},
   description:'Manage employee records, people operations and permission-aware workforce reporting in one company workspace.',

@@ -18,3 +18,8 @@ export class CreateOrganizationDto {
 export class UpdateOrganizationDto {
   @IsIn(['ACTIVE', 'SUSPENDED']) status!: 'ACTIVE' | 'SUSPENDED';
 }
+
+export class RetireOrganizationDto {
+  @IsString() @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/) confirmation!: string;
+  @IsString() @IsNotEmpty() @MinLength(10) @MaxLength(500) reason!: string;
+}

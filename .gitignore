@@ -14,3 +14,5 @@ apps/api/src/generated/
 uploads/
 .citisphere-storage/
 backups/
+docs/launch-approval.json
+artifacts/

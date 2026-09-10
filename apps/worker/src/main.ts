@@ -19,11 +19,16 @@ const transporter = smtpConfigured ? nodemailer.createTransport({
   host: process.env.SMTP_HOST,
   port: Number(process.env.SMTP_PORT ?? 587),
   secure: process.env.SMTP_SECURE === 'true',
+  requireTLS: process.env.NODE_ENV === 'production' || process.env.SMTP_REQUIRE_TLS === 'true',
   auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
+  tls: { rejectUnauthorized: process.env.SMTP_ALLOW_INVALID_CERTIFICATES !== 'true' },
 }) : null;
 
 if (process.env.NODE_ENV === 'production' && !smtpConfigured) {
   throw new Error('Production email delivery requires SMTP_HOST and SMTP_FROM');
+}
+if (process.env.NODE_ENV === 'production' && Boolean(process.env.SMTP_USER) !== Boolean(process.env.SMTP_PASSWORD)) {
+  throw new Error('SMTP_USER and SMTP_PASSWORD must be configured together');
 }
 
 function escapeHtml(value: unknown) {
@@ -62,14 +67,19 @@ function renderEmail(row: OutboxRow) {
 }
 
 async function claimEmail(client: PoolClient) {
-  await client.query('BEGIN');
-  await client.query(`UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`);
-  const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW() ORDER BY "nextAttemptAt" ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
-  const row = result.rows[0];
-  if (!row) { await client.query('COMMIT'); return null; }
-  await client.query(`UPDATE "EmailOutbox" SET "status" = 'PROCESSING', "attempts" = "attempts" + 1, "updatedAt" = NOW() WHERE "id" = $1`, [row.id]);
-  await client.query('COMMIT');
-  return row;
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`);
+    const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW() ORDER BY "nextAttemptAt" ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
+    const row = result.rows[0];
+    if (!row) { await client.query('COMMIT'); return null; }
+    await client.query(`UPDATE "EmailOutbox" SET "status" = 'PROCESSING', "attempts" = "attempts" + 1, "updatedAt" = NOW() WHERE "id" = $1`, [row.id]);
+    await client.query('COMMIT');
+    return row;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  }
 }
 
 async function processEmailOutbox() {
@@ -82,7 +92,7 @@ async function processEmailOutbox() {
     const content = renderEmail(row);
     const result = await transporter.sendMail({ from: process.env.SMTP_FROM, to: row.recipient, subject: row.subject, ...content });
     await pool.query(`UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [row.id, result.messageId || null]);
-    console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, recipient: row.recipient }));
+    console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
   } catch (error) {
     if (row) {
       const message = error instanceof Error ? error.message : 'Unknown email delivery error';

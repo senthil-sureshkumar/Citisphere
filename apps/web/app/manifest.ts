@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'CitiSphere Alpha',
+    name: 'CitiSphere',
     short_name: 'CitiSphere',
     description: 'Permission-aware people operations and workforce intelligence.',
     start_url: '/',

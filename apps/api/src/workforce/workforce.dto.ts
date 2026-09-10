@@ -6,9 +6,9 @@ export class CreateDocumentDto {
   @IsOptional() @IsString() employeeId?: string;
   @IsEnum(DocumentCategory) category!: DocumentCategory;
   @IsString() @IsNotEmpty() @MaxLength(120) title!: string;
-  @IsString() @IsNotEmpty() @MaxLength(180) fileName!: string;
-  @IsString() @IsNotEmpty() @MaxLength(100) contentType!: string;
-  @IsString() @IsBase64() contentBase64!: string;
+  @IsString() @IsNotEmpty() @MaxLength(180) @Matches(/^[^\\/\x00-\x1f\x7f]+$/) fileName!: string;
+  @IsString() @Matches(/^(application\/pdf|image\/(png|jpeg)|text\/plain|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/) contentType!: string;
+  @IsString() @IsBase64() @MaxLength(33_400_000) contentBase64!: string;
 }
 
 export class CreateLifecyclePlanDto {

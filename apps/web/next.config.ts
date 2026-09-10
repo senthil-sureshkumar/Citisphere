@@ -8,6 +8,7 @@ function contentSecurityPolicy() {
 }
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   transpilePackages: ['@citisphere/ui', '@citisphere/contracts'],
   output: 'standalone',
   async rewrites() {

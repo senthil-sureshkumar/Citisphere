@@ -20,7 +20,8 @@
     "restore:drill": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/restore-drill.ps1",
     "load:test": "node infrastructure/scripts/load-test.mjs",
     "uat": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/uat.ps1",
-    "release:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-alpha.ps1",
+    "release:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1",
+    "launch:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -RequireGovernance",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   }

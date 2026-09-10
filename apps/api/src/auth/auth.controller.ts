@@ -16,6 +16,7 @@ export class AuthController {
       sameSite: 'lax',
       expires: result.expiresAt,
       path: '/',
+      priority: 'high',
     });
   }
 
@@ -52,6 +53,7 @@ export class AuthController {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
+      priority: 'high',
     });
     return { message: 'Logged out' };
   }

@@ -17,7 +17,15 @@ export class WorkforceService {
   private today() { const value = new Date(); return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
 
   profile(auth: AuthContext) {
-    return this.prisma.employee.findFirstOrThrow({ where: { id: auth.employeeId, organizationId: auth.organizationId }, include: { department: true, manager: { select: { id: true, firstName: true, lastName: true, workEmail: true } } } });
+    return this.prisma.employee.findFirstOrThrow({
+      where: { id: auth.employeeId, organizationId: auth.organizationId },
+      include: {
+        department: true,
+        team: true,
+        location: true,
+        manager: { select: { id: true, firstName: true, lastName: true, workEmail: true } },
+      },
+    });
   }
 
   attendance(auth: AuthContext) {
@@ -52,7 +60,7 @@ export class WorkforceService {
     if (employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Only HR can add documents to another employee record');
     const employee = await this.prisma.employee.findFirst({ where: { id: employeeId, organizationId: auth.organizationId } });
     if (!employee) throw new NotFoundException('Employee not found');
-    const stored = await this.storage.save(auth.organizationId, employeeId, input.contentBase64);
+    const stored = await this.storage.save(auth.organizationId, employeeId, input.contentBase64, input.contentType.toLowerCase());
     let document;
     try { document = await this.prisma.employeeDocument.create({ data: { organizationId: auth.organizationId, employeeId, category: input.category, title: input.title.trim(), fileName: input.fileName.trim(), storageKey: stored.key, contentType: input.contentType, sizeBytes: stored.sizeBytes } }); }
     catch (error) { await this.storage.remove(stored.key); throw error; }

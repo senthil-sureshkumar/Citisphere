@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 5 September 2026
+Updated: 9 September 2026
 
 ## Verified now
 
@@ -49,6 +49,12 @@ Updated: 5 September 2026
 - Automated role acceptance smoke tests, load thresholds, formal employee/HR/executive UAT scenarios, an alpha release gate, a threat model, and a privacy-review workbook
 - GitHub dependency auditing, CodeQL, secret scanning, Trivy scanning, Dependabot, and verified non-publishing alpha container builds
 - Installable alpha web metadata plus consistent loading and recoverable route-error states
+- Recoverable tenant retirement with exact-slug confirmation, a recorded operator and reason, session revocation, and a 30-day purge schedule
+- Explicit separation of demo data from authenticated workspaces; live-session failures now stop at a recoverable error instead of silently opening sample records
+- A reproducible release gate covering frozen install, lint, type checks, tests, production builds, vulnerability audit, Compose validation, runtime health, backup, isolated restore, load thresholds and role-access checks
+- Current technical evidence: 17 suites / 43 tests, 94 guarded route checks, 43 restored tables, 2,000 load requests with no failures and p95 15.1 ms
+- Production dependency audit with no known vulnerabilities after resolving Nodemailer 9.1.1 and Multer 2.3.0
+- Launch governance templates for product, security, privacy, three-role UAT, penetration testing, restore evidence and incident-response exercises
 
 ## Infrastructure gate
 
@@ -59,7 +65,7 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 ## Still required before public production
 
 - Enterprise SSO (OIDC/SAML), identity-provider lifecycle management, and risk-based authentication beyond the delivered email verification and lockout controls; this remains an external-provider beta gate
-- Independent penetration testing, dependency scanning, privacy review, and formal threat modelling
+- Independent penetration testing and formal human security/privacy approval; automated dependency scanning, the privacy-review workbook and the threat model are delivered
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
 - Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
 - Provisioning the real staging/production environments, external alert destinations, encrypted off-site backup ownership, and organization-specific load baselines

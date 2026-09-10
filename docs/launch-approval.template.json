@@ -1,0 +1,13 @@
+{
+  "release": "replace-with-version-and-commit",
+  "environment": "staging",
+  "productOwner": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "securityOwner": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "privacyOwner": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "employeeUat": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "hrUat": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "executiveUat": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "penetrationTest": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "restoreDrill": { "status": "PENDING", "owner": "", "date": "", "evidence": "" },
+  "incidentExercise": { "status": "PENDING", "owner": "", "date": "", "evidence": "" }
+}
