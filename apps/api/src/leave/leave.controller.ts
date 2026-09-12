@@ -15,7 +15,7 @@ export class LeaveController {
   @Post('holidays') createHoliday(@Req() request: Request, @Body() input: CreateHolidayDto) { return this.leave.createHoliday(request.auth!, input); }
   @Patch('holidays/:id') updateHoliday(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateHolidayDto) { return this.leave.updateHoliday(request.auth!, id, input); }
   @Delete('holidays/:id') deleteHoliday(@Req() request: Request, @Param('id') id: string) { return this.leave.deleteHoliday(request.auth!, id); }
-  @Get('requests') list(@Req() request: Request) { return this.leave.list(request.auth!); }
+  @Get('requests') list(@Req() request: Request, @Query('scope') scope?: string) { return this.leave.list(request.auth!, scope); }
   @Post('requests') create(@Req() request: Request, @Body() input: CreateLeaveRequestDto) { return this.leave.create(request.auth!, input); }
   @Patch('requests/:id/decision') decide(@Req() request: Request, @Param('id') id: string, @Body() input: DecideLeaveRequestDto) { return this.leave.decide(request.auth!, id, input); }
   @Patch('requests/:id/cancel') cancel(@Req() request: Request, @Param('id') id: string) { return this.leave.cancel(request.auth!, id); }

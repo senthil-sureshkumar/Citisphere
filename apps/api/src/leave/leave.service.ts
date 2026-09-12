@@ -31,10 +31,12 @@ export class LeaveService {
   async updateHoliday(auth:AuthContext,id:string,input:UpdateHolidayDto){this.ensureHr(auth);if(!await this.prisma.holiday.findFirst({where:{id,organizationId:auth.organizationId}}))throw new NotFoundException('Holiday not found');try{const updated=await this.prisma.holiday.update({where:{id},data:{name:input.name?.trim(),holidayDate:input.holidayDate?new Date(`${input.holidayDate.slice(0,10)}T00:00:00.000Z`):undefined}});await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'HOLIDAY_UPDATED',resourceType:'Holiday',resourceId:id}});return updated}catch{throw new ConflictException('A holiday already exists on that date')}}
   async deleteHoliday(auth:AuthContext,id:string){this.ensureHr(auth);if(!await this.prisma.holiday.findFirst({where:{id,organizationId:auth.organizationId}}))throw new NotFoundException('Holiday not found');await this.prisma.holiday.delete({where:{id}});await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'HOLIDAY_DELETED',resourceType:'Holiday',resourceId:id}});return{deleted:true}}
 
-  list(auth: AuthContext) {
+  list(auth: AuthContext, scope?: string) {
     const hr = auth.roles.some((entry) => entry.role === 'HR');
     const department = auth.roles.find((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT')?.departmentId;
-    const where = hr
+    const where = scope === 'mine'
+      ? { organizationId: auth.organizationId, employeeId: auth.employeeId }
+      : hr
       ? { organizationId: auth.organizationId }
       : department
         ? { organizationId: auth.organizationId, employee: { departmentId: department } }
