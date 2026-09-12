@@ -252,3 +252,102 @@ input[type="file"]{min-height:48px!important;padding:5px 6px!important;border:1p
 @media(max-width:1100px){.lifecycle-track{grid-template-columns:repeat(4,minmax(0,1fr))}.department-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.notification-summary,.role-area-bridge>div,.decision-register>div{grid-template-columns:1fr}.notification-toolbar,.role-area-bridge>header,.decision-register>header{align-items:stretch;flex-direction:column}.notification-refresh,.role-area-bridge>header>.button{justify-content:center;width:100%}.notification-list.detailed>button{align-items:flex-start;padding:14px}.notification-list.detailed>button>svg{display:none}.department-summary{grid-template-columns:1fr 1fr}.pricing-nav-actions{gap:5px}.pricing-nav-actions button{padding:0 10px;font-size:.76rem}}
 @media(max-width:480px){.lifecycle-track,.department-summary{grid-template-columns:1fr}.pricing-nav-actions button:first-child{display:none}}
+
+/* Cross-role visual QA corrections */
+@keyframes surface-enter{from{opacity:.72;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes contentRise{from{opacity:.72;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes heroReveal{from{opacity:.72;transform:perspective(1200px) rotateY(-2deg) translateY(8px)}to{opacity:1;transform:perspective(1200px) rotateY(-2deg)}}
+.hero-copy,.product-preview,.hero-copy>*,.module-grid>.module-card,.lifecycle-track>article,.security-points>article{animation-duration:.3s!important;animation-delay:0s!important}
+.page-surface,.personal-space,.role-content>*{animation-duration:.24s!important}
+
+.compact-header{padding:15px 18px!important;margin-bottom:14px!important}
+.compact-header .workspace-heading h1{font-size:1.28rem!important;line-height:1.2!important;margin:2px 0 4px!important;letter-spacing:-.025em!important}
+.compact-header .workspace-heading>p:last-child{font-size:.78rem!important;line-height:1.4!important}
+.compact-header .signed-scope{min-height:52px;margin-top:12px;padding:10px 13px}
+.compact-header .signed-scope small{font-size:.73rem!important}
+.compact-header .signed-scope b{font-size:.83rem!important}
+
+.live-summary{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important}
+.live-summary small{font-size:.75rem!important}.live-summary em{font-size:.72rem!important}.live-summary b{font-size:1.35rem!important;line-height:1.2}
+.live-request-list b{font-size:.82rem!important}.live-request-list small,.live-request-list em{font-size:.75rem!important;line-height:1.45}.live-request-list strong,.live-request-list footer button{font-size:.7rem!important}
+.live-plan-list header small,.live-plan-list button small,.live-plan-list button em{font-size:.72rem!important}.live-plan-list button b{font-size:.8rem!important}
+.live-candidate b{font-size:.78rem!important}.live-candidate small,.live-candidate em,.live-candidate select{font-size:.7rem!important}
+.department-bars>div,.department-bars span,.department-bars strong,.audit-brief span{font-size:.75rem!important}.audit-brief small{font-size:.7rem!important;line-height:1.45}
+
+.personal-space{container-type:inline-size}.my-day-grid>button{position:relative;display:flex!important;flex-direction:column;justify-content:flex-end;gap:5px;padding:18px!important}.my-day-grid>button>span{position:absolute;right:16px;top:16px;width:40px;height:40px}.my-day-grid small{padding-right:48px}.my-day-grid b{max-width:calc(100% - 4px);font-size:.88rem!important;line-height:1.35}.my-day-grid em{font-size:.75rem!important;line-height:1.35}
+@container (max-width:940px){.my-day-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@container (max-width:520px){.my-day-grid{grid-template-columns:1fr!important}}
+
+.time-admin{container-type:inline-size}.time-heading p,.time-card>header p{font-size:.7rem!important}.time-heading>div:last-child>span{font-size:.72rem!important}.time-metrics small{font-size:.75rem!important}.time-metrics em{font-size:.7rem!important}.time-card>header>strong{font-size:.7rem!important}.time-empty,.time-loading{font-size:.78rem!important}.approval-list b{font-size:.8rem!important}.approval-list small,.approval-list em{font-size:.72rem!important;line-height:1.4}.approval-list>article>strong,.approval-list footer button{font-size:.68rem!important}.table-head{font-size:.68rem!important}.attendance-table b{font-size:.75rem!important}.attendance-table small,.attendance-table span,.attendance-table strong{font-size:.7rem!important}.quick-create input,.policy-editor input{font-size:.75rem!important}.policy-editor small,.policy-editor label,.policy-editor select{font-size:.68rem!important}.holiday-list>article>span small{font-size:.65rem!important}.holiday-list>article>div b{font-size:.78rem!important}.holiday-list>article>div small{font-size:.7rem!important}
+@container (max-width:900px){.time-layout{grid-template-columns:1fr!important}}
+.quick-create{grid-template-columns:minmax(58px,.65fr) minmax(90px,1.2fr) 64px 36px}.policy-editor>form{grid-template-columns:minmax(100px,1fr) 58px 78px 36px}
+
+@media(max-width:480px){
+  .pricing-nav-actions{gap:2px}.pricing-nav-actions button,.pricing-nav-actions button:first-child{display:inline-flex!important;align-items:center;min-height:36px;padding:0 7px;font-size:.68rem;white-space:nowrap}
+  .compact-header{padding:12px!important}.compact-header .workspace-heading h1{font-size:1.16rem!important}.compact-header .workspace-heading>p:last-child{display:none!important}
+  .compact-header .header-quick-actions{margin-top:4px}.compact-header .signed-scope{margin-top:9px}
+}
+
+/* Responsive QA: readable controls, balanced cards and overflow-safe role pages. */
+.time-layout,.time-layout>main,.time-layout>aside,.time-card{min-width:0}
+.time-card h3{font-size:1.08rem!important;line-height:1.3}
+.time-heading p,.time-card>header p{font-size:.75rem!important;line-height:1.35}
+.time-heading>div:first-child>span{font-size:.875rem!important;line-height:1.6}
+.time-heading>div:last-child>span,.time-card>header>strong{font-size:.75rem!important}.time-heading>div:last-child>span{white-space:nowrap}
+.time-metrics small,.time-metrics em{font-size:.75rem!important;line-height:1.4}
+.time-empty,.time-loading{font-size:.875rem!important}
+.approval-list b{font-size:.875rem!important}
+.approval-list small,.approval-list em{font-size:.75rem!important;line-height:1.5}
+.approval-list>article>strong,.approval-list footer button{font-size:.75rem!important}
+.table-head{font-size:.75rem!important}
+.attendance-table b{font-size:.8125rem!important}
+.attendance-table small,.attendance-table span,.attendance-table strong{font-size:.75rem!important;line-height:1.45}
+.quick-create input,.policy-editor input{font-size:.8125rem!important}
+.policy-editor small,.policy-editor label,.policy-editor select{font-size:.75rem!important}
+.holiday-list>article>span small{font-size:.6875rem!important}
+.holiday-list>article>div b{font-size:.8125rem!important}
+.holiday-list>article>div small{font-size:.75rem!important}
+.decision-register header p:not(.panel-kicker),.decision-register article p{font-size:.8125rem!important}
+.decision-register article b{font-size:.875rem!important}
+.decision-register article strong,.decision-register header>span{font-size:.75rem!important}
+.department-summary small,.department-summary em,.role-area-bridge small{font-size:.75rem!important}
+
+@media(max-width:480px){
+  .pricing-page{padding-top:126px!important}
+  .pricing-page>.site-nav{min-height:102px!important;height:auto!important;padding:11px 13px!important;display:flex!important;flex-wrap:wrap!important;align-content:center!important;row-gap:9px!important}
+  .pricing-page>.site-nav .brand{margin-inline:auto}
+  .pricing-page>.site-nav .pricing-nav-actions{flex:0 0 100%;display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}
+  .pricing-page>.site-nav .pricing-nav-actions button,.pricing-page>.site-nav .pricing-nav-actions button:first-child{display:flex!important;justify-content:center;min-height:38px;padding:0 9px!important;border:1px solid var(--line);border-radius:11px;font-size:.75rem!important;background:var(--surface);white-space:nowrap}
+  .pricing-page>.site-nav .pricing-nav-actions .link-button{background:var(--ink);color:var(--paper)}
+  .pricing-hero{margin-top:28px!important}
+}
+
+/* Keep dense time-management records readable without clipping controls. */
+.time-card{container-type:inline-size}
+.table-head,.attendance-table>article{min-width:560px;grid-template-columns:minmax(145px,1.35fr) repeat(4,minmax(72px,.7fr))}
+@container (max-width:520px){
+  .policy-editor>form{grid-template-columns:1fr 1fr 42px!important}
+  .policy-editor>form>div{grid-column:1/-1}
+  .quick-create{grid-template-columns:72px minmax(90px,1fr) 62px 40px!important}
+}
+
+/* Recruitment stays information-dense without using microscopic labels. */
+.talent-heading p{font-size:.75rem!important}.talent-secondary,.talent-primary{font-size:.75rem!important}
+.talent-metrics small,.talent-metrics em{font-size:.75rem!important}
+.job-context article>span{font-size:.68rem!important}.job-context b{font-size:.82rem!important}.job-context small,.job-context strong{font-size:.72rem!important}
+.talent-pipeline>section>header b,.talent-pipeline>section>header span{font-size:.75rem!important}
+.candidate-avatar{font-size:.7rem!important}.candidate-copy b{font-size:.78rem!important}.candidate-copy small,.candidate-copy em{font-size:.7rem!important;line-height:1.4}
+.talent-pipeline select,.hire-action,.hired-pill{font-size:.75rem!important}
+
+/* Governed administration pages use the same readable type scale as dashboards. */
+.admin-page-heading p,.admin-primary,.admin-feedback{font-size:.75rem!important}
+.admin-search input{font-size:.8rem!important}
+.people-list b{font-size:.82rem!important}.people-list small,.people-list em{font-size:.72rem!important}.people-list>button>i{font-size:.68rem!important}
+.record-hero small{font-size:.72rem!important}.record-hero p{font-size:.78rem!important}
+.admin-form>p,.form-title p{font-size:.78rem!important}.form-title h3{font-size:1rem!important}
+.admin-form label,.settings-fields label{font-size:.75rem!important}.admin-form input,.admin-form textarea,.admin-form select,.settings-fields input{font-size:.8rem!important}
+.change-history b{font-size:.8rem!important}.change-history p{font-size:.75rem!important}.change-history small{font-size:.7rem!important}
+.profile-facts small,.profile-facts em{font-size:.72rem!important}
+.structure-grid header p{font-size:.75rem!important}.structure-grid input,.structure-grid select{font-size:.75rem!important}.structure-grid article b{font-size:.8rem!important}.structure-grid article small{font-size:.72rem!important}.structure-row footer button{font-size:.7rem!important}.structure-row>div>input{font-size:.75rem!important}
+.settings-preview small{font-size:.7rem!important}.settings-preview p{font-size:.78rem!important}.settings-fields label>small,.settings-card footer>span{font-size:.7rem!important}
+.decision-bars span{font-size:.7rem!important}
