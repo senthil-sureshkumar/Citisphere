@@ -5,7 +5,7 @@
 :where(button,input,select,textarea):disabled{cursor:not-allowed;opacity:.58}
 .workspace-shell{background:var(--pearl)}
 .accessible-workspace.role-workspace{
-  background:linear-gradient(145deg,#82988b 0%,#697f72 52%,#566d61 100%)!important;
+  background:#dfe4e8!important;
   background-attachment:fixed!important;
 }
 .workspace-nav{border-color:var(--line);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-subtle);backdrop-filter:none}
@@ -776,7 +776,7 @@ body main.pricing-page nav.site-nav > button.link-button {
     gap: 1rem !important;
     min-height: 100vh;
     padding: 1rem !important;
-    background: linear-gradient(145deg,#82988b 0%,#697f72 52%,#566d61 100%) !important;
+    background: #dfe4e8 !important;
   }
 
   .role-workspace > .workspace-nav {
@@ -981,5 +981,203 @@ table td {
   .action-row,
   .button-row {
     gap: var(--cs-space-2) !important;
+  }
+}
+
+/* Unified application frame with a connected navigation and reporting canvas. */
+@layer citisphere-layout-overrides {
+  @media (min-width: 1100px) {
+    body main.workspace-shell.role-workspace {
+      width: calc(100% - 3rem) !important;
+      max-width: 1600px !important;
+      min-height: calc(100vh - 3rem) !important;
+      margin: 1.5rem auto !important;
+      padding: 0 !important;
+      grid-template-columns: 16.5rem minmax(0, 1fr) !important;
+      gap: 0 !important;
+      overflow: hidden !important;
+      border: 1px solid rgba(32, 42, 48, 0.09) !important;
+      border-radius: 1.75rem !important;
+      background: #ffffff !important;
+      box-shadow: 0 24px 70px rgba(38, 47, 55, 0.13) !important;
+    }
+
+    body main.workspace-shell.role-workspace > aside.workspace-nav {
+      position: sticky !important;
+      top: 1.5rem !important;
+      align-self: start !important;
+      width: auto !important;
+      height: calc(100vh - 3rem) !important;
+      min-height: 0 !important;
+      padding: 1.35rem 0.9rem 1rem !important;
+      border: 0 !important;
+      border-right: 1px solid rgba(32, 42, 48, 0.08) !important;
+      border-radius: 0 !important;
+      background: #faf9fc !important;
+      box-shadow: none !important;
+    }
+
+    body main.workspace-shell.role-workspace > section.workspace-main {
+      position: relative !important;
+      min-width: 0 !important;
+      padding: 0 2rem 2rem !important;
+      overflow: hidden !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #ffffff !important;
+      box-shadow: none !important;
+    }
+
+    body main.workspace-shell.role-workspace > section.workspace-main::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header,
+    body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header.compact-header {
+      position: relative !important;
+      z-index: 1 !important;
+      min-height: 16rem !important;
+      margin: 0 -2rem !important;
+      padding: 2rem 2.25rem 6.25rem !important;
+      overflow: hidden !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      color: #ffffff !important;
+      background:
+        radial-gradient(circle at 96% -12%, rgba(255, 255, 255, 0.2) 0 8rem, transparent 8.1rem),
+        radial-gradient(circle at 91% -8%, rgba(255, 255, 255, 0.12) 0 13rem, transparent 13.1rem),
+        linear-gradient(112deg, #526fc0 0%, #5d79c8 42%, #648e83 100%) !important;
+      box-shadow: none !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .workspace-breadcrumb,
+    body main.workspace-shell.role-workspace .workspace-header .workspace-breadcrumb span,
+    body main.workspace-shell.role-workspace .workspace-header .workspace-heading > p:last-child {
+      color: rgba(255, 255, 255, 0.78) !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .workspace-heading h1 {
+      color: #ffffff !important;
+    }
+
+    body main.workspace-shell.role-workspace .header-quick-actions > button {
+      border-color: rgba(255, 255, 255, 0.22) !important;
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.13) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(12px);
+    }
+
+    body main.workspace-shell.role-workspace .header-quick-actions > button:hover {
+      border-color: rgba(255, 255, 255, 0.42) !important;
+      background: rgba(255, 255, 255, 0.21) !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .signed-scope {
+      margin-top: 1.4rem !important;
+      border-color: rgba(255, 255, 255, 0.22) !important;
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.14) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(14px);
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .signed-scope > span {
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.18) !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .signed-scope small {
+      color: rgba(255, 255, 255, 0.76) !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-header .signed-scope b,
+    body main.workspace-shell.role-workspace .workspace-header .signed-scope > svg {
+      color: #ffffff !important;
+    }
+
+    body main.workspace-shell.role-workspace .accessible-content.role-content {
+      position: relative !important;
+      z-index: 3 !important;
+      margin-top: -4.7rem !important;
+      gap: 1.15rem !important;
+    }
+
+    body main.workspace-shell.role-workspace .dashboard-tools {
+      min-height: 2.7rem !important;
+      margin: 0 0 0.8rem !important;
+      padding: 0 0.25rem !important;
+      color: rgba(255, 255, 255, 0.86) !important;
+    }
+
+    body main.workspace-shell.role-workspace .dashboard-tools button {
+      border-color: rgba(255, 255, 255, 0.28) !important;
+      color: #ffffff !important;
+      background: rgba(255, 255, 255, 0.15) !important;
+      box-shadow: none !important;
+      backdrop-filter: blur(12px);
+    }
+
+    body main.workspace-shell.role-workspace .action-strip.app-panel {
+      padding: 1.15rem !important;
+      border: 1px solid rgba(255, 255, 255, 0.75) !important;
+      border-radius: 1.35rem !important;
+      background: rgba(255, 255, 255, 0.96) !important;
+      box-shadow: 0 18px 44px rgba(35, 45, 57, 0.13) !important;
+    }
+
+    body main.workspace-shell.role-workspace .action-strip > div:last-child {
+      gap: 0.85rem !important;
+    }
+
+    body main.workspace-shell.role-workspace .action-strip > div:last-child > button {
+      min-height: 7.4rem !important;
+      padding: 1.15rem !important;
+      border: 0 !important;
+      border-radius: 1.1rem !important;
+      box-shadow: none !important;
+    }
+
+    body main.workspace-shell.role-workspace .action-strip > div:last-child > button:nth-child(1) {
+      background: linear-gradient(135deg, #e7f2ec, #f4f8f5) !important;
+    }
+
+    body main.workspace-shell.role-workspace .action-strip > div:last-child > button:nth-child(2) {
+      background: linear-gradient(135deg, #fbe8dc, #fff6ef) !important;
+    }
+
+    body main.workspace-shell.role-workspace .action-strip > div:last-child > button:nth-child(3) {
+      background: linear-gradient(135deg, #e8edfb, #f5f7fd) !important;
+    }
+
+    body main.workspace-shell.role-workspace .role-content > .page-surface,
+    body main.workspace-shell.role-workspace .role-content > .app-panel:not(.action-strip),
+    body main.workspace-shell.role-workspace .role-content > .connected-page {
+      border: 1px solid rgba(32, 42, 48, 0.08) !important;
+      border-radius: 1.35rem !important;
+      background: #ffffff !important;
+      box-shadow: 0 12px 34px rgba(35, 45, 57, 0.07) !important;
+    }
+
+    body main.workspace-shell.role-workspace .personal-space,
+    body main.workspace-shell.role-workspace .personal-welcome,
+    body main.workspace-shell.role-workspace .accessible-content.role-content .personal-space,
+    body main.workspace-shell.role-workspace .accessible-content.role-content .personal-space .personal-welcome {
+      background: transparent !important;
+      background-image: none !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-logo {
+      padding-inline: 0.55rem !important;
+    }
+
+    body main.workspace-shell.role-workspace .role-identity {
+      background: #f0f4f2 !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-user {
+      background: transparent !important;
+    }
   }
 }
