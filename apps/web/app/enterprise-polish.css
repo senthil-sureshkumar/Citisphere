@@ -4,6 +4,14 @@
 :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid rgba(79,104,184,.35);outline-offset:2px}
 :where(button,input,select,textarea):disabled{cursor:not-allowed;opacity:.58}
 .workspace-shell{background:var(--pearl)}
+.accessible-workspace.role-workspace{
+  background:
+    radial-gradient(circle at 78% 0%,rgba(79,104,184,.075),transparent 31%),
+    radial-gradient(circle at 100% 74%,rgba(201,109,63,.045),transparent 29%),
+    radial-gradient(circle at 8% 92%,rgba(79,133,100,.055),transparent 27%),
+    linear-gradient(135deg,#eef2f4 0%,#f5f6f3 52%,#f1f4f0 100%)!important;
+  background-attachment:fixed!important;
+}
 .workspace-nav{border-color:var(--line);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow-subtle);backdrop-filter:none}
 .workspace-nav nav button{border-radius:var(--radius-sm);font-size:.875rem;line-height:1.35}
 .workspace-nav nav button:hover{background:#f2f4f7}
