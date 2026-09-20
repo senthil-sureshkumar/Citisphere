@@ -9,6 +9,14 @@ export class CreateJobDto {
   @IsOptional() @IsString() departmentId?: string;
   @IsOptional() @IsEnum(JobStatus) status: JobStatus = JobStatus.DRAFT;
 }
+export class UpdateJobDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(120) title?: string;
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(2000) description?: string;
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(120) location?: string;
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(80) employmentType?: string;
+  @IsOptional() @IsString() departmentId?: string;
+  @IsOptional() @IsEnum(JobStatus) status?: JobStatus;
+}
 export class CreateApplicationDto {
   @IsString() @IsNotEmpty() jobOpeningId!: string;
   @IsString() @IsNotEmpty() firstName!: string;

@@ -328,8 +328,23 @@ input[type="file"]{min-height:48px!important;padding:5px 6px!important;border:1p
 @container (max-width:520px){
   .policy-editor>form{grid-template-columns:1fr 1fr 42px!important}
   .policy-editor>form>div{grid-column:1/-1}
-  .quick-create{grid-template-columns:72px minmax(90px,1fr) 62px 40px!important}
+  .quick-create,.quick-create.holiday-create{grid-template-columns:minmax(0,1fr)!important}
+  .quick-create>input{width:100%;min-width:0}
+  .quick-create>button{justify-self:end;min-width:44px;min-height:44px}
 }
+
+/* Keep every toolbar action available when the workspace becomes narrow. */
+@media(max-width:620px){
+  .header-quick-actions{display:grid!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none!important;gap:8px}
+  .header-quick-actions button:nth-child(n){display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;width:100%;min-width:0!important}
+}
+
+/* Long notification subjects and category labels must not compete for width. */
+.notification-list.detailed>button>div{min-width:0;overflow-wrap:anywhere}
+.notification-title{flex-wrap:wrap;align-items:flex-start!important}
+.notification-title>b{min-width:0;flex:1 1 160px;line-height:1.45}
+.notification-title>em{flex:0 0 auto}
+.notification-list.detailed>button>svg{flex-shrink:0}
 
 /* Recruitment stays information-dense without using microscopic labels. */
 .talent-heading p{font-size:.75rem!important}.talent-secondary,.talent-primary{font-size:.75rem!important}
@@ -355,3 +370,612 @@ input[type="file"]{min-height:48px!important;padding:5px 6px!important;border:1p
 /* Lifecycle rhythm: four milestones per row on wide screens, then 2 and 1. */
 @media(max-width:820px){.lifecycle-track{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:520px){.lifecycle-track{grid-template-columns:1fr!important}}
+
+/* Frosted Pearl dropdown system: one visual language across public, role and control-plane forms. */
+#main-content select{
+  color-scheme:light;
+  height:44px;
+  min-height:44px;
+  line-height:1.2!important;
+  vertical-align:middle;
+  text-align:left;
+  text-align-last:left;
+  padding-inline:14px 42px!important;
+  border:1px solid rgba(42,45,49,.14)!important;
+  border-radius:13px!important;
+  background-color:rgba(255,255,255,.94)!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235d78c9' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:right 14px center!important;
+  background-size:16px!important;
+  color:var(--ink)!important;
+  font-family:var(--font-manrope),Arial,sans-serif!important;
+  font-weight:650!important;
+  cursor:pointer;
+  box-shadow:0 8px 20px rgba(42,45,49,.035);
+  transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease,transform .18s ease;
+}
+#main-content select:hover{border-color:rgba(79,104,184,.42)!important;background-color:#fff!important}
+#main-content select:focus,#main-content select:focus-visible{border-color:var(--blue)!important;outline:0!important;box-shadow:0 0 0 4px rgba(79,104,184,.11),0 10px 24px rgba(42,45,49,.05)!important}
+#main-content select:disabled{background-color:var(--surface-subtle)!important;color:var(--muted)!important;cursor:not-allowed;box-shadow:none}
+#main-content select option,#main-content select optgroup{background:#fffdfa;color:var(--ink);font-family:var(--font-manrope),Arial,sans-serif;font-weight:600}
+#main-content select option:checked{background:#e9eefb;color:#304980;font-weight:750}
+
+/* Chromium's customizable-select API gives the expanded menu the same pearl surface. */
+@supports (appearance:base-select){
+  #main-content select,::picker(select){appearance:base-select!important}
+  #main-content select{display:flex!important;align-items:center!important;justify-content:flex-start!important;background-image:none!important;padding-block:0!important;padding-right:14px!important}
+  #main-content select::picker-icon{width:17px;height:17px;margin-left:auto;color:var(--blue);transition:transform .18s ease}
+  #main-content select:open::picker-icon{transform:rotate(180deg)}
+  ::picker(select){margin-top:7px;padding:7px;border:1px solid rgba(42,45,49,.12);border-radius:15px;background:rgba(255,253,250,.98);box-shadow:0 20px 52px rgba(34,38,43,.16);backdrop-filter:blur(18px)}
+  #main-content select option{min-height:42px;padding:10px 12px;border-radius:10px;display:flex;align-items:center;gap:10px;color:var(--ink);font-size:.8125rem;transition:background-color .14s ease,color .14s ease}
+  #main-content select option::checkmark{order:1;margin-left:auto;color:var(--green);font-weight:800}
+  #main-content select option:hover,#main-content select option:focus-visible{background:#f3f6ff;color:#304980;outline:0}
+  #main-content select option:checked{background:linear-gradient(115deg,#e9eefb,#edf5ef);color:#304980}
+  #main-content select optgroup{padding:8px 10px;color:var(--muted);font-size:.75rem}
+}
+
+/* Time controls: balanced compact selects and a themed working calendar. */
+#main-content .policy-editor select{
+  min-height:44px!important;
+  padding-inline:10px!important;
+  text-align:center;
+  text-align-last:center;
+  justify-content:center;
+}
+@supports (appearance:base-select){
+  #main-content .policy-editor select::picker-icon{margin-left:8px}
+  #main-content .policy-editor select option{justify-content:center;text-align:center}
+}
+.pearl-date-picker{position:relative;min-width:0;width:100%}
+.pearl-date-value{
+  position:absolute!important;inset:auto auto 0 0!important;width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;
+  padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important;box-shadow:none!important;
+}
+.quick-create.holiday-create{grid-template-columns:minmax(180px,1fr) minmax(150px,180px) 44px!important;align-items:center}
+.pearl-date-trigger{
+  width:100%!important;min-width:0!important;min-height:44px!important;padding:0 13px!important;border:1px solid rgba(42,45,49,.14)!important;border-radius:13px!important;
+  background:rgba(255,255,255,.94);color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:10px;
+  font:650 .8125rem/1 var(--font-manrope),Arial,sans-serif;cursor:pointer;box-shadow:0 8px 20px rgba(42,45,49,.035);
+  transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease;
+}
+.quick-create.holiday-create .pearl-date-picker>.pearl-date-trigger{
+  width:100%!important;justify-self:stretch!important;display:flex!important;grid-template-columns:none!important;
+  flex-direction:row!important;align-items:center!important;justify-content:space-between!important;padding:0 13px!important;
+}
+.pearl-date-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pearl-date-trigger:hover{border-color:rgba(79,104,184,.42);background:#fff}
+.pearl-date-trigger:focus-visible{border-color:var(--blue);outline:0;box-shadow:0 0 0 4px rgba(79,104,184,.11)}
+.pearl-date-trigger svg{flex:0 0 auto;color:var(--blue)}
+.pearl-date-trigger:disabled{cursor:not-allowed;opacity:.62;background:var(--surface-subtle)}
+.pearl-datetime-picker{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:8px;width:100%}
+.pearl-datetime-picker>.pearl-date-value{position:absolute!important}
+.pearl-datetime-picker>select{width:100%;height:44px!important;min-height:44px!important;padding-inline:12px 34px!important}
+.pearl-calendar{
+  position:absolute;z-index:70;top:calc(100% + 8px);right:0;width:296px;padding:14px;
+  border:1px solid rgba(42,45,49,.12);border-radius:18px;background:rgba(255,253,250,.98);
+  box-shadow:0 24px 60px rgba(34,38,43,.18);backdrop-filter:blur(20px);color:var(--ink);
+}
+.pearl-calendar>header{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:8px;margin-bottom:10px}
+.pearl-calendar>header strong{text-align:center;font-size:.875rem;letter-spacing:-.01em}
+.pearl-calendar>header button,.pearl-calendar-days button{
+  border:0;background:transparent;color:var(--ink);font-family:var(--font-manrope),Arial,sans-serif;cursor:pointer;
+}
+.pearl-calendar>header button{width:38px;height:38px;border-radius:11px;display:grid;place-items:center}
+.pearl-calendar>header button:hover{background:#eef2fb;color:var(--blue)}
+.pearl-calendar-weekdays,.pearl-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:100%;min-width:0}
+.pearl-calendar-weekdays{margin-bottom:5px}
+.pearl-calendar-weekdays span{min-width:0;text-align:center;color:var(--muted);font-size:.65rem;font-weight:800;text-transform:uppercase}
+.pearl-calendar-days button{width:100%!important;min-width:0!important;height:auto!important;margin:0!important;padding:0!important;aspect-ratio:1;border-radius:10px;font-size:.75rem;font-weight:650;display:grid;place-items:center;justify-self:stretch}
+.pearl-calendar-days button:hover{background:#eef2fb;color:#304980}
+.pearl-calendar-days button:disabled{opacity:.28;cursor:not-allowed;background:transparent;color:var(--muted)}
+.pearl-calendar-days button.outside{color:#a1a7af}
+.pearl-calendar-days button.today{box-shadow:inset 0 0 0 1px rgba(79,133,100,.45);color:var(--green)}
+.pearl-calendar-days button.selected{background:linear-gradient(135deg,var(--blue),#6e86d0);color:#fff;box-shadow:0 7px 16px rgba(79,104,184,.24)}
+.pearl-calendar>footer{display:flex;flex-direction:row;align-items:center;justify-content:space-between;min-height:0;margin-top:10px;padding:10px 0 0;border-top:1px solid var(--line)}
+.pearl-calendar>footer button{min-height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--blue);font:750 .72rem var(--font-manrope),Arial,sans-serif;cursor:pointer}
+.pearl-calendar>footer button:hover{background:#eef2fb}.pearl-calendar>footer button:disabled{color:var(--muted);opacity:.55;cursor:not-allowed}
+.holiday-create>button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+
+/* Consistent, in-product validation replaces browser-native warning bubbles. */
+.field-validation-message{display:block;margin-top:5px;color:#b55f37;font-size:.6875rem;font-weight:720;line-height:1.35}
+.structure-grid form>.field-validation-message{grid-column:1/-1;margin:2px 4px 0}
+.has-field-error>input,.has-field-error>select,.has-field-error>textarea,.has-field-error>.pearl-date-trigger{
+  border-color:rgba(215,125,77,.72)!important;background-color:#fff8f4!important;
+  box-shadow:0 0 0 3px rgba(215,125,77,.09)!important;
+}
+.has-field-error>.pearl-date-trigger svg{color:#bd673c}
+
+/* Compact status controls remain centered without misaligning filter dropdowns. */
+#main-content :is(.policy-editor,.talent-pipeline,.live-candidate) select{text-align:center;text-align-last:center}
+@supports (appearance:base-select){
+  #main-content :is(.policy-editor,.talent-pipeline,.live-candidate) select{justify-content:center!important}
+  #main-content :is(.policy-editor,.talent-pipeline,.live-candidate) select::picker-icon{margin-left:8px}
+}
+@media(max-width:520px){
+  .pearl-calendar{position:fixed;top:50%;right:16px;left:16px;width:auto;max-width:340px;margin:auto;transform:translateY(-50%)}
+}
+
+@media(max-width:680px){
+  .quick-create.holiday-create{grid-template-columns:minmax(0,1fr)!important;align-items:stretch}
+  .quick-create.holiday-create>.pearl-date-picker{width:100%}
+  .quick-create.holiday-create>button{justify-self:end}
+  .structure-grid form>.field-validation-message{grid-column:1/-1;margin:2px 4px 0}
+}
+
+@media(max-width:520px){
+  .pearl-calendar{
+    position:absolute!important;z-index:180;top:auto!important;right:0!important;bottom:calc(100% + 8px);left:auto!important;
+    width:min(300px,calc(100vw - 48px))!important;max-width:none!important;max-height:calc(100dvh - 32px);overflow:auto;
+    transform:none!important;
+  }
+}
+
+/* Employee CSV import: upload, validation summary and responsive preview. */
+.bulk-import-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.bulk-import-heading h3{margin:0 0 6px}.bulk-import-heading p{margin:0}
+.bulk-import-heading .secondary-action{flex:0 0 auto;min-height:38px;background:#fff;color:var(--blue);border-color:rgba(93,120,201,.24)}
+.csv-format-note{padding:13px 14px;border:1px solid rgba(93,120,201,.16);border-radius:14px;background:linear-gradient(135deg,#f4f6fd,#f3f7f3);display:flex;flex-direction:column;gap:5px}
+.csv-format-note b{font-size:.72rem}.csv-format-note code{padding:0;background:transparent;color:#405caa;font-size:.65rem}.csv-format-note span{color:var(--muted);font-size:.65rem}
+.csv-file-control{position:relative;min-height:82px;margin:14px 0;padding:15px 58px 15px 16px;border:1px dashed rgba(93,120,201,.38);border-radius:15px;background:rgba(255,255,255,.72);display:flex;flex-direction:column;justify-content:center;gap:5px;cursor:pointer;transition:border-color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.csv-file-control:hover,.csv-file-control:focus-within{border-color:var(--blue);background:#fff;box-shadow:0 0 0 4px rgba(93,120,201,.08)}
+.csv-file-control::after{content:'↑';position:absolute;right:16px;top:50%;width:34px;height:34px;border-radius:10px;background:#e9eefb;color:var(--blue);display:grid;place-items:center;font-size:1.15rem;font-weight:800;transform:translateY(-50%)}
+.csv-file-control span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:.78rem;font-weight:800}.csv-file-control small{color:var(--muted);font-size:.65rem}
+.csv-file-control input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.import-preview{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.import-preview-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.import-preview-summary span{min-height:62px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;display:flex;flex-direction:column;justify-content:center;color:var(--muted);font-size:.62rem}
+.import-preview-summary b{color:var(--ink);font-size:1.05rem}.import-preview-summary .valid{border-color:rgba(86,142,104,.2);background:#f2f7f3}.import-preview-summary .valid b{color:var(--green)}.import-preview-summary .invalid{border-color:rgba(215,125,77,.22);background:#fff5ef}.import-preview-summary .invalid b{color:var(--orange)}
+.import-preview-table{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
+.import-preview-table table{width:100%;min-width:680px;border-collapse:collapse;text-align:left;font-size:.66rem}
+.import-preview-table th{padding:10px 11px;background:var(--paper-soft);color:var(--muted);font-size:.58rem;letter-spacing:.06em;text-transform:uppercase}
+.import-preview-table td{padding:11px;border-top:1px solid var(--line);vertical-align:top}.import-preview-table td b,.import-preview-table td small{display:block}.import-preview-table td small{margin-top:3px;color:var(--muted)}
+.import-preview-table tr.has-error{background:#fff9f5}.row-errors{display:block;max-width:240px;color:#ad5e39;line-height:1.45}.row-valid{color:var(--green);display:inline-flex;align-items:center;gap:5px;font-weight:800}
+.bulk-invite-card .import-confirm{width:100%;margin-top:12px;justify-content:center;background:linear-gradient(135deg,var(--blue),#6e86d0);color:#fff;border-color:transparent}
+@media(max-width:620px){.bulk-import-heading{flex-direction:column}.bulk-import-heading .secondary-action{width:100%}.import-preview-summary{grid-template-columns:1fr}.csv-file-control{min-height:76px}}
+/* India payroll and statutory-record workspace */
+.payroll-readiness{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}.payroll-readiness article{display:flex;gap:12px;align-items:flex-start;padding:15px 16px;border:1px solid #dfe8e2;border-radius:18px;background:linear-gradient(135deg,#f4f8f5,#fff)}.payroll-readiness svg{flex:0 0 auto;color:#568e68}.payroll-readiness div{display:grid;gap:4px}.payroll-readiness b{font-size:14px;color:#20252b}.payroll-readiness span{font-size:12px;line-height:1.5;color:#6c7580}.india-payroll-form{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}.india-payroll-form label{min-width:0}.india-payroll-form button{min-height:50px}.payroll-cards article{min-height:245px}.payroll-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;margin:13px 0;padding:12px;border-radius:14px;background:#f7f8fa;border:1px solid #e7e9ed}.payroll-breakdown b{display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:500;color:#6d7580}.payroll-breakdown em{font-style:normal;font-weight:700;color:#282d33}.statutory-form{border-color:#dce8df;background:linear-gradient(150deg,#fff 72%,#f1f7f3)}.india-profile-facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+
+@media(max-width:1100px){.india-payroll-form{grid-template-columns:repeat(2,minmax(0,1fr))}.india-profile-facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.payroll-readiness,.india-payroll-form{grid-template-columns:1fr}.payroll-breakdown{grid-template-columns:1fr}.india-profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.india-profile-facts{grid-template-columns:1fr}}
+
+/* Unified density and responsive-safety pass.
+   Keeps the pearl visual language while making the product feel less magnified
+   and preventing legacy fixed-width layouts from colliding in windowed mode. */
+html{min-width:320px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{min-width:320px}
+#main-content,:where(.workspace-main,.workspace-content,.page-surface,.app-panel,.connected-page,.specialized-page){min-width:0}
+:where(.page-surface,.app-panel,.connected-page,.specialized-page) :where(section,article,header,footer,form,fieldset,div,label){min-width:0}
+:where(.page-surface,.app-panel,.connected-page,.specialized-page) :where(h1,h2,h3,h4,p,b,strong,small,em,span,dd,dt){overflow-wrap:anywhere}
+:where(.page-surface,.app-panel,.connected-page,.specialized-page) :where(input,textarea,select){width:100%;min-width:0}
+.accessible-content.role-content{grid-template-columns:minmax(0,1fr)!important}
+:where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading){align-items:flex-start!important;gap:16px!important;margin-bottom:18px!important;padding-bottom:18px!important}
+:where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading)>div:first-child{min-width:0;flex:1 1 420px}
+:where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading)>div:last-child:not(:first-child){max-width:100%}
+:where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading) :where(button,.button){flex:0 0 auto}
+.table-scroll,.connected-table,.comparison-table,.import-preview-table{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+
+/* Public pages: reduce billboard scale and preserve breathing room. */
+.site-nav{width:min(1120px,calc(100% - 28px));height:62px;border-radius:18px}
+.hero{min-height:700px;padding:122px max(5vw,28px) 64px;gap:clamp(32px,4.5vw,68px)}
+.hero h1{max-width:680px;font-size:clamp(3rem,4.45vw,4rem)!important;line-height:.99}
+.hero .lead{max-width:600px;font-size:1rem;line-height:1.65}
+.hero-actions{margin:28px 0 24px}
+.product-preview{max-width:650px;margin-inline:auto}
+.platform,.roles,.security,.lifecycle-story{padding-block:clamp(68px,7vw,96px)!important}
+.platform-heading h2,.roles-copy h2,.security h2{font-size:clamp(2.25rem,4.1vw,3.6rem)!important}
+.module-card{min-height:270px;padding:22px}
+
+/* Desktop application shell: more canvas, less chrome. */
+@media(min-width:1081px){
+  .workspace-shell,.accessible-workspace{grid-template-columns:228px minmax(0,1fr)!important;gap:12px!important;padding:10px!important}
+  .accessible-workspace .workspace-nav,.workspace-nav{height:calc(100vh - 20px)!important;top:10px!important;padding:16px 11px!important;border-radius:20px!important}
+  .accessible-workspace .workspace-logo,.workspace-logo{padding:3px 8px 15px!important}
+  .workspace-logo .brand-mark{width:36px;height:36px}
+  .workspace-logo .brand b{font-size:1.18rem}
+  .accessible-workspace .workspace-nav nav,.workspace-nav nav{gap:3px!important}
+  .accessible-workspace .workspace-nav nav button,.workspace-nav nav button{min-height:40px!important;padding:9px 10px!important;font-size:.78rem!important}
+  .nav-kicker{margin:17px 10px 7px!important;font-size:.66rem!important}
+  .accessible-workspace .workspace-user,.workspace-user{padding:14px 8px 3px!important}
+  .accessible-workspace .workspace-main,.workspace-main{max-width:1540px!important;padding:6px 2px 28px!important}
+  .accessible-workspace .workspace-header,.workspace-header{min-height:0!important;margin:0 0 13px!important;padding:17px 18px!important;gap:18px!important}
+  .accessible-workspace .workspace-header h1,.workspace-heading h1{margin:5px 0 7px!important;font-size:clamp(1.75rem,2vw,2.08rem)!important}
+  .accessible-workspace .workspace-header .workspace-heading>p:last-child{font-size:.86rem!important}
+  .accessible-workspace .workspace-controls{gap:8px!important}
+  .accessible-workspace .workspace-controls label,.accessible-workspace .workspace-controls>button{min-height:46px!important;padding:7px 12px!important;border-radius:12px!important}
+  .accessible-workspace .workspace-controls label{min-width:138px!important}
+  .accessible-content{grid-template-columns:minmax(0,1fr) 250px!important;gap:13px!important}
+  .accessible-workspace .app-panel{padding:17px!important;border-radius:17px!important}
+  .accessible-workspace .app-heading{margin-bottom:13px!important}
+  .accessible-workspace .action-strip>div:last-child{gap:9px!important}
+  .accessible-workspace .action-strip>div:last-child>button{min-height:68px!important;padding:13px!important;border-radius:13px!important}
+  .accessible-workspace .metric-board>div{gap:9px!important}
+  .accessible-workspace .metric-board button{min-height:108px!important;padding:14px!important;border-radius:13px!important}
+  .accessible-workspace .metric-board strong{margin:10px 0 5px!important;font-size:1.55rem!important}
+  .accessible-workspace .analytics-row{gap:13px!important}
+  .accessible-workspace .trend-graphic{height:158px!important;padding:18px 22px!important}
+  .accessible-workspace .distribution-panel>div{min-height:158px!important}
+  .accessible-workspace .app-donut{width:126px!important;height:126px!important}
+  .accessible-content>.insight-rail{top:10px!important;padding:17px!important}
+  .accessible-workspace .insight-rail article{padding:13px 2px!important}
+  .page-surface{min-height:0!important;padding:20px!important;border-radius:19px!important}
+}
+
+/* Common grid safety: tracks may shrink instead of forcing horizontal overlap. */
+:where(.field-pair,.payment-row,.settings-fields,.profile-facts,.feature-stats,.time-metrics,.talent-metrics,.people-card-grid,.connected-onboarding,.lifecycle-plan-grid,.template-grid,.payroll-readiness,.india-profile-facts)>*{min-width:0}
+:where(.company-actions,.talent-heading-actions,.header-quick-actions,.notification-filters,.page-title>div:last-child:not(:first-child),.connected-heading>div:last-child:not(:first-child),.admin-page-heading>div:last-child:not(:first-child),.time-heading>div:last-child:not(:first-child)){display:flex;flex-wrap:wrap}
+.mini-detail,.decision-modal{max-width:calc(100% - 32px)}
+.pearl-calendar{max-width:calc(100vw - 32px);box-sizing:border-box;overflow-x:hidden}
+
+/* Tablet and narrow desktop: drawer navigation and single-column content. */
+@media(max-width:1080px){
+  .workspace-shell,.accessible-workspace{min-width:0!important;padding:8px!important}
+  .workspace-main,.accessible-workspace .workspace-main{padding:4px!important}
+  .workspace-header,.accessible-workspace .workspace-header{min-height:0!important;padding:16px!important;gap:14px!important}
+  .workspace-header .header-primary{min-width:0;flex:1 1 540px}
+  .workspace-heading{min-width:0!important}
+  .accessible-content{grid-template-columns:1fr!important;gap:12px!important}
+  .accessible-content>.insight-rail{grid-column:1!important;grid-row:auto!important;position:static!important;width:auto!important}
+  .page-surface{padding:18px!important}
+  .feature-layout,.personal-space-layout,.help-layout,.connected-leave,.security-grid,.insights-layout{grid-template-columns:1fr!important}
+  .mini-detail,.decision-modal{position:fixed!important;z-index:100;inset:50% auto auto 50%!important;width:min(420px,calc(100% - 32px))!important;max-height:calc(100dvh - 32px);overflow:auto;transform:translate(-50%,-50%)}
+}
+
+@media(max-width:820px){
+  .site-nav{height:58px!important}
+  .hero{padding:96px 24px 52px!important;gap:34px!important}
+  .hero h1{font-size:clamp(2.55rem,9vw,3.7rem)!important}
+  .platform,.roles,.security,.lifecycle-story{padding-block:58px!important}
+  .workspace-header,.accessible-workspace .workspace-header{display:flex!important;align-items:flex-start!important;flex-wrap:wrap}
+  .workspace-header .header-primary{width:100%}
+  .header-quick-actions{margin-left:auto}
+  :where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading)>div:first-child{flex-basis:100%}
+  .people-card-grid,.connected-onboarding,.lifecycle-plan-grid,.template-grid{grid-template-columns:1fr!important}
+  .connected-table table,.comparison-table table{min-width:680px!important}
+  .calendar-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+
+@media(max-width:560px){
+  .site-nav{width:calc(100% - 16px)!important;top:8px!important;padding-inline:11px!important}
+  .hero{padding:82px 17px 44px!important}
+  .hero h1{font-size:clamp(2.25rem,11vw,3.05rem)!important}
+  .hero .lead{font-size:.94rem}
+  .platform,.roles,.security,.lifecycle-story{padding-block:48px!important}
+  .workspace-main,.accessible-workspace .workspace-main{padding:4px!important}
+  .workspace-header,.accessible-workspace .workspace-header{padding:13px!important;border-radius:15px!important}
+  .workspace-header .header-primary{display:grid!important;grid-template-columns:auto minmax(0,1fr)!important}
+  .workspace-heading h1{font-size:1.55rem!important}
+  .header-quick-actions{width:100%;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .page-surface,.accessible-workspace .app-panel{padding:14px!important;border-radius:15px!important}
+  :where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading){gap:11px!important;margin-bottom:14px!important;padding-bottom:14px!important}
+  :where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading) h2{font-size:1.65rem!important}
+  :where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading)>div:last-child:not(:first-child){width:100%}
+  :where(.page-title,.connected-heading,.admin-page-heading,.time-heading,.talent-heading)>div:last-child:not(:first-child) :where(button,.button){flex:1 1 140px;justify-content:center}
+  .action-strip>div:last-child,.metric-board>div,.feature-capabilities>div:last-child,.feature-stats,.time-metrics,.talent-metrics{grid-template-columns:1fr!important}
+  .calendar-strip{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .connected-leave>section>article,.email-delivery-list>article,.session-list article{grid-template-columns:38px minmax(0,1fr)!important}
+  .connected-leave>section>article>:not(span):not(div),.email-delivery-list>article>:not(span):not(div),.session-list article>button{grid-column:2;justify-self:start}
+  .pearl-datetime-picker{grid-template-columns:1fr!important}
+  .pearl-calendar{box-sizing:border-box!important;overflow-x:hidden!important;overscroll-behavior:contain}
+  .attendance-table{overflow:visible!important}
+  .attendance-table>.table-head{display:none!important}
+  .attendance-table>article{min-width:0!important;margin-top:9px;padding:13px!important;border:1px solid var(--line)!important;border-radius:13px;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:11px 14px!important;background:#fff}
+  .attendance-table>article>div{grid-column:1/-1;padding-bottom:9px;border-bottom:1px solid var(--line)}
+  .attendance-table>article>span,.attendance-table>article>strong{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:3px;white-space:normal}
+  .attendance-table>article>span::before,.attendance-table>article>strong::before{color:var(--muted);font-size:.62rem;font-weight:750;text-transform:uppercase;letter-spacing:.04em}
+  .attendance-table>article>span:nth-of-type(1)::before{content:"Date"}
+  .attendance-table>article>span:nth-of-type(2)::before{content:"Check in"}
+  .attendance-table>article>span:nth-of-type(3)::before{content:"Check out"}
+  .attendance-table>article>strong::before{content:"Status"}
+}
+/* CitiSphere spacing rhythm
+   BambooHR is used only as a density reference; the existing visual theme is preserved. */
+.pricing-page .site-nav > button {
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+}
+
+/* Pricing navigation uses one exact text treatment for both actions. */
+.pricing-page .pricing-nav-actions > button:first-child,
+.pricing-page .pricing-nav-actions > button.link-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 42px !important;
+  padding: 0 15px !important;
+  font-family: var(--font-manrope), Arial, sans-serif !important;
+  font-size: 0.875rem !important;
+  font-weight: 650 !important;
+  line-height: 1.25rem !important;
+  letter-spacing: -0.01em !important;
+}
+
+body main.pricing-page nav.site-nav > button,
+body main.pricing-page nav.site-nav > button.link-button {
+  font-family: inherit !important;
+  font-size: 0.875rem !important;
+  font-weight: 650 !important;
+  line-height: 1.25rem !important;
+  letter-spacing: 0 !important;
+}
+
+/* Shared navigation states for Employee, HR and Executive workspaces. */
+.workspace-nav nav button,
+.workspace-nav nav button:not(.active) {
+  color: #66707c !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.workspace-nav nav button:not(.active):hover {
+  color: #27303a !important;
+  background: #f3f5f5 !important;
+}
+
+.workspace-nav nav button.active,
+.workspace-nav nav button.active:hover {
+  color: #3458b8 !important;
+  background: #e9eefb !important;
+  box-shadow: none !important;
+}
+
+.workspace-nav nav button:focus,
+.workspace-nav nav button:focus-visible {
+  box-shadow: none !important;
+}
+
+.workspace-nav nav button:focus-visible {
+  outline: 2px solid #6b83d6 !important;
+  outline-offset: -2px;
+}
+
+.workspace-nav nav button svg {
+  color: currentColor !important;
+}
+
+/* Connected workspace shell
+   Keeps CitiSphere's established visual language while giving role pages one
+   clear application frame: left rail, header plate and overlapping workspace. */
+@layer citisphere-layout-overrides {
+  @media (min-width: 1100px) {
+    body .workspace-shell.role-workspace > .workspace-main,
+    body .workspace-shell.role-workspace > .workspace-main::before,
+    body .workspace-shell.role-workspace > .workspace-main .personal-space,
+    body .workspace-shell.role-workspace > .workspace-main .personal-welcome {
+      background: #eef1f2 !important;
+      background-color: #eef1f2 !important;
+      background-image: none !important;
+    }
+
+    body .workspace-shell.role-workspace > .workspace-main .personal-welcome {
+      border-color: transparent !important;
+      box-shadow: none !important;
+    }
+
+    body .workspace-shell.role-workspace > .workspace-main .personal-space::before,
+    body .workspace-shell.role-workspace > .workspace-main .personal-space::after,
+    body .workspace-shell.role-workspace > .workspace-main .personal-welcome::before,
+    body .workspace-shell.role-workspace > .workspace-main .personal-welcome::after {
+      display: none !important;
+      content: none !important;
+      background: none !important;
+    }
+  }
+}
+
+@media (min-width: 1100px) {
+  .workspace-shell.role-workspace {
+    display: grid !important;
+    grid-template-columns: 17.5rem minmax(0, 1fr) !important;
+    gap: 1rem !important;
+    min-height: 100vh;
+    padding: 1rem !important;
+    background: #eef1f2 !important;
+  }
+
+  .role-workspace > .workspace-nav {
+    position: sticky !important;
+    top: 1rem !important;
+    width: auto !important;
+    height: calc(100vh - 2rem) !important;
+    min-height: 0 !important;
+    border: 1px solid rgba(31, 37, 46, 0.08) !important;
+    border-radius: 1.5rem !important;
+    box-shadow: 0 16px 40px rgba(35, 45, 57, 0.08) !important;
+    overflow-y: auto;
+  }
+
+  .role-workspace > .workspace-main {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    padding: 1rem !important;
+    border: 1px solid rgba(31, 37, 46, 0.07);
+    border-radius: 1.5rem;
+    background: #eef1f2 !important;
+  }
+
+  .role-workspace > .workspace-main::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0 0 auto;
+    height: 19rem;
+    border-radius: 1.5rem 1.5rem 2.5rem 2.5rem;
+    background: #eef1f2;
+    pointer-events: none;
+  }
+
+  .role-workspace .workspace-header.polished-header {
+    position: relative;
+    z-index: 1;
+    margin: 0 !important;
+    padding: 1.25rem 1.4rem 2rem !important;
+    border: 0 !important;
+    border-radius: 1.25rem !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  body .workspace-shell.role-workspace > .workspace-main > .workspace-header.polished-header.compact-header {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .role-workspace .accessible-content.role-content {
+    position: relative;
+    z-index: 2;
+    margin-top: -0.5rem;
+    gap: 1rem !important;
+  }
+
+  /* Personal dashboards share the same continuous plate as their page header. */
+  .role-workspace .personal-space,
+  .role-workspace .personal-welcome {
+    background: transparent !important;
+  }
+
+  .role-workspace .personal-welcome {
+    border: 0 !important;
+    background: #eef1f2 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  .role-workspace .personal-welcome::before,
+  .role-workspace .personal-welcome::after {
+    display: none !important;
+    content: none !important;
+  }
+
+  body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space .personal-welcome {
+    border: 0 !important;
+    background: #eef1f2 !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space {
+    background: #eef1f2 !important;
+    background-image: none !important;
+  }
+
+  body .workspace-shell.role-workspace > .workspace-main .personal-space::before,
+  body .workspace-shell.role-workspace > .workspace-main .personal-space::after {
+    display: none !important;
+    content: none !important;
+    background: none !important;
+  }
+
+  body .workspace-shell.role-workspace > .workspace-main .personal-welcome::before,
+  body .workspace-shell.role-workspace > .workspace-main .personal-welcome::after {
+    display: none !important;
+    content: none !important;
+    background: none !important;
+  }
+
+  .role-workspace .role-content > .page-surface,
+  .role-workspace .role-content > .app-panel,
+  .role-workspace .role-content > .connected-page {
+    border: 1px solid rgba(31, 37, 46, 0.08) !important;
+    border-radius: 1.5rem !important;
+    background: #ffffff !important;
+    box-shadow: 0 18px 44px rgba(35, 45, 57, 0.09) !important;
+  }
+
+  .role-workspace .page-surface.connected-page {
+    padding: clamp(1.25rem, 2vw, 2rem) !important;
+  }
+}
+
+:root {
+  --cs-space-1: 0.25rem;
+  --cs-space-2: 0.5rem;
+  --cs-space-3: 0.75rem;
+  --cs-space-4: 1rem;
+  --cs-space-5: 1.5rem;
+  --cs-space-6: 2rem;
+  --cs-page-gap: clamp(0.875rem, 1.2vw, 1.125rem);
+  --cs-panel-pad: clamp(1rem, 1.6vw, 1.375rem);
+}
+
+/* Keep pages calm and compact without changing their colours or typography. */
+.workspace-content,
+.connected-page,
+.role-content,
+.time-admin,
+.talent-page,
+.admin-workflow,
+.security-page {
+  gap: var(--cs-page-gap) !important;
+}
+
+.page-surface,
+.app-panel,
+.time-card,
+.security-card {
+  padding: var(--cs-panel-pad) !important;
+}
+
+.page-surface > header,
+.app-panel > header,
+.time-card > header,
+.security-card > header {
+  margin-bottom: var(--cs-space-4) !important;
+}
+
+.form-grid,
+.field-grid,
+.filter-grid,
+.toolbar,
+.action-row,
+.button-row {
+  gap: var(--cs-space-3) !important;
+}
+
+.field,
+.form-field,
+.input-field {
+  gap: var(--cs-space-2) !important;
+}
+
+.workspace-nav {
+  gap: var(--cs-space-1) !important;
+}
+
+.workspace-nav a,
+.workspace-nav button {
+  min-height: 2.625rem;
+}
+
+.data-table th,
+.data-table td,
+table th,
+table td {
+  padding-block: var(--cs-space-3);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --cs-page-gap: 0.75rem;
+    --cs-panel-pad: 0.875rem;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --cs-panel-pad: 0.75rem;
+  }
+
+  .form-grid,
+  .field-grid,
+  .filter-grid,
+  .toolbar,
+  .action-row,
+  .button-row {
+    gap: var(--cs-space-2) !important;
+  }
+}

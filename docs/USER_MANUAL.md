@@ -167,11 +167,37 @@ To invite one person:
 4. Select **Create invitation & send email**.
 5. Confirm delivery in **Invitation activity** or the local Mailpit inbox.
 
-Use CSV import for approved bulk onboarding. Validate every row before import. Pending invitations can be resent or revoked.
+For approved bulk onboarding:
+
+1. Open **Company Access** and select **Download template**.
+2. Enter one employee per row. Keep the header names unchanged.
+3. Use the short department code from **Organization → Departments** (for example `ENG`), not a database ID.
+4. Set `roleCode` to `EMPLOYEE`, `HR` or `EXECUTIVE`; set `scopeType` to `SELF`, `DEPARTMENT` or `ORGANIZATION`. Employees must use `SELF`, HR must use `ORGANIZATION`, and executives may use `DEPARTMENT` or `ORGANIZATION`.
+5. Select the completed `.csv` file and choose **Preview and check file**.
+6. Review the total, ready and error counts. The preview flags invalid fields, unknown department codes, existing company accounts, and duplicate email addresses or employee numbers within the file.
+7. Correct the source file and preview it again until the rows are ready, then select **Import employees and send invitations**.
+
+Only valid rows are imported. Each imported person receives an independent, expiring activation email. Pending invitations can be resent or revoked from **Invitation activity**.
 
 ### Payroll & Compensation
 
 Prepare payroll runs, review employee items and exceptions, then route a completed run for executive approval. Preparation and approval are intentionally separated.
+
+1. Select the employee and payroll period.
+2. Enter basic pay, HRA, special allowance, bonus, loss of pay, professional tax and TDS. The system calculates the default provident-fund contribution and applies the employee ESIC contribution when the entered gross pay is within the configured statutory threshold.
+3. Review the gross pay, itemized deductions and calculated net pay before creating the draft.
+4. Validate the draft and mark it ready only after exceptions have been resolved.
+5. An authorized executive approves the ready run. HR can then record payment.
+
+Employees see only their approved statements. They can review the itemized breakdown and download their statement. Statutory calculations in this build are configurable workflow aids; the payroll owner must validate current Indian law, state-specific professional tax and company policy before payment or filing.
+
+### Statutory and bank details
+
+Open an employee in **My People** and use **India employment and payroll identity** to maintain employment type, probation end date, PAN, UAN, ESIC number, tax regime, bank-account last four digits and IFSC. Only HR can change these fields. Employees see masked values in **My Profile**, and executives do not receive the identifiers. Every HR update creates employee-change history and an audit event.
+
+### Indian establishment details
+
+Open **Company Settings** to maintain the legal company name, registered state, CIN, company PAN, TAN, EPFO establishment code and ESIC employer code. These identifiers are masked outside authorized People Operations access.
 
 ### Performance and Learning
 

@@ -19,7 +19,7 @@ This runbook deploys the web application on Vercel and the API/worker plus Postg
    pnpm release:verify
    ```
 
-4. Do not continue unless the command ends with `CitiSphere alpha verification passed`.
+4. Do not continue unless the command ends with `CitiSphere release verification passed`.
 
 ## 2. Push the verified commit
 

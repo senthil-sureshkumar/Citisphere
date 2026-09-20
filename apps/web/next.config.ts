@@ -2,9 +2,11 @@ import type { NextConfig } from 'next';
 
 function contentSecurityPolicy() {
   const connectSources = ["'self'"];
+  const scriptSources = ["'self'", "'unsafe-inline'"];
   if (process.env.NODE_ENV !== 'production') connectSources.push('http://localhost:4000');
+  if (process.env.NODE_ENV !== 'production') scriptSources.push("'unsafe-eval'");
   try { if (process.env.NEXT_PUBLIC_API_URL) connectSources.push(new URL(process.env.NEXT_PUBLIC_API_URL).origin); } catch { /* Invalid values fail at request time without weakening CSP. */ }
-  return [`default-src 'self'`, `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `img-src 'self' data: blob:`, `font-src 'self' data:`, `style-src 'self' 'unsafe-inline'`, `script-src 'self' 'unsafe-inline'`, `connect-src ${[...new Set(connectSources)].join(' ')}`, process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : ''].filter(Boolean).join('; ');
+  return [`default-src 'self'`, `base-uri 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `img-src 'self' data: blob:`, `font-src 'self' data:`, `style-src 'self' 'unsafe-inline'`, `script-src ${scriptSources.join(' ')}`, `connect-src ${[...new Set(connectSources)].join(' ')}`, process.env.NODE_ENV === 'production' ? 'upgrade-insecure-requests' : ''].filter(Boolean).join('; ');
 }
 
 const nextConfig: NextConfig = {

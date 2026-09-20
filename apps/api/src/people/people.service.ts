@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateEmployeeDto, CreateInvitationDto, UpdateEmployeeContactDto, UpdateEmployeeDto } from './people.dto';
+import { CreateEmployeeDto, CreateInvitationDto, UpdateEmployeeContactDto, UpdateEmployeeDto, UpdateEmployeeStatutoryDto } from './people.dto';
 
 @Injectable()
 export class PeopleService {
@@ -33,8 +33,8 @@ export class PeopleService {
   async detail(auth: AuthContext, id: string) {
     const employee = await this.prisma.employee.findFirst({ where: { AND: [this.scope(auth), { id }] }, include: { department: true, location: true, team: true, manager: { select: { id:true,firstName:true,lastName:true } }, changes: { include: { actor: { select: { email:true,employee:{select:{firstName:true,lastName:true}} } } }, orderBy: { effectiveAt: 'desc' }, take: 30 } } });
     if (!employee) throw new NotFoundException('Employee not found or outside your scope');
-    if (!this.isHr(auth) && employee.id !== auth.employeeId) return { ...employee, personalEmail: undefined, phone: undefined, addressLine: undefined, city: undefined, emergencyContactName: undefined, emergencyContactPhone: undefined, changes: employee.changes.map((change) => ({ id:change.id,changeType:change.changeType,reason:change.reason,effectiveAt:change.effectiveAt,createdAt:change.createdAt })) };
-    return employee;
+    if (!this.isHr(auth) && employee.id !== auth.employeeId) return { ...employee, personalEmail: undefined, phone: undefined, addressLine: undefined, city: undefined, emergencyContactName: undefined, emergencyContactPhone: undefined, panNumber: undefined, uanNumber: undefined, esicNumber: undefined, bankAccountLast4: undefined, bankIfsc: undefined, changes: employee.changes.map((change) => ({ id:change.id,changeType:change.changeType,reason:change.reason,effectiveAt:change.effectiveAt,createdAt:change.createdAt })) };
+    return { ...employee, panNumber: this.mask(employee.panNumber, 4), uanNumber: this.mask(employee.uanNumber, 4), esicNumber: this.mask(employee.esicNumber, 4), bankIfsc: employee.bankIfsc ? `${employee.bankIfsc.slice(0,4)}•••••••` : null };
   }
 
   async update(auth: AuthContext, id: string, input: UpdateEmployeeDto) {
@@ -61,6 +61,22 @@ export class PeopleService {
     const before = this.snapshot(employee);
     return this.prisma.$transaction(async (tx) => { const updated=await tx.employee.update({where:{id},data}); await tx.employeeChange.create({data:{organizationId:auth.organizationId,employeeId:id,actorUserId:auth.userId,changeType:'CONTACT',reason:input.reason.trim(),before,after:this.snapshot(updated),effectiveAt:new Date()}}); await tx.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'EMPLOYEE_CONTACT_UPDATED',resourceType:'Employee',resourceId:id,reason:input.reason.trim()}}); return updated; });
   }
+
+  async updateStatutory(auth: AuthContext, id: string, input: UpdateEmployeeStatutoryDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required to update statutory records');
+    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const clean = (value?: string | null) => value === undefined ? undefined : value?.trim().toUpperCase() || null;
+    const data = { employmentType: input.employmentType, probationEndDate: input.probationEndDate ? new Date(input.probationEndDate) : input.probationEndDate === null ? null : undefined, panNumber: clean(input.panNumber), uanNumber: clean(input.uanNumber), esicNumber: clean(input.esicNumber), taxRegime: input.taxRegime, bankAccountLast4: clean(input.bankAccountLast4), bankIfsc: clean(input.bankIfsc) };
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.employee.update({ where: { id }, data });
+      await tx.employeeChange.create({ data: { organizationId: auth.organizationId, employeeId: id, actorUserId: auth.userId, changeType: 'STATUTORY', reason: input.reason.trim(), before: { employmentType: employee.employmentType, probationEndDate: employee.probationEndDate, taxRegime: employee.taxRegime }, after: { employmentType: updated.employmentType, probationEndDate: updated.probationEndDate, taxRegime: updated.taxRegime }, effectiveAt: new Date() } });
+      await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_STATUTORY_UPDATED', resourceType: 'Employee', resourceId: id, reason: input.reason.trim() } });
+      return { ...updated, panNumber: this.mask(updated.panNumber, 4), uanNumber: this.mask(updated.uanNumber, 4), esicNumber: this.mask(updated.esicNumber, 4), bankIfsc: updated.bankIfsc ? `${updated.bankIfsc.slice(0,4)}•••••••` : null };
+    });
+  }
+
+  private mask(value: string | null, visible: number) { return value ? `${'•'.repeat(Math.max(0, value.length - visible))}${value.slice(-visible)}` : null; }
 
   async create(auth: AuthContext, input: CreateEmployeeDto) {
     if (!auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION')) throw new ForbiddenException('Organization HR access is required');
@@ -202,22 +218,53 @@ export class PeopleService {
   }
 
   async importInvitations(auth: AuthContext, csv: string) {
+    const preview = await this.previewInvitations(auth, csv);
+    let invited = 0; const errors = preview.rows.filter((row) => row.errors.length).map((row) => ({ row: row.row, message: row.errors.join('; ') }));
+    for (const record of preview.rows.filter((row) => !row.errors.length)) {
+      try {
+        await this.createInvitation(auth, { email: record.email, firstName: record.firstName, lastName: record.lastName, employeeNumber: record.employeeNumber, jobTitle: record.jobTitle, departmentId: record.departmentId, roleCode: record.roleCode as CreateInvitationDto['roleCode'], scopeType: record.scopeType as CreateInvitationDto['scopeType'] });
+        invited += 1;
+      } catch (error) { errors.push({ row: record.row, message: error instanceof Error ? error.message : 'Unable to invite employee' }); }
+    }
+    return { invited, failed: errors.length, errors };
+  }
+
+  async previewInvitations(auth: AuthContext, csv: string) {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
     const lines = csv.trim().split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) throw new BadRequestException('CSV must include a header and at least one employee row');
     if (lines.length > 201) throw new BadRequestException('Import up to 200 employees at a time');
     const headers = this.csvLine(lines[0]!).map((value) => value.trim());
-    const required = ['email', 'firstName', 'lastName', 'employeeNumber', 'jobTitle', 'roleCode', 'scopeType', 'departmentId'];
+    const required = ['email', 'firstName', 'lastName', 'employeeNumber', 'jobTitle', 'roleCode', 'scopeType', 'departmentCode'];
     if (required.some((field) => !headers.includes(field))) throw new BadRequestException(`CSV headers must include: ${required.join(', ')}`);
-    let invited = 0; const errors: Array<{ row: number; message: string }> = [];
-    for (let index = 1; index < lines.length; index += 1) {
-      const values = this.csvLine(lines[index]!); const record = Object.fromEntries(headers.map((header, column) => [header, values[column]?.trim() ?? '']));
-      try {
-        await this.createInvitation(auth, { email: record.email!, firstName: record.firstName!, lastName: record.lastName!, employeeNumber: record.employeeNumber!, jobTitle: record.jobTitle!, departmentId: record.departmentId!, roleCode: (record.roleCode || 'EMPLOYEE') as CreateInvitationDto['roleCode'], scopeType: (record.scopeType || 'SELF') as CreateInvitationDto['scopeType'] });
-        invited += 1;
-      } catch (error) { errors.push({ row: index + 1, message: error instanceof Error ? error.message : 'Unable to invite employee' }); }
-    }
-    return { invited, failed: errors.length, errors };
+    const [departments, users, employees] = await Promise.all([
+      this.prisma.department.findMany({ where: { organizationId: auth.organizationId }, select: { id: true, code: true, name: true } }),
+      this.prisma.user.findMany({ where: { organizationId: auth.organizationId }, select: { email: true } }),
+      this.prisma.employee.findMany({ where: { organizationId: auth.organizationId }, select: { employeeNumber: true } }),
+    ]);
+    const departmentMap = new Map(departments.map((item) => [item.code.toLowerCase(), item]));
+    const existingEmails = new Set(users.map((item) => item.email.toLowerCase()));
+    const existingNumbers = new Set(employees.map((item) => item.employeeNumber.toLowerCase()));
+    const seenEmails = new Set<string>(); const seenNumbers = new Set<string>();
+    const rows = lines.slice(1).map((line, index) => {
+      const values = this.csvLine(line); const raw = Object.fromEntries(headers.map((header, column) => [header, values[column]?.trim() ?? '']));
+      const email = (raw.email ?? '').toLowerCase(); const employeeNumber = raw.employeeNumber ?? ''; const departmentCode = (raw.departmentCode ?? '').toUpperCase();
+      const roleCode = (raw.roleCode || 'EMPLOYEE').toUpperCase(); const scopeType = (raw.scopeType || (roleCode === 'EMPLOYEE' ? 'SELF' : 'ORGANIZATION')).toUpperCase();
+      const department = departmentMap.get(departmentCode.toLowerCase()); const errors: string[] = [];
+      for (const field of ['email','firstName','lastName','employeeNumber','jobTitle','departmentCode']) if (!raw[field]) errors.push(`${field} is required`);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('email is invalid');
+      if (!['EMPLOYEE','HR','EXECUTIVE'].includes(roleCode)) errors.push('roleCode must be EMPLOYEE, HR or EXECUTIVE');
+      if (!['SELF','DEPARTMENT','ORGANIZATION'].includes(scopeType)) errors.push('scopeType must be SELF, DEPARTMENT or ORGANIZATION');
+      if (!department) errors.push(`departmentCode ${departmentCode || '(empty)'} was not found`);
+      try { this.validateAccess(roleCode as CreateInvitationDto['roleCode'], scopeType as CreateInvitationDto['scopeType'], department?.id ?? ''); } catch (error) { errors.push(error instanceof Error ? error.message : 'Role and scope are incompatible'); }
+      if (existingEmails.has(email)) errors.push('email already exists in this company');
+      if (existingNumbers.has(employeeNumber.toLowerCase())) errors.push('employeeNumber already exists in this company');
+      if (seenEmails.has(email)) errors.push('email is duplicated in this file');
+      if (seenNumbers.has(employeeNumber.toLowerCase())) errors.push('employeeNumber is duplicated in this file');
+      if (email) seenEmails.add(email); if (employeeNumber) seenNumbers.add(employeeNumber.toLowerCase());
+      return { row: index + 2, email, firstName: raw.firstName ?? '', lastName: raw.lastName ?? '', employeeNumber, jobTitle: raw.jobTitle ?? '', roleCode, scopeType, departmentCode, departmentId: department?.id ?? '', departmentName: department?.name ?? '', errors: [...new Set(errors)] };
+    });
+    return { total: rows.length, valid: rows.filter((row) => !row.errors.length).length, invalid: rows.filter((row) => row.errors.length).length, rows };
   }
 
   private validateAccess(role: CreateInvitationDto['roleCode'], scope: CreateInvitationDto['scopeType'], departmentId: string) {

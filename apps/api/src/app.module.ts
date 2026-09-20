@@ -29,12 +29,13 @@ import { BenefitsModule } from './benefits/benefits.module';
 import { InsightsModule } from './insights/insights.module';
 import { EmailOperationsModule } from './email-operations/email-operations.module';
 import { OperationsService } from './operations/operations.service';
+import { HrOperationsModule } from './hr-operations/hr-operations.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]), PrismaModule, AuthModule, DashboardModule,
     PeopleModule, LeaveModule, NotificationsModule, AuditModule, WorkforceModule, RecruitmentModule, SearchModule, TalentModule,
-    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule, OrganizationModule, BenefitsModule, InsightsModule, EmailOperationsModule,
+    PlatformModule, PayrollModule, SubscriptionsModule, StorageModule, ServiceRequestsModule, PoliciesModule, EngagementModule, OrganizationModule, BenefitsModule, InsightsModule, EmailOperationsModule, HrOperationsModule,
   ],
   controllers: [AppController],
   providers: [

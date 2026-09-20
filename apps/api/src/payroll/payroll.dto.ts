@@ -4,8 +4,16 @@ import { IsArray, IsDateString, IsIn, IsNumber, IsOptional, IsString, Min, Valid
 export class PayrollItemDto {
   @IsString() employeeId!: string;
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) basePay!: number;
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) allowances!: number;
-  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) deductions!: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) allowances?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) deductions?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) hra?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) specialAllowance?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) bonus?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) lossOfPay?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) providentFund?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) esic?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) professionalTax?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) tds?: number;
 }
 
 export class CreatePayrollRunDto {

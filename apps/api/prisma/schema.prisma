@@ -198,6 +198,20 @@ enum BenefitEnrollmentStatus {
   CANCELED
 }
 
+enum AssetStatus {
+  AVAILABLE
+  ASSIGNED
+  MAINTENANCE
+  RETIRED
+}
+
+enum ExpenseStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PAID
+}
+
 model Organization {
   id                     String                  @id @default(cuid())
   name                   String
@@ -207,6 +221,13 @@ model Organization {
   locale                 String                  @default("en-IN")
   currency               String                  @default("INR")
   primaryColor           String                  @default("#568E68")
+  legalName              String?
+  registeredState        String?
+  corporateIdentityNumber String?
+  panNumber              String?
+  tanNumber              String?
+  providentFundCode      String?
+  esicEmployerCode       String?
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
   deletionRequestedAt    DateTime?
@@ -251,6 +272,8 @@ model Organization {
   benefitPlans           BenefitPlan[]
   benefitEnrollments     BenefitEnrollment[]
   mfaChallenges          MfaChallenge[]
+  assets                 CompanyAsset[]
+  expenseClaims          ExpenseClaim[]
 
   @@index([status, purgeAfter])
 }
@@ -325,6 +348,14 @@ model Employee {
   city                  String?
   emergencyContactName  String?
   emergencyContactPhone String?
+  employmentType        String              @default("PERMANENT")
+  probationEndDate      DateTime?           @db.Date
+  panNumber             String?
+  uanNumber             String?
+  esicNumber            String?
+  taxRegime             String              @default("NEW")
+  bankAccountLast4      String?
+  bankIfsc              String?
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
   organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -346,6 +377,8 @@ model Employee {
   payrollItems          PayrollItem[]
   sourceApplication     JobApplication?
   benefitEnrollments    BenefitEnrollment[]
+  assignedAssets        CompanyAsset[]
+  expenseClaims         ExpenseClaim[]
 
   @@unique([organizationId, employeeNumber])
   @@unique([organizationId, workEmail])
@@ -763,6 +796,14 @@ model PayrollItem {
   basePay        Decimal           @db.Decimal(14, 2)
   allowances     Decimal           @default(0) @db.Decimal(14, 2)
   deductions     Decimal           @default(0) @db.Decimal(14, 2)
+  hra            Decimal           @default(0) @db.Decimal(14, 2)
+  specialAllowance Decimal         @default(0) @db.Decimal(14, 2)
+  bonus          Decimal           @default(0) @db.Decimal(14, 2)
+  lossOfPay      Decimal           @default(0) @db.Decimal(14, 2)
+  providentFund Decimal            @default(0) @db.Decimal(14, 2)
+  esic           Decimal           @default(0) @db.Decimal(14, 2)
+  professionalTax Decimal          @default(0) @db.Decimal(14, 2)
+  tds            Decimal           @default(0) @db.Decimal(14, 2)
   netPay         Decimal           @db.Decimal(14, 2)
   status         PayrollItemStatus @default(PENDING)
   createdAt      DateTime          @default(now())
@@ -995,6 +1036,49 @@ model PolicyAcknowledgement {
 
   @@unique([organizationId, policyId, userId])
   @@index([organizationId, userId, acknowledgedAt])
+}
+
+model CompanyAsset {
+  id             String       @id @default(cuid())
+  organizationId String
+  employeeId     String?
+  assetTag       String
+  name           String
+  category       String
+  serialNumber   String?
+  status         AssetStatus  @default(AVAILABLE)
+  assignedAt     DateTime?
+  returnedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee?    @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, assetTag])
+  @@index([organizationId, status, employeeId])
+}
+
+model ExpenseClaim {
+  id             String        @id @default(cuid())
+  organizationId String
+  employeeId     String
+  category       String
+  amount         Decimal       @db.Decimal(12, 2)
+  currency       String        @default("INR")
+  incurredOn     DateTime      @db.Date
+  description    String
+  status         ExpenseStatus @default(SUBMITTED)
+  reviewerUserId String?
+  decisionNote   String?
+  decidedAt      DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, employeeId, createdAt])
 }
 
 model EngagementPulse {

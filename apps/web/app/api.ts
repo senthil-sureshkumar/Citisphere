@@ -26,9 +26,12 @@ export type MfaChallenge = { mfaRequired: true; challengeToken: string; expiresA
 export type ApiDashboard = {
   workspace: 'EMPLOYEE' | 'HR' | 'EXECUTIVE';
   metrics?: Record<string, number | string | null>;
+  actions?: string[];
   employee?: { firstName: string; lastName: string; jobTitle: string };
   unreadNotifications?: number;
   leave?: Array<{ entitled: string; used: string; pending: string; leaveType: { name: string } }>;
+  personal?: DashboardSummary['personal'];
+  responsibility?: DashboardSummary['responsibility'];
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api/citisphere' : 'http://localhost:4000/api/v1');
@@ -80,7 +83,36 @@ function dashboardCompatibility(summary: DashboardSummary): ApiDashboard {
   const active = metricValue(summary, 'active workforce');
   const leave = metricValue(summary, 'leave approval');
   const lifecycle = metricValue(summary, 'lifecycle');
-  return { workspace: summary.role, metrics: summary.role === 'EXECUTIVE' ? { headcount: active, openRoles: 0, goalProgress: 0, engagementScore: null } : { activeEmployees: active, pendingLeave: leave, onboarding: lifecycle, openRequisitions: 0, overdueReviews: 0 } };
+  const metrics: Record<string, number | string | null> = summary.role === 'EMPLOYEE'
+    ? {
+        availableLeave: summary.personal?.availableLeaveDays ?? 0,
+        pendingRequests: summary.personal?.pendingLeaveRequests ?? 0,
+        goalProgress: summary.personal?.goalProgress ?? 0,
+        activeGoals: summary.personal?.activeGoals ?? 0,
+        learningProgress: summary.personal?.learningProgress ?? 0,
+        attendanceStatus: summary.personal?.attendanceStatus ?? 'NOT_STARTED',
+      }
+    : summary.role === 'EXECUTIVE'
+      ? {
+          headcount: active,
+          openRoles: summary.responsibility?.openRoles ?? 0,
+          pendingApprovals: summary.responsibility?.pendingApprovals ?? leave,
+          lifecycleTasks: summary.responsibility?.lifecycleTasks ?? lifecycle,
+        }
+      : {
+          activeEmployees: active,
+          pendingLeave: leave,
+          onboarding: summary.responsibility?.onboardingPlans ?? lifecycle,
+          openRequisitions: summary.responsibility?.openRoles ?? 0,
+          overdueReviews: summary.responsibility?.openReviews ?? 0,
+        };
+  return {
+    workspace: summary.role,
+    metrics,
+    actions: summary.actions.map((action) => action.title),
+    personal: summary.personal,
+    responsibility: summary.responsibility,
+  };
 }
 
 export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {

@@ -13,7 +13,7 @@ $accounts = @(
     '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/profile/me',
     '/attendance', '/attendance/today', '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests',
     '/notifications', '/documents', '/payroll/me', '/talent/goals', '/talent/reviews', '/talent/courses',
-    '/service-requests', '/policies', '/benefits', '/subscriptions/current', '/organization/branding'
+    '/service-requests', '/policies', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/subscriptions/current', '/organization/branding'
   ); DeniedRoutes = @('/audit', '/email-delivery/summary', '/payroll/runs', '/invitations') },
   @{ Role = 'HR'; Email = 'maya@northstar.local'; Routes = @(
     '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/invitations',
@@ -22,7 +22,7 @@ $accounts = @(
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
     '/recruitment/jobs', '/recruitment/applications', '/lifecycle/plans', '/lifecycle/templates',
     '/payroll/runs', '/talent/goals', '/talent/reviews', '/talent/courses', '/service-requests', '/policies',
-    '/engagement/pulses', '/benefits', '/insights/summary', '/email-delivery/summary', '/audit', '/subscriptions/current'
+    '/engagement/pulses', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/insights/summary', '/email-delivery/summary', '/audit', '/subscriptions/current'
   ); DeniedRoutes = @() },
   @{ Role = 'Executive'; Email = 'aaron@northstar.local'; Routes = @(
     '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/profile/me',
@@ -30,7 +30,7 @@ $accounts = @(
     '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests', '/notifications', '/documents',
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
     '/talent/goals', '/talent/reviews', '/talent/courses', '/service-requests',
-    '/engagement/pulses', '/benefits', '/insights/summary', '/subscriptions/current'
+    '/engagement/pulses', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/insights/summary', '/subscriptions/current'
   ); DeniedRoutes = @('/invitations', '/email-delivery/summary') }
 )
 

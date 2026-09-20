@@ -35,4 +35,19 @@ describe('WorkforceService attendance', () => {
     expect(findMany).toHaveBeenCalledWith({ where: { organizationId: 'org', departmentId: 'engineering' }, select: { id: true } });
     expect(findFirst).toHaveBeenCalledWith({ where: { id: 'foreign-document', organizationId: 'org', employeeId: { in: ['engineering-employee'] } } });
   });
+
+  it('gives an organization executive organization-wide document scope', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new WorkforceService({ employee: { findMany }, employeeDocument: { findMany: jest.fn().mockResolvedValue([]) } } as never, {} as never);
+    await service.documents({ ...auth, roles: [{ role: 'EXECUTIVE', scope: 'ORGANIZATION', departmentId: null }] });
+    expect(findMany).toHaveBeenCalledWith({ where: { organizationId: 'org' }, select: { id: true } });
+  });
+
+  it('prevents attendance correction across company boundaries', async () => {
+    const update = jest.fn();
+    const service = new WorkforceService({ attendanceEntry: { findFirst: jest.fn().mockResolvedValue(null), update } } as never, {} as never);
+    const hr = { ...auth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
+    await expect(service.adjustAttendance(hr, 'foreign-entry', { checkInAt: '2026-09-12T08:00:00.000Z', checkOutAt: '2026-09-12T17:00:00.000Z', reason: 'Approved correction' })).rejects.toThrow('not found');
+    expect(update).not.toHaveBeenCalled();
+  });
 });

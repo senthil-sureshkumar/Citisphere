@@ -2,7 +2,7 @@
 
 For a complete beginner-friendly deployment sequence, use `docs/DEPLOY_ALPHA_STEP_BY_STEP.md`. This file is the concise engineering reference.
 
-CitiSphere is deployed as three application services plus PostgreSQL and Redis. Do not run the development seed in production.
+CitiSphere is deployed as three application services plus PostgreSQL and Redis. Do not run the development seed in production. The seed command also refuses to run when `NODE_ENV=production` and has no production override.
 
 ## API service
 
@@ -27,7 +27,7 @@ Required secrets and configuration:
 
 `STORAGE_DRIVER=local` with `STORAGE_ROOT=/data/documents` is supported for local Docker development only. Production startup intentionally fails when local document storage is selected so uploaded employee records cannot be lost with an ephemeral container.
 
-The Railway API service can use `infrastructure/railway.api.toml`. Attach PostgreSQL and a persistent document volume before the first deployment.
+The Railway API service can use `infrastructure/railway.api.toml`. Add managed PostgreSQL and Redis services, give both the API and worker the private `DATABASE_URL`, and give the worker the private `REDIS_URL`. Use S3-compatible storage in production rather than an ephemeral service volume.
 
 The API exposes two deliberately small public probes:
 
@@ -67,6 +67,22 @@ Set these during the Next.js build:
 - `API_PROXY_TARGET=https://your-api-host.example/api/v1`
 
 On Vercel, import the repository as a monorepo project, use the repository root, build with `pnpm --filter @citisphere/web build`, and set the output directory to `apps/web/.next`. Add both variables above before deploying.
+
+## Staging rollout order
+
+Do not point the public frontend at an unverified API. Promote in this order:
+
+1. In Railway, create managed PostgreSQL and Redis services plus separate API and worker services from the same commit. Use `infrastructure/railway.api.toml` for the API and `infrastructure/railway.worker.toml` for the worker.
+2. Give the API and worker Railway's private `DATABASE_URL`; give the worker its private `REDIS_URL`. Keep all application secrets scoped only to the services that use them.
+3. Configure an S3-compatible bucket. For Cloudflare R2, set `STORAGE_DRIVER=s3`, `S3_ENDPOINT` to the account R2 endpoint, `S3_REGION=auto`, `S3_FORCE_PATH_STYLE=true`, and provide a restricted bucket access key. Do not make employee documents public.
+4. Configure the transactional SMTP values on the worker. Publish the provider-generated DKIM records and SPF include at the sender domain, then add a DMARC policy. Wait for the provider to report the domain as verified before testing delivery.
+5. Deploy the API and confirm both `/api/v1/health` and `/api/v1/ready`. Confirm the worker stays running and can claim an email outbox job.
+6. Create a staging company through platform administration. Activate its owner from a real received email, sign in, download the CSV template, upload employees using valid department codes, preview the rows, import them, and activate one imported employee.
+7. Verify duplicate-email, duplicate-employee-number, invalid-department-code, wrong-role, suspended-company and cross-company-access rejection paths. Verify a document upload and download through object storage.
+8. Run `pnpm release:verify` from a machine with Docker Desktop running. Record any required governance evidence separately; a failed or skipped step is not a passed release.
+9. Only after staging passes, deploy the Vercel web project with `NEXT_PUBLIC_API_URL=/api/citisphere` and `API_PROXY_TARGET=https://<verified-railway-api>/api/v1`. Add the exact Vercel HTTPS origin to the API `WEB_ORIGIN`, redeploy the API, and perform login/logout and invitation checks through the Vercel URL.
+
+Railway, SMTP, DNS, object-storage and Vercel credentials are external operator inputs. They must be created in the provider dashboards and saved in provider secret stores; they are never committed to this repository.
 
 ## Release verification
 

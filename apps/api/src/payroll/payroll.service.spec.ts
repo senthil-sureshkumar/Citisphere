@@ -16,4 +16,16 @@ describe('PayrollService controls', () => {
     const service = new PayrollService(prisma as never);
     await expect(service.updateStatus(hrAuth,'run',{status:'READY'})).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('calculates an itemized Indian payroll preview on the server', async () => {
+    const create = jest.fn().mockImplementation(({ data }) => Promise.resolve({ id:'run', items:data.items.create }));
+    const prisma = {
+      employee:{findMany:jest.fn().mockResolvedValue([{id:'e'}])},
+      payrollRun:{create},
+      auditLog:{create:jest.fn().mockResolvedValue({id:'audit'})},
+    };
+    const service = new PayrollService(prisma as never);
+    const result = await service.create(hrAuth, { periodStart:'2026-09-01',periodEnd:'2026-09-30',payDate:'2026-09-30',items:[{employeeId:'e',basePay:15_000,hra:6_000,specialAllowance:3_000,bonus:1_000,lossOfPay:500,professionalTax:200,tds:1_000}] });
+    expect(result.items[0]).toEqual(expect.objectContaining({ allowances:10_000,providentFund:1_800,esic:0,deductions:3_500,netPay:21_500 }));
+  });
 });

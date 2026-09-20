@@ -6,18 +6,46 @@ import { PrismaService } from '../prisma/prisma.service';
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
   async summary(auth: AuthContext) {
-    const role = auth.roles.some((entry) => entry.role === 'HR') ? 'HR' : auth.roles.some((entry) => entry.role === 'EXECUTIVE') ? 'EXECUTIVE' : 'EMPLOYEE';
+    const isHr = auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
+    const executive = auth.roles.find((entry) => entry.role === 'EXECUTIVE');
+    const role = isHr ? 'HR' : executive ? 'EXECUTIVE' : 'EMPLOYEE';
+    const organizationWide = isHr || executive?.scope === 'ORGANIZATION';
+    const scopedDepartmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
+    const employeeScope = organizationWide
+      ? { organizationId: auth.organizationId }
+      : scopedDepartmentId
+        ? { organizationId: auth.organizationId, departmentId: scopedDepartmentId }
+        : { organizationId: auth.organizationId, id: auth.employeeId };
+    const requestScope = organizationWide
+      ? { organizationId: auth.organizationId }
+      : scopedDepartmentId
+        ? { organizationId: auth.organizationId, employee: { departmentId: scopedDepartmentId } }
+        : { organizationId: auth.organizationId, employeeId: auth.employeeId };
     const today = new Date();
     const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-    const [people, pending, unread, balance, attendance, lifecycle] = await Promise.all([
-      this.prisma.employee.count({ where: { organizationId: auth.organizationId, status: 'ACTIVE' } }),
-      this.prisma.leaveRequest.count({ where: { organizationId: auth.organizationId, status: 'PENDING', ...(role === 'EMPLOYEE' ? { employeeId: auth.employeeId } : {}) } }),
+    const year = today.getUTCFullYear();
+    const [people, departments, pending, myPending, unread, balances, attendance, lifecycle, openRoles, onboardingPlans, offboardingPlans, openReviews, goals, enrollments, latestPay] = await Promise.all([
+      this.prisma.employee.count({ where: { ...employeeScope, status: 'ACTIVE' } }),
+      this.prisma.department.count({ where: { organizationId: auth.organizationId, ...(scopedDepartmentId ? { id: scopedDepartmentId } : {}) } }),
+      this.prisma.leaveRequest.count({ where: { ...requestScope, status: 'PENDING' } }),
+      this.prisma.leaveRequest.count({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'PENDING' } }),
       this.prisma.notification.count({ where: { organizationId: auth.organizationId, userId: auth.userId, status: 'UNREAD' } }),
-      this.prisma.leaveBalance.findFirst({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, year: new Date().getUTCFullYear() } }),
+      this.prisma.leaveBalance.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, year } }),
       this.prisma.attendanceEntry.findUnique({ where: { organizationId_employeeId_workDate: { organizationId: auth.organizationId, employeeId: auth.employeeId, workDate } } }),
-      this.prisma.lifecycleTask.count({ where: { organizationId: auth.organizationId, status: { not: 'COMPLETE' }, ...(role === 'EMPLOYEE' ? { assigneeUserId: auth.userId } : {}) } }),
+      this.prisma.lifecycleTask.count({ where: { organizationId: auth.organizationId, status: { not: 'COMPLETE' }, ...(organizationWide ? {} : scopedDepartmentId ? { plan: { employee: { departmentId: scopedDepartmentId } } } : { assigneeUserId: auth.userId }) } }),
+      this.prisma.jobOpening.count({ where: { organizationId: auth.organizationId, status: 'OPEN', ...(scopedDepartmentId ? { departmentId: scopedDepartmentId } : {}) } }),
+      this.prisma.lifecyclePlan.count({ where: { organizationId: auth.organizationId, type: 'ONBOARDING', status: { in: ['NOT_STARTED', 'IN_PROGRESS'] }, ...(scopedDepartmentId ? { employee: { departmentId: scopedDepartmentId } } : {}) } }),
+      this.prisma.lifecyclePlan.count({ where: { organizationId: auth.organizationId, type: 'OFFBOARDING', status: { in: ['NOT_STARTED', 'IN_PROGRESS'] }, ...(scopedDepartmentId ? { employee: { departmentId: scopedDepartmentId } } : {}) } }),
+      this.prisma.performanceReview.count({ where: { organizationId: auth.organizationId, status: { not: 'COMPLETE' }, ...(scopedDepartmentId ? { employee: { departmentId: scopedDepartmentId } } : {}) } }),
+      this.prisma.performanceGoal.aggregate({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'ACTIVE' }, _avg: { progress: true }, _count: { _all: true } }),
+      this.prisma.courseEnrollment.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId }, select: { progress: true, course: { select: { durationMinutes: true } } } }),
+      this.prisma.payrollItem.findFirst({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, run: { status: { in: ['APPROVED', 'PAID'] } } }, select: { run: { select: { payDate: true } } }, orderBy: { run: { payDate: 'desc' } } }),
     ]);
-    const available = balance ? Number(balance.entitled) - Number(balance.used) - Number(balance.pending) : 0;
+    const available = balances.reduce((sum, balance) => sum + Number(balance.entitled) - Number(balance.used) - Number(balance.pending), 0);
+    const workedUntil = attendance?.checkOutAt ?? new Date();
+    const workedMinutes = attendance ? Math.max(0, Math.floor((workedUntil.getTime() - attendance.checkInAt.getTime()) / 60_000)) : 0;
+    const learningMinutes = enrollments.reduce((sum, enrollment) => sum + Math.round(enrollment.course.durationMinutes * enrollment.progress / 100), 0);
+    const learningProgress = enrollments.length ? Math.round(enrollments.reduce((sum, enrollment) => sum + enrollment.progress, 0) / enrollments.length) : 0;
     return {
       greeting: `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${auth.displayName.split(' ')[0]}`,
       role,
@@ -43,6 +71,19 @@ export class DashboardService {
             { id: 'people', title: 'Open people directory', detail: `${people} active employees`, href: '/workspace/people' },
             { id: 'lifecycle', title: 'Open lifecycle workflows', detail: `${lifecycle} tasks remain`, href: '/workspace/lifecycle' },
           ],
+      personal: {
+        attendanceStatus: attendance?.checkOutAt ? 'COMPLETE' : attendance ? 'CHECKED_IN' : 'NOT_STARTED',
+        checkedInAt: attendance?.checkInAt.toISOString() ?? null,
+        workedMinutes,
+        availableLeaveDays: available,
+        pendingLeaveRequests: myPending,
+        goalProgress: Math.round(goals._avg.progress ?? 0),
+        activeGoals: goals._count._all,
+        learningMinutes,
+        learningProgress,
+        latestPayDate: latestPay?.run.payDate.toISOString() ?? null,
+      },
+      responsibility: { people, departments, pendingApprovals: pending, lifecycleTasks: lifecycle, openRoles, onboardingPlans, offboardingPlans, openReviews },
     };
   }
 }

@@ -13,7 +13,7 @@ export class PayrollService {
   me(auth: AuthContext) {
     return this.prisma.payrollItem.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, run: { status: { in: ['APPROVED', 'PAID'] } } }, include: { run: true }, orderBy: { createdAt: 'desc' } });
   }
-  runs(auth: AuthContext) { this.ensurePrivileged(auth); return this.prisma.payrollRun.findMany({ where: { organizationId: auth.organizationId }, include: { _count: { select: { items: true } }, items: { select: { basePay: true, allowances: true, deductions: true, netPay: true } } }, orderBy: { payDate: 'desc' } }); }
+  runs(auth: AuthContext) { this.ensurePrivileged(auth); return this.prisma.payrollRun.findMany({ where: { organizationId: auth.organizationId }, include: { _count: { select: { items: true } }, items: { select: { basePay: true, allowances: true, deductions: true, hra: true, specialAllowance: true, bonus: true, lossOfPay: true, providentFund: true, esic: true, professionalTax: true, tds: true, netPay: true } } }, orderBy: { payDate: 'desc' } }); }
   async run(auth: AuthContext, id: string) { this.ensurePrivileged(auth); const row = await this.prisma.payrollRun.findFirst({ where: { id, organizationId: auth.organizationId }, include: { items: { include: { employee: { select: { id: true, employeeNumber: true, firstName: true, lastName: true, jobTitle: true } } } } } }); if (!row) throw new NotFoundException('Payroll run not found'); return row; }
   async create(auth: AuthContext, input: CreatePayrollRunDto) {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required to prepare payroll');
@@ -21,7 +21,15 @@ export class PayrollService {
     const ids = [...new Set(input.items.map((item) => item.employeeId))];
     const employees = await this.prisma.employee.findMany({ where: { organizationId: auth.organizationId, id: { in: ids }, status: 'ACTIVE' }, select: { id: true } });
     if (employees.length !== ids.length) throw new BadRequestException('One or more payroll employees are invalid');
-    const run = await this.prisma.payrollRun.create({ data: { organizationId: auth.organizationId, periodStart: new Date(input.periodStart), periodEnd: new Date(input.periodEnd), payDate: new Date(input.payDate), currency: input.currency?.trim().toUpperCase() || 'INR', createdByUserId: auth.userId, items: { create: input.items.map((item) => ({ organizationId: auth.organizationId, employeeId: item.employeeId, basePay: item.basePay, allowances: item.allowances, deductions: item.deductions, netPay: Math.max(0, item.basePay + item.allowances - item.deductions) })) } }, include: { items: true } });
+    const run = await this.prisma.payrollRun.create({ data: { organizationId: auth.organizationId, periodStart: new Date(input.periodStart), periodEnd: new Date(input.periodEnd), payDate: new Date(input.payDate), currency: input.currency?.trim().toUpperCase() || 'INR', createdByUserId: auth.userId, items: { create: input.items.map((item) => {
+      const hra = item.hra ?? 0; const specialAllowance = item.specialAllowance ?? item.allowances ?? 0; const bonus = item.bonus ?? 0; const lossOfPay = item.lossOfPay ?? 0;
+      const grossPay = item.basePay + hra + specialAllowance + bonus;
+      const providentFund = item.providentFund ?? Math.round(Math.min(item.basePay, 15_000) * 0.12 * 100) / 100;
+      const esic = item.esic ?? (grossPay <= 21_000 ? Math.round(grossPay * 0.0075 * 100) / 100 : 0);
+      const professionalTax = item.professionalTax ?? 0; const tds = item.tds ?? 0;
+      const deductions = item.deductions ?? lossOfPay + providentFund + esic + professionalTax + tds;
+      return { organizationId: auth.organizationId, employeeId: item.employeeId, basePay: item.basePay, allowances: hra + specialAllowance + bonus, deductions, hra, specialAllowance, bonus, lossOfPay, providentFund, esic, professionalTax, tds, netPay: Math.max(0, grossPay - deductions) };
+    }) } }, include: { items: true } });
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'PAYROLL_RUN_CREATED', resourceType: 'PayrollRun', resourceId: run.id, metadata: { employeeCount: input.items.length, payDate: input.payDate } } });
     return run;
   }

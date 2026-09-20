@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { ConvertCandidateDto, CreateApplicationDto, CreateJobDto, UpdateApplicationStageDto } from './recruitment.dto';
+import { ConvertCandidateDto, CreateApplicationDto, CreateJobDto, UpdateApplicationStageDto, UpdateJobDto } from './recruitment.dto';
 
 @Injectable()
 export class RecruitmentService {
@@ -24,6 +24,15 @@ export class RecruitmentService {
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'JOB_OPENING_CREATED', resourceType: 'JobOpening', resourceId: job.id, metadata: { title: job.title } } });
     return job;
   }
+  async updateJob(auth: AuthContext, id: string, input: UpdateJobDto) {
+    if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
+    const job = await this.prisma.jobOpening.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!job) throw new NotFoundException('Job opening not found');
+    if (input.departmentId && !await this.prisma.department.findFirst({ where: { id: input.departmentId, organizationId: auth.organizationId } })) throw new NotFoundException('Department not found');
+    const updated = await this.prisma.jobOpening.update({ where: { id }, data: { title: input.title?.trim(), description: input.description?.trim(), location: input.location?.trim(), employmentType: input.employmentType?.trim(), departmentId: input.departmentId, status: input.status } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'JOB_OPENING_UPDATED', resourceType: 'JobOpening', resourceId: id, metadata: { previousStatus: job.status, status: updated.status } } });
+    return updated;
+  }
   async createApplication(auth: AuthContext, input: CreateApplicationDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
     const job = await this.prisma.jobOpening.findFirst({ where: { id: input.jobOpeningId, organizationId: auth.organizationId } });
@@ -39,6 +48,8 @@ export class RecruitmentService {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
     const application = await this.prisma.jobApplication.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!application) throw new NotFoundException('Application not found');
+    const transitions: Record<string, string[]> = { APPLIED: ['SCREENING', 'REJECTED'], SCREENING: ['INTERVIEW', 'REJECTED'], INTERVIEW: ['OFFER', 'REJECTED'], OFFER: ['REJECTED'], HIRED: [], REJECTED: [] };
+    if (!transitions[application.stage]?.includes(input.stage)) throw new BadRequestException(input.stage === 'HIRED' ? 'Use candidate conversion to complete a hire' : `An application cannot move from ${application.stage} to ${input.stage}`);
     const updated = await this.prisma.jobApplication.update({ where: { id }, data: { stage: input.stage, note: input.note?.trim() || application.note } });
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'APPLICATION_STAGE_CHANGED', resourceType: 'JobApplication', resourceId: id, metadata: { from: application.stage, to: input.stage } } });
     return updated;

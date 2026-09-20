@@ -1,2 +1,20 @@
-import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common'; import type { Request } from 'express'; import { TalentService } from './talent.service'; import { CreateCourseDto, CreateGoalDto, CreateReviewDto, EnrollDto, UpdateEnrollmentDto, UpdateGoalDto, UpdateReviewDto } from './talent.dto';
-@Controller('talent') export class TalentController { constructor(private readonly talent: TalentService) {} @Get('goals') goals(@Req() r: Request) { return this.talent.goals(r.auth!); } @Post('goals') createGoal(@Req() r: Request, @Body() d: CreateGoalDto) { return this.talent.createGoal(r.auth!, d); } @Patch('goals/:id') updateGoal(@Req() r: Request, @Param('id') id: string, @Body() d: UpdateGoalDto) { return this.talent.updateGoal(r.auth!, id, d); } @Get('reviews') reviews(@Req() r: Request) { return this.talent.reviews(r.auth!); } @Post('reviews') createReview(@Req() r: Request, @Body() d: CreateReviewDto) { return this.talent.createReview(r.auth!, d); } @Patch('reviews/:id') updateReview(@Req() r: Request, @Param('id') id: string, @Body() d: UpdateReviewDto) { return this.talent.updateReview(r.auth!, id, d); } @Get('courses') courses(@Req() r: Request) { return this.talent.courses(r.auth!); } @Post('courses') createCourse(@Req() r: Request, @Body() d: CreateCourseDto) { return this.talent.createCourse(r.auth!, d); } @Post('enrollments') enroll(@Req() r: Request, @Body() d: EnrollDto) { return this.talent.enroll(r.auth!, d); } @Patch('enrollments/:id') updateEnrollment(@Req() r: Request, @Param('id') id: string, @Body() d: UpdateEnrollmentDto) { return this.talent.updateEnrollment(r.auth!, id, d); } }
+import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
+import { CreateCourseDto, CreateGoalDto, CreateReviewDto, EnrollDto, UpdateCourseDto, UpdateEnrollmentDto, UpdateGoalDto, UpdateReviewDto } from './talent.dto';
+import { TalentService } from './talent.service';
+
+@Controller('talent')
+export class TalentController {
+  constructor(private readonly talent: TalentService) {}
+  @Get('goals') goals(@Req() request: Request) { return this.talent.goals(request.auth!); }
+  @Post('goals') createGoal(@Req() request: Request, @Body() input: CreateGoalDto) { return this.talent.createGoal(request.auth!, input); }
+  @Patch('goals/:id') updateGoal(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateGoalDto) { return this.talent.updateGoal(request.auth!, id, input); }
+  @Get('reviews') reviews(@Req() request: Request) { return this.talent.reviews(request.auth!); }
+  @Post('reviews') createReview(@Req() request: Request, @Body() input: CreateReviewDto) { return this.talent.createReview(request.auth!, input); }
+  @Patch('reviews/:id') updateReview(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateReviewDto) { return this.talent.updateReview(request.auth!, id, input); }
+  @Get('courses') courses(@Req() request: Request) { return this.talent.courses(request.auth!); }
+  @Post('courses') createCourse(@Req() request: Request, @Body() input: CreateCourseDto) { return this.talent.createCourse(request.auth!, input); }
+  @Patch('courses/:id') updateCourse(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateCourseDto) { return this.talent.updateCourse(request.auth!, id, input); }
+  @Post('enrollments') enroll(@Req() request: Request, @Body() input: EnrollDto) { return this.talent.enroll(request.auth!, input); }
+  @Patch('enrollments/:id') updateEnrollment(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateEnrollmentDto) { return this.talent.updateEnrollment(request.auth!, id, input); }
+}

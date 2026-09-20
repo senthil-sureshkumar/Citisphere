@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { AttendanceNoteDto, AttendanceRangeDto, CreateDocumentDto, CreateLifecyclePlanDto, CreateLifecycleTemplateDto, UpdateLifecycleTaskDto, UpdateLifecycleTemplateDto } from './workforce.dto';
+import { AdjustAttendanceDto, AttendanceNoteDto, AttendanceRangeDto, CreateDocumentDto, CreateLifecyclePlanDto, CreateLifecycleTemplateDto, UpdateLifecycleTaskDto, UpdateLifecycleTemplateDto } from './workforce.dto';
 
 @Injectable()
 export class WorkforceService {
@@ -10,8 +10,9 @@ export class WorkforceService {
 
   private isHr(auth: AuthContext) { return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION'); }
   private scopedEmployeeWhere(auth: AuthContext) {
-    if (this.isHr(auth)) return { organizationId: auth.organizationId };
-    const departmentId = auth.roles.find((item) => item.role === 'EXECUTIVE' && item.scope === 'DEPARTMENT')?.departmentId;
+    const executive=auth.roles.find((item)=>item.role==='EXECUTIVE');
+    if (this.isHr(auth) || executive?.scope === 'ORGANIZATION') return { organizationId: auth.organizationId };
+    const departmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
     return departmentId ? { organizationId: auth.organizationId, departmentId } : { organizationId: auth.organizationId, id: auth.employeeId };
   }
   private today() { const value = new Date(); return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate())); }
@@ -48,6 +49,17 @@ export class WorkforceService {
     if (entry.checkOutAt) throw new BadRequestException('Attendance has already been completed today');
     const updated = await this.prisma.attendanceEntry.update({ where: { id: entry.id }, data: { checkOutAt: new Date(), status: 'COMPLETED', note: input.note?.trim() || entry.note } });
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'ATTENDANCE_CHECKED_OUT', resourceType: 'AttendanceEntry', resourceId: entry.id } });
+    return updated;
+  }
+  async adjustAttendance(auth: AuthContext, id: string, input: AdjustAttendanceDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const entry = await this.prisma.attendanceEntry.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!entry) throw new NotFoundException('Attendance entry not found');
+    const checkInAt = new Date(input.checkInAt);
+    const checkOutAt = new Date(input.checkOutAt);
+    if (checkOutAt <= checkInAt) throw new BadRequestException('Check-out must be later than check-in');
+    const updated = await this.prisma.attendanceEntry.update({ where: { id }, data: { checkInAt, checkOutAt, status: 'ADJUSTED', note: input.reason.trim() } });
+    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'ATTENDANCE_ADJUSTED', resourceType: 'AttendanceEntry', resourceId: id, reason: input.reason.trim(), metadata: { previousCheckInAt: entry.checkInAt, previousCheckOutAt: entry.checkOutAt, checkInAt, checkOutAt } } });
     return updated;
   }
 
@@ -117,15 +129,12 @@ export class WorkforceService {
     await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: `${input.type}_PLAN_CREATED`, resourceType: 'LifecyclePlan', resourceId: plan.id, metadata: { employeeId: employee.id } } });
     return plan;
   }
+  async cancelLifecyclePlan(auth:AuthContext,id:string){if(!this.isHr(auth))throw new ForbiddenException('Organization HR access is required');const plan=await this.prisma.lifecyclePlan.findFirst({where:{id,organizationId:auth.organizationId}});if(!plan)throw new NotFoundException('Lifecycle plan not found');if(['COMPLETE','CANCELED'].includes(plan.status))throw new BadRequestException(`A ${plan.status.toLowerCase()} lifecycle plan cannot be cancelled`);return this.prisma.$transaction(async tx=>{const updated=await tx.lifecyclePlan.update({where:{id},data:{status:'CANCELED',completedAt:new Date()}});await tx.lifecycleTask.updateMany({where:{planId:id,status:{not:'COMPLETE'}},data:{status:'BLOCKED'}});await tx.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:`${plan.type}_PLAN_CANCELED`,resourceType:'LifecyclePlan',resourceId:id}});return updated})}
   async updateLifecycleTask(auth: AuthContext, id: string, input: UpdateLifecycleTaskDto) {
     const task = await this.prisma.lifecycleTask.findFirst({ where: { id, organizationId: auth.organizationId }, include: { plan: true } });
     if (!task) throw new NotFoundException('Lifecycle task not found');
     if (!this.isHr(auth) && task.assigneeUserId !== auth.userId) throw new ForbiddenException('This task is not assigned to you');
-    const updated = await this.prisma.lifecycleTask.update({ where: { id }, data: { status: input.status, completedAt: input.status === 'COMPLETE' ? new Date() : null } });
-    const remaining = await this.prisma.lifecycleTask.count({ where: { planId: task.planId, status: { not: 'COMPLETE' } } });
-    if (remaining === 0) await this.prisma.lifecyclePlan.update({ where: { id: task.planId }, data: { status: 'COMPLETE', completedAt: new Date() } });
-    else if (task.plan.status !== 'IN_PROGRESS') await this.prisma.lifecyclePlan.update({ where: { id: task.planId }, data: { status: 'IN_PROGRESS', completedAt: null } });
-    await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'LIFECYCLE_TASK_UPDATED', resourceType: 'LifecycleTask', resourceId: id, metadata: { status: input.status } } });
-    return updated;
+    if (task.plan.status === 'CANCELED') throw new BadRequestException('Tasks in a cancelled lifecycle plan cannot be changed');
+    return this.prisma.$transaction(async tx=>{const updated=await tx.lifecycleTask.update({ where: { id }, data: { status: input.status, completedAt: input.status === 'COMPLETE' ? new Date() : null } });const remaining=await tx.lifecycleTask.count({where:{planId:task.planId,status:{not:'COMPLETE'}}});if(remaining===0){await tx.lifecyclePlan.update({where:{id:task.planId},data:{status:'COMPLETE',completedAt:new Date()}});await tx.employee.update({where:{id:task.plan.employeeId},data:{status:task.plan.type==='ONBOARDING'?'ACTIVE':'OFFBOARDED'}})}else if(task.plan.status!=='IN_PROGRESS')await tx.lifecyclePlan.update({where:{id:task.planId},data:{status:'IN_PROGRESS',completedAt:null}});await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'LIFECYCLE_TASK_UPDATED', resourceType: 'LifecycleTask', resourceId: id, metadata: { status: input.status } } });return updated})
   }
 }

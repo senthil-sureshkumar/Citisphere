@@ -33,4 +33,12 @@ describe('RecruitmentService tenant and role scope', () => {
     await expect(service.convertCandidate(hr, 'application', { employeeNumber: 'EMP-9', startDate: '2026-09-15' })).rejects.toBeInstanceOf(BadRequestException);
     expect(transaction).not.toHaveBeenCalled();
   });
+
+  it('prevents skipping directly from applied to offer', async () => {
+    const update = jest.fn();
+    const service = new RecruitmentService({ jobApplication: { findFirst: jest.fn().mockResolvedValue({ id: 'application', stage: 'APPLIED' }), update } } as never);
+    const hr = { ...baseAuth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
+    await expect(service.updateStage(hr, 'application', { stage: 'OFFER' })).rejects.toThrow('cannot move');
+    expect(update).not.toHaveBeenCalled();
+  });
 });

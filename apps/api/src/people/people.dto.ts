@@ -1,4 +1,4 @@
-import { IsDateString, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDateString, IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { EmployeeStatus, RoleCode, ScopeType } from '../generated/prisma/enums';
 
 export class CreateEmployeeDto {
@@ -48,5 +48,17 @@ export class UpdateEmployeeContactDto {
   @IsOptional() @IsString() @MaxLength(100) city?: string | null;
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string | null;
   @IsOptional() @IsString() @MaxLength(40) emergencyContactPhone?: string | null;
+  @IsString() @IsNotEmpty() @MaxLength(500) reason!: string;
+}
+
+export class UpdateEmployeeStatutoryDto {
+  @IsIn(['PERMANENT', 'PROBATION', 'CONTRACT', 'CONSULTANT', 'INTERN', 'APPRENTICE']) employmentType!: string;
+  @IsOptional() @IsDateString() probationEndDate?: string | null;
+  @IsOptional() @Matches(/^[A-Z]{5}[0-9]{4}[A-Z]$/) panNumber?: string | null;
+  @IsOptional() @Matches(/^\d{12}$/) uanNumber?: string | null;
+  @IsOptional() @Matches(/^\d{10}$/) esicNumber?: string | null;
+  @IsIn(['NEW', 'OLD']) taxRegime!: string;
+  @IsOptional() @Matches(/^\d{4}$/) bankAccountLast4?: string | null;
+  @IsOptional() @Matches(/^[A-Z]{4}0[A-Z0-9]{6}$/) bankIfsc?: string | null;
   @IsString() @IsNotEmpty() @MaxLength(500) reason!: string;
 }

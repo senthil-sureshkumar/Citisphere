@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Manrope } from 'next/font/google';
 import './globals.css';
 import './enterprise-polish.css';
+import { ThemedFormValidation } from './pearl-controls';
 
 const manrope=Manrope({variable:'--font-manrope',subsets:['latin'],display:'swap'});
 const origin=process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
@@ -18,4 +19,4 @@ export const metadata:Metadata={
   appleWebApp:{capable:true,title:'CitiSphere',statusBarStyle:'default'},
 };
 
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en" data-theme="light" style={{colorScheme:'light'}}><body className={manrope.variable}><a className="skip-link" href="#main-content">Skip to main content</a><div id="main-content" tabIndex={-1}>{children}</div></body></html>}
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en" data-theme="light" style={{colorScheme:'light'}}><body className={manrope.variable}><ThemedFormValidation/><a className="skip-link" href="#main-content">Skip to main content</a><div id="main-content" tabIndex={-1}>{children}</div></body></html>}

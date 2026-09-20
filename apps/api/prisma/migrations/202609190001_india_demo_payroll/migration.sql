@@ -1,0 +1,28 @@
+ALTER TABLE "Organization"
+  ADD COLUMN "legalName" TEXT,
+  ADD COLUMN "registeredState" TEXT,
+  ADD COLUMN "corporateIdentityNumber" TEXT,
+  ADD COLUMN "panNumber" TEXT,
+  ADD COLUMN "tanNumber" TEXT,
+  ADD COLUMN "providentFundCode" TEXT,
+  ADD COLUMN "esicEmployerCode" TEXT;
+
+ALTER TABLE "Employee"
+  ADD COLUMN "employmentType" TEXT NOT NULL DEFAULT 'PERMANENT',
+  ADD COLUMN "probationEndDate" DATE,
+  ADD COLUMN "panNumber" TEXT,
+  ADD COLUMN "uanNumber" TEXT,
+  ADD COLUMN "esicNumber" TEXT,
+  ADD COLUMN "taxRegime" TEXT NOT NULL DEFAULT 'NEW',
+  ADD COLUMN "bankAccountLast4" TEXT,
+  ADD COLUMN "bankIfsc" TEXT;
+
+ALTER TABLE "PayrollItem"
+  ADD COLUMN "hra" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "specialAllowance" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "bonus" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "lossOfPay" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "providentFund" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "esic" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "professionalTax" DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN "tds" DECIMAL(14,2) NOT NULL DEFAULT 0;

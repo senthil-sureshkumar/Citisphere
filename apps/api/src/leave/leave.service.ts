@@ -12,6 +12,15 @@ export function weekdays(start: Date, end: Date, holidays = new Set<string>()) {
   return count;
 }
 
+export function weekdaysByYear(start: Date, end: Date, holidays = new Set<string>()) {
+  const result = new Map<number, number>();
+  for (const date = new Date(start); date <= end; date.setUTCDate(date.getUTCDate() + 1)) {
+    const day = date.getUTCDay();
+    if (day !== 0 && day !== 6 && !holidays.has(date.toISOString().slice(0, 10))) result.set(date.getUTCFullYear(), (result.get(date.getUTCFullYear()) ?? 0) + 1);
+  }
+  return result;
+}
+
 @Injectable()
 export class LeaveService {
   constructor(private readonly prisma: PrismaService) {}
@@ -49,45 +58,69 @@ export class LeaveService {
     const end = new Date(`${input.endDate}T00:00:00.000Z`);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) throw new BadRequestException('Select a valid leave period');
     const holidays = await this.prisma.holiday.findMany({ where: { organizationId: auth.organizationId, holidayDate: { gte: start, lte: end } }, select: { holidayDate: true } });
-    const days = weekdays(start, end, new Set(holidays.map(item=>item.holidayDate.toISOString().slice(0,10))));
+    const holidaySet = new Set(holidays.map(item=>item.holidayDate.toISOString().slice(0,10)));
+    const allocations = weekdaysByYear(start, end, holidaySet);
+    const days = [...allocations.values()].reduce((sum, value) => sum + value, 0);
     if (days < 1) throw new BadRequestException('The selected period contains no working days');
-    const balance = await this.prisma.leaveBalance.findUnique({
-      where: { organizationId_employeeId_policyId_year: { organizationId: auth.organizationId, employeeId: auth.employeeId, policyId: input.policyId, year: start.getUTCFullYear() } },
-      include: { policy: true, employee: true },
-    });
-    if (!balance || !balance.policy.active) throw new NotFoundException('Active leave balance not found');
-    const available = Number(balance.entitled) - Number(balance.used) - Number(balance.pending);
-    if (days > available) throw new BadRequestException(`Only ${available} days are available`);
     return this.prisma.$transaction(async (tx) => {
+      const overlap = await tx.leaveRequest.findFirst({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, status: { in: ['PENDING', 'APPROVED'] }, startDate: { lte: end }, endDate: { gte: start } } });
+      if (overlap) throw new ConflictException('A pending or approved leave request already overlaps these dates');
+      const balances = await tx.leaveBalance.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, policyId: input.policyId, year: { in: [...allocations.keys()] } }, include: { policy: true } });
+      if (balances.length !== allocations.size || balances.some((balance) => !balance.policy.active)) throw new NotFoundException('Active leave balance was not found for every year in this request');
+      for (const balance of balances) {
+        const requested = allocations.get(balance.year) ?? 0;
+        const available = Number(balance.entitled) - Number(balance.used) - Number(balance.pending);
+        if (requested > available) throw new BadRequestException(`Only ${available} days are available in ${balance.year}`);
+      }
       const request = await tx.leaveRequest.create({ data: { organizationId: auth.organizationId, employeeId: auth.employeeId, policyId: input.policyId, startDate: start, endDate: end, days, reason: input.reason.trim() } });
-      await tx.leaveBalance.update({ where: { id: balance.id }, data: { pending: { increment: days } } });
-      if (balance.employee.managerId) {
-        const manager = await tx.employee.findUnique({ where: { id: balance.employee.managerId }, select: { userId: true } });
+      for (const balance of balances) await tx.leaveBalance.update({ where: { id: balance.id }, data: { pending: { increment: allocations.get(balance.year) ?? 0 } } });
+      const employee = await tx.employee.findFirst({ where: { id: auth.employeeId, organizationId: auth.organizationId }, select: { managerId: true } });
+      if (employee?.managerId) {
+        const manager = await tx.employee.findFirst({ where: { id: employee.managerId, organizationId: auth.organizationId }, select: { userId: true } });
         if (manager?.userId) await tx.notification.create({ data: { organizationId: auth.organizationId, userId: manager.userId, title: 'Leave request needs review', body: `${auth.displayName} requested ${days} workday${days === 1 ? '' : 's'} of leave.`, href: '/workspace/leave' } });
       }
       await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'LEAVE_REQUESTED', resourceType: 'LeaveRequest', resourceId: request.id, metadata: { days } } });
       return request;
-    });
+    }, { isolationLevel: 'Serializable' });
   }
 
   async decide(auth: AuthContext, id: string, input: DecideLeaveRequestDto) {
-    const request = await this.prisma.leaveRequest.findFirst({ where: { id, organizationId: auth.organizationId }, include: { employee: true, policy: true } });
-    if (!request) throw new NotFoundException('Leave request not found');
-    if (request.status !== 'PENDING') throw new BadRequestException('Only pending requests can be decided');
-    const isHr = auth.roles.some((entry) => entry.role === 'HR');
-    const isManager = request.employee.managerId === auth.employeeId;
-    if (!isHr && !isManager) throw new ForbiddenException('Only the employee manager or HR can decide this request');
-    const days = Number(request.days);
-    const employeeUser = await this.prisma.employee.findUnique({ where: { id: request.employeeId }, select: { userId: true } });
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.leaveRequest.update({ where: { id }, data: { status: input.decision, reviewerUserId: auth.userId, decisionNote: input.note.trim() || null, decidedAt: new Date() } });
-      const balance = await tx.leaveBalance.findUniqueOrThrow({ where: { organizationId_employeeId_policyId_year: { organizationId: auth.organizationId, employeeId: request.employeeId, policyId: request.policyId, year: request.startDate.getUTCFullYear() } } });
-      await tx.leaveBalance.update({ where: { id: balance.id }, data: input.decision === 'APPROVED' ? { pending: { decrement: days }, used: { increment: days } } : { pending: { decrement: days } } });
+      const request = await tx.leaveRequest.findFirst({ where: { id, organizationId: auth.organizationId }, include: { employee: true, policy: true } });
+      if (!request) throw new NotFoundException('Leave request not found');
+      if (request.status !== 'PENDING') throw new BadRequestException('Only pending requests can be decided');
+      const isManager = request.employee.managerId === auth.employeeId;
+      if (!this.isHr(auth) && !isManager) throw new ForbiddenException('Only the employee manager or organization HR can decide this request');
+      const holidays = await tx.holiday.findMany({ where: { organizationId: auth.organizationId, holidayDate: { gte: request.startDate, lte: request.endDate } }, select: { holidayDate: true } });
+      const allocations = weekdaysByYear(request.startDate, request.endDate, new Set(holidays.map((item) => item.holidayDate.toISOString().slice(0, 10))));
+      const balances = await tx.leaveBalance.findMany({ where: { organizationId: auth.organizationId, employeeId: request.employeeId, policyId: request.policyId, year: { in: [...allocations.keys()] } } });
+      if (balances.length !== allocations.size) throw new BadRequestException('Leave balances are incomplete for this request');
+      const claimed = await tx.leaveRequest.updateMany({ where: { id, organizationId: auth.organizationId, status: 'PENDING' }, data: { status: input.decision, reviewerUserId: auth.userId, decisionNote: input.note.trim() || null, decidedAt: new Date() } });
+      if (claimed.count !== 1) throw new ConflictException('This leave request has already been decided');
+      for (const balance of balances) { const days = allocations.get(balance.year) ?? 0; await tx.leaveBalance.update({ where: { id: balance.id }, data: input.decision === 'APPROVED' ? { pending: { decrement: days }, used: { increment: days } } : { pending: { decrement: days } } }); }
+      const updated = await tx.leaveRequest.findUniqueOrThrow({ where: { id } });
+      const employeeUser = await tx.employee.findFirst({ where: { id: request.employeeId, organizationId: auth.organizationId }, select: { userId: true } });
       if (employeeUser?.userId) await tx.notification.create({ data: { organizationId: auth.organizationId, userId: employeeUser.userId, title: `Leave request ${input.decision.toLowerCase()}`, body: `${auth.displayName} ${input.decision.toLowerCase()} your ${request.policy.name} request.`, href: '/workspace/leave' } });
       await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: `LEAVE_${input.decision}`, resourceType: 'LeaveRequest', resourceId: id, reason: input.note.trim() || null } });
       return updated;
-    });
+    }, { isolationLevel: 'Serializable' });
   }
 
-  async cancel(auth:AuthContext,id:string){const request=await this.prisma.leaveRequest.findFirst({where:{id,organizationId:auth.organizationId,employeeId:auth.employeeId}});if(!request)throw new NotFoundException('Leave request not found');if(request.status!=='PENDING')throw new BadRequestException('Only pending requests can be cancelled');const days=Number(request.days);return this.prisma.$transaction(async tx=>{const updated=await tx.leaveRequest.update({where:{id},data:{status:'CANCELED',decidedAt:new Date(),decisionNote:'Cancelled by employee'}});const balance=await tx.leaveBalance.findUniqueOrThrow({where:{organizationId_employeeId_policyId_year:{organizationId:auth.organizationId,employeeId:auth.employeeId,policyId:request.policyId,year:request.startDate.getUTCFullYear()}}});await tx.leaveBalance.update({where:{id:balance.id},data:{pending:{decrement:days}}});await tx.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'LEAVE_CANCELED',resourceType:'LeaveRequest',resourceId:id}});return updated})}
+  async cancel(auth: AuthContext, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const request = await tx.leaveRequest.findFirst({ where: { id, organizationId: auth.organizationId, employeeId: auth.employeeId } });
+      if (!request) throw new NotFoundException('Leave request not found');
+      if (!['PENDING', 'APPROVED'].includes(request.status)) throw new BadRequestException('Only pending or future approved requests can be cancelled');
+      if (request.status === 'APPROVED' && request.startDate <= new Date()) throw new BadRequestException('Approved leave that has started must be corrected by HR');
+      const holidays = await tx.holiday.findMany({ where: { organizationId: auth.organizationId, holidayDate: { gte: request.startDate, lte: request.endDate } }, select: { holidayDate: true } });
+      const allocations = weekdaysByYear(request.startDate, request.endDate, new Set(holidays.map((item) => item.holidayDate.toISOString().slice(0, 10))));
+      const balances = await tx.leaveBalance.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, policyId: request.policyId, year: { in: [...allocations.keys()] } } });
+      if (balances.length !== allocations.size) throw new BadRequestException('Leave balances are incomplete for this request');
+      const claimed = await tx.leaveRequest.updateMany({ where: { id, organizationId: auth.organizationId, employeeId: auth.employeeId, status: request.status }, data: { status: 'CANCELED', decidedAt: new Date(), decisionNote: 'Cancelled by employee' } });
+      if (claimed.count !== 1) throw new ConflictException('This leave request has already changed');
+      for (const balance of balances) { const days = allocations.get(balance.year) ?? 0; await tx.leaveBalance.update({ where: { id: balance.id }, data: request.status === 'APPROVED' ? { used: { decrement: days } } : { pending: { decrement: days } } }); }
+      await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'LEAVE_CANCELED', resourceType: 'LeaveRequest', resourceId: id, metadata: { previousStatus: request.status } } });
+      return tx.leaveRequest.findUniqueOrThrow({ where: { id } });
+    }, { isolationLevel: 'Serializable' });
+  }
 }

@@ -6,6 +6,13 @@ export class UpdateCompanySettingsDto {
   @IsString() @Matches(/^[a-z]{2}(?:-[A-Z]{2})?$/) locale!: string;
   @IsString() @Matches(/^[A-Z]{3}$/) currency!: string;
   @IsString() @Matches(/^#[0-9A-Fa-f]{6}$/) primaryColor!: string;
+  @IsOptional() @IsString() @MaxLength(160) legalName?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) registeredState?: string | null;
+  @IsOptional() @IsString() @Matches(/^[A-Z0-9]{21}$/) corporateIdentityNumber?: string | null;
+  @IsOptional() @IsString() @Matches(/^[A-Z]{5}[0-9]{4}[A-Z]$/) panNumber?: string | null;
+  @IsOptional() @IsString() @Matches(/^[A-Z]{4}[0-9]{5}[A-Z]$/) tanNumber?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) providentFundCode?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) esicEmployerCode?: string | null;
 }
 
 export class CreateDepartmentDto {

@@ -71,6 +71,14 @@ docker compose down
 
 This preserves the database volumes. Do not add `-v` unless you intentionally want to erase the new application's local development data.
 
+For a guide demonstration, use the single verification command after Docker Desktop reports **Engine running**:
+
+```powershell
+pnpm demo:verify
+```
+
+It builds and starts the stack, waits for the API and web application, and verifies guarded routes for Employee, HR and Executive accounts. Follow the [guide demonstration runbook](./docs/DEMO_RUNBOOK.md) for the presentation order and fallback procedure.
+
 ## Run applications outside Docker
 
 Start only PostgreSQL and Redis:

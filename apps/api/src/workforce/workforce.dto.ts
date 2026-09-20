@@ -44,6 +44,12 @@ export class AttendanceNoteDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
 }
 
+export class AdjustAttendanceDto {
+  @IsDateString() checkInAt!: string;
+  @IsDateString() checkOutAt!: string;
+  @IsString() @IsNotEmpty() @MaxLength(500) reason!: string;
+}
+
 export class AttendanceRangeDto {
   @IsOptional() @IsDateString() from?: string;
   @IsOptional() @IsDateString() to?: string;

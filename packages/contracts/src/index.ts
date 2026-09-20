@@ -18,5 +18,17 @@ export interface DashboardSummary {
   role: RoleCode;
   metrics: Array<{ label: string; value: string; detail: string; tone: 'blue' | 'green' | 'orange' }>;
   actions: Array<{ id: string; title: string; detail: string; href: string }>;
+  personal?: {
+    attendanceStatus: 'NOT_STARTED' | 'CHECKED_IN' | 'COMPLETE';
+    checkedInAt: string | null;
+    workedMinutes: number;
+    availableLeaveDays: number;
+    pendingLeaveRequests: number;
+    goalProgress: number;
+    activeGoals: number;
+    learningMinutes: number;
+    learningProgress: number;
+    latestPayDate: string | null;
+  };
+  responsibility?: { people: number; departments: number; pendingApprovals: number; lifecycleTasks: number; openRoles: number; onboardingPlans: number; offboardingPlans: number; openReviews: number };
 }
-

@@ -1,13 +1,13 @@
 # CitiSphere implementation status
 
-Updated: 9 September 2026
+Updated: 20 September 2026
 
 ## Verified now
 
 - Multi-company schema and tenant-filtered data access
 - Opaque cookie sessions and role/scope guards
 - Employee, HR, and department executive access
-- Tenant-scoped invitations with individual creation, CSV import, expiry, resend throttling, revocation, audit history, and delivery state
+- Tenant-scoped invitations with individual creation, real CSV file upload, department-code resolution, preview, duplicate checking, downloadable template, expiry, resend throttling, revocation, audit history, and delivery state
 - Single-use activation, password recovery, password change, active-device review, and remote session revocation
 - Durable production email outbox for invitations, password resets, sign-in verification and security notices, with exponential retries, interrupted-job recovery, HR delivery operations, SMTP verification, and a local Mailpit inbox
 - Optional email sign-in verification, brute-force lockout, device/session management, and security audit events
@@ -33,6 +33,9 @@ Updated: 9 September 2026
 - Prisma generation, strict type checks, automated tests, and production builds
 - Employee/HR service requests with priority, ownership, resolution notes, notifications, and audit events
 - Controlled policy versions, publishing, employee notifications, and acknowledgement evidence
+- India-ready payroll preparation with itemized HRA, special allowance, bonus, loss of pay, provident fund, ESIC, professional tax and TDS; payroll preparation and executive approval remain separated
+- Protected employee PAN, UAN, ESIC, tax-regime and bank-summary records with HR-only maintenance, masked self-service display, change history and audit evidence
+- Governed Indian establishment settings for legal name, registered state, CIN, PAN, TAN, EPFO and ESIC identifiers, with masking outside People Operations
 - Engagement pulse creation, anonymous one-response enforcement, and minimum-response analytics protection
 - Persistent local document bytes, password recovery, platform tenant provisioning, subscriptions, and controlled payroll workflows
 - Enterprise UI audit pass: calmer BGO Pearl surfaces, stronger typography, consistent focus states, larger controls, responsive shell rules, and reduced decorative motion
@@ -52,7 +55,7 @@ Updated: 9 September 2026
 - Recoverable tenant retirement with exact-slug confirmation, a recorded operator and reason, session revocation, and a 30-day purge schedule
 - Explicit separation of demo data from authenticated workspaces; live-session failures now stop at a recoverable error instead of silently opening sample records
 - A reproducible release gate covering frozen install, lint, type checks, tests, production builds, vulnerability audit, Compose validation, runtime health, backup, isolated restore, load thresholds and role-access checks
-- Current technical evidence: 17 suites / 43 tests, 94 guarded route checks, 43 restored tables, 2,000 load requests with no failures and p95 15.1 ms
+- Current automated evidence: 19 suites / 64 tests and 100 guarded route checks. The 20 September 2026 local release candidate also passed an isolated 45-table restore drill and a 2,000-request readiness load check with zero failures and 12.6 ms p95 latency. These environment-specific figures must be regenerated for the deployed staging candidate.
 - Production dependency audit with no known vulnerabilities after resolving Nodemailer 9.1.1 and Multer 2.3.0
 - Launch governance templates for product, security, privacy, three-role UAT, penetration testing, restore evidence and incident-response exercises
 

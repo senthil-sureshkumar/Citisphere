@@ -22,6 +22,13 @@ describe('PeopleService authorization', () => {
     await expect(service.updateContact(employeeAuth, 'employee-b', { reason: 'test' })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('restricts statutory identity changes to organization HR', async () => {
+    const service = new PeopleService({} as never);
+    await expect(service.updateStatutory(employeeAuth, 'employee-a', {
+      employmentType:'PERMANENT',taxRegime:'NEW',reason:'unauthorized self change',
+    })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
   it('prevents employees from reading company invitation activity', async () => {
     const service = new PeopleService({} as never);
     await expect(service.listInvitations(employeeAuth)).rejects.toBeInstanceOf(ForbiddenException);
@@ -40,5 +47,47 @@ describe('PeopleService authorization', () => {
     const service = new PeopleService({} as never);
     const hrAuth = { ...employeeAuthData, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] } as never;
     await expect(service.importInvitations(hrAuth, 'email,firstName\nava@example.test,Ava')).rejects.toThrow('CSV headers must include');
+  });
+
+  it('previews department codes and reports duplicates before importing', async () => {
+    const service = new PeopleService({
+      department: { findMany: jest.fn().mockResolvedValue([{ id: 'department-a', code: 'ENG', name: 'Engineering' }]) },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
+      employee: { findMany: jest.fn().mockResolvedValue([]) },
+    } as never);
+    const hrAuth = { ...employeeAuthData, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] } as never;
+    const csv = [
+      'email,firstName,lastName,employeeNumber,jobTitle,roleCode,scopeType,departmentCode',
+      'ava@example.test,Ava,Thomas,EMP-104,Designer,EMPLOYEE,SELF,eng',
+      'ava@example.test,Mia,Patel,EMP-104,Engineer,EMPLOYEE,SELF,ENG',
+    ].join('\n');
+
+    const preview = await service.previewInvitations(hrAuth, csv);
+
+    expect(preview).toMatchObject({ total: 2, valid: 1, invalid: 1 });
+    expect(preview.rows[0]).toMatchObject({ departmentId: 'department-a', departmentName: 'Engineering', errors: [] });
+    expect(preview.rows[1]?.errors).toEqual(expect.arrayContaining(['email is duplicated in this file', 'employeeNumber is duplicated in this file']));
+  });
+
+  it('rejects existing company identities and unknown department codes in preview', async () => {
+    const service = new PeopleService({
+      department: { findMany: jest.fn().mockResolvedValue([{ id: 'department-a', code: 'ENG', name: 'Engineering' }]) },
+      user: { findMany: jest.fn().mockResolvedValue([{ email: 'existing@example.test' }]) },
+      employee: { findMany: jest.fn().mockResolvedValue([{ employeeNumber: 'EMP-001' }]) },
+    } as never);
+    const hrAuth = { ...employeeAuthData, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] } as never;
+    const csv = [
+      'email,firstName,lastName,employeeNumber,jobTitle,roleCode,scopeType,departmentCode',
+      'existing@example.test,Ava,Thomas,EMP-001,Designer,EMPLOYEE,SELF,UNKNOWN',
+    ].join('\n');
+
+    const preview = await service.previewInvitations(hrAuth, csv);
+
+    expect(preview).toMatchObject({ total: 1, valid: 0, invalid: 1 });
+    expect(preview.rows[0]?.errors).toEqual(expect.arrayContaining([
+      'email already exists in this company',
+      'employeeNumber already exists in this company',
+      'departmentCode UNKNOWN was not found',
+    ]));
   });
 });
