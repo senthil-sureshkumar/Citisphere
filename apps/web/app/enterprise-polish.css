@@ -752,8 +752,8 @@ body main.pricing-page nav.site-nav > button.link-button {
     body .workspace-shell.role-workspace > .workspace-main::before,
     body .workspace-shell.role-workspace > .workspace-main .personal-space,
     body .workspace-shell.role-workspace > .workspace-main .personal-welcome {
-      background: #eef1f2 !important;
-      background-color: #eef1f2 !important;
+      background: #141e2b !important;
+      background-color: #141e2b !important;
       background-image: none !important;
     }
 
@@ -780,7 +780,7 @@ body main.pricing-page nav.site-nav > button.link-button {
     gap: 1rem !important;
     min-height: 100vh;
     padding: 1rem !important;
-    background: #eef1f2 !important;
+    background: #141e2b !important;
   }
 
   .role-workspace > .workspace-nav {
@@ -802,7 +802,7 @@ body main.pricing-page nav.site-nav > button.link-button {
     padding: 1rem !important;
     border: 1px solid rgba(31, 37, 46, 0.07);
     border-radius: 1.5rem;
-    background: #eef1f2 !important;
+    background: #141e2b !important;
   }
 
   .role-workspace > .workspace-main::before {
@@ -812,7 +812,7 @@ body main.pricing-page nav.site-nav > button.link-button {
     inset: 0 0 auto;
     height: 19rem;
     border-radius: 1.5rem 1.5rem 2.5rem 2.5rem;
-    background: #eef1f2;
+    background: #141e2b;
     pointer-events: none;
   }
 
@@ -848,7 +848,7 @@ body main.pricing-page nav.site-nav > button.link-button {
 
   .role-workspace .personal-welcome {
     border: 0 !important;
-    background: #eef1f2 !important;
+    background: #182433 !important;
     background-image: none !important;
     box-shadow: none !important;
   }
@@ -861,13 +861,13 @@ body main.pricing-page nav.site-nav > button.link-button {
 
   body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space .personal-welcome {
     border: 0 !important;
-    background: #eef1f2 !important;
+    background: #182433 !important;
     background-image: none !important;
     box-shadow: none !important;
   }
 
   body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space {
-    background: #eef1f2 !important;
+    background: #141e2b !important;
     background-image: none !important;
   }
 
@@ -986,4 +986,135 @@ table td {
   .button-row {
     gap: var(--cs-space-2) !important;
   }
+}
+
+/* Dark-contrast application frame. Content cards stay light for dense HR data. */
+body .workspace-shell.role-workspace {
+  background:
+    radial-gradient(circle at 78% -8%,rgba(79,104,184,.28),transparent 34%),
+    radial-gradient(circle at 4% 96%,rgba(79,133,100,.16),transparent 30%),
+    linear-gradient(145deg,#0d131d 0%,#151e2b 52%,#111923 100%) !important;
+}
+
+body .workspace-shell.role-workspace > .workspace-nav {
+  color:#eef3f8 !important;
+  border-color:rgba(255,255,255,.1) !important;
+  background:linear-gradient(180deg,rgba(20,28,40,.98),rgba(12,18,27,.98)) !important;
+  box-shadow:0 22px 54px rgba(0,0,0,.3) !important;
+}
+
+.role-workspace .workspace-logo .brand b { color:#f7fafc !important; }
+.role-workspace .workspace-logo button,
+.role-workspace .workspace-user button { color:#dbe4ef !important; }
+.role-workspace .role-identity {
+  border-color:rgba(255,255,255,.1) !important;
+  background:linear-gradient(135deg,rgba(79,104,184,.2),rgba(79,133,100,.12)) !important;
+}
+.role-workspace .role-identity b,
+.role-workspace .workspace-user b { color:#f7fafc !important; }
+.role-workspace .role-identity small,
+.role-workspace .role-identity em,
+.role-workspace .workspace-user small { color:#aab6c5 !important; }
+.role-workspace .nav-kicker,
+.role-workspace .workspace-switcher > small { color:#8492a4 !important; }
+.role-workspace .workspace-switcher > div {
+  border-color:rgba(255,255,255,.1) !important;
+  background:rgba(4,9,16,.28) !important;
+}
+.role-workspace .workspace-switcher > div > button {
+  color:#aab5c4 !important;
+  background:transparent !important;
+}
+.role-workspace .workspace-switcher > div > button:hover {
+  color:#ffffff !important;
+  background:rgba(255,255,255,.06) !important;
+}
+.role-workspace .workspace-switcher > div > button.active {
+  color:#ffffff !important;
+  background:rgba(79,104,184,.42) !important;
+  box-shadow:inset 0 0 0 1px rgba(137,159,232,.22) !important;
+}
+.role-workspace > .workspace-nav nav button,
+.role-workspace > .workspace-nav nav button:not(.active) {
+  color:#aeb9c7 !important;
+  background:transparent !important;
+}
+.role-workspace > .workspace-nav nav button:not(.active):hover {
+  color:#ffffff !important;
+  background:rgba(255,255,255,.07) !important;
+}
+.role-workspace > .workspace-nav nav button.active,
+.role-workspace > .workspace-nav nav button.active:hover {
+  color:#ffffff !important;
+  background:linear-gradient(135deg,rgba(79,104,184,.5),rgba(79,104,184,.28)) !important;
+  box-shadow:inset 0 0 0 1px rgba(137,159,232,.2) !important;
+}
+.role-workspace .workspace-user { border-color:rgba(255,255,255,.1) !important; }
+.role-workspace .workspace-user > span {
+  color:#dce6ff !important;
+  background:rgba(79,104,184,.3) !important;
+}
+
+body .workspace-shell.role-workspace > .workspace-main,
+body .workspace-shell.role-workspace > .workspace-main::before {
+  border-color:rgba(255,255,255,.09) !important;
+  background:
+    radial-gradient(circle at 82% 0%,rgba(79,104,184,.22),transparent 34%),
+    linear-gradient(145deg,#182231 0%,#121b28 100%) !important;
+  box-shadow:0 22px 58px rgba(0,0,0,.24) !important;
+}
+.role-workspace .workspace-header .workspace-breadcrumb,
+.role-workspace .workspace-header .workspace-heading > p:last-child { color:#aebaca !important; }
+.role-workspace .workspace-header .workspace-heading h1 { color:#f8fafc !important; }
+.role-workspace .signed-scope {
+  color:#f5f8fc !important;
+  border-color:rgba(255,255,255,.12) !important;
+  background:rgba(255,255,255,.07) !important;
+  box-shadow:none !important;
+}
+.role-workspace .signed-scope small { color:#aab7c7 !important; }
+.role-workspace .signed-scope > span {
+  color:#b8c8ff !important;
+  background:rgba(79,104,184,.24) !important;
+}
+.role-workspace .signed-scope > svg { color:#79b990 !important; }
+.role-workspace .dashboard-tools { color:#aebaca !important; }
+.role-workspace .dashboard-tools button {
+  color:#eef3f8 !important;
+  border-color:rgba(255,255,255,.12) !important;
+  background:rgba(255,255,255,.07) !important;
+}
+.role-workspace .dashboard-tools button:hover {
+  color:#ffffff !important;
+  border-color:rgba(137,159,232,.48) !important;
+  background:rgba(79,104,184,.2) !important;
+}
+body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space {
+  background:transparent !important;
+}
+body .workspace-shell.role-workspace > .workspace-main .accessible-content.role-content .personal-space .personal-welcome {
+  color:#f8fafc !important;
+  border-color:rgba(255,255,255,.1) !important;
+  background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.035)) !important;
+  box-shadow:none !important;
+}
+.role-workspace .personal-welcome p:last-child { color:#b5c0ce !important; }
+
+body main.workspace-shell.role-workspace > section.workspace-main,
+body main.workspace-shell.role-workspace > section.workspace-main::before {
+  background-color:#141e2b !important;
+  background-image:
+    radial-gradient(circle at 82% 0%,rgba(79,104,184,.24),transparent 35%),
+    linear-gradient(145deg,#182332 0%,#111a27 100%) !important;
+}
+
+body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header,
+body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header.compact-header,
+body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header.overview-header {
+  color:#f8fafc !important;
+  border:1px solid rgba(255,255,255,.08) !important;
+  background:
+    radial-gradient(circle at 88% 5%,rgba(79,104,184,.2),transparent 32%),
+    linear-gradient(145deg,rgba(28,40,56,.98),rgba(17,26,39,.98)) !important;
+  box-shadow:0 16px 38px rgba(0,0,0,.2) !important;
 }
