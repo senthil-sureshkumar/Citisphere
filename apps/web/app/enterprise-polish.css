@@ -1210,6 +1210,9 @@ table td {
 
     body main.workspace-shell.role-workspace > aside.workspace-nav nav {
       min-height: 0 !important;
+      max-width: 100% !important;
+      padding-right: 0.2rem !important;
+      overflow-x: hidden !important;
       overflow-y: auto !important;
       overscroll-behavior: contain;
       scrollbar-width: thin;
@@ -1267,6 +1270,10 @@ table td {
       gap: 0.9rem !important;
     }
 
+    body main.workspace-shell.role-workspace .accessible-content.role-content:has(> .dashboard-tools) {
+      margin-top: -5.45rem !important;
+    }
+
     body main.workspace-shell.role-workspace .dashboard-tools {
       min-height: 2.25rem !important;
       margin-bottom: 0.65rem !important;
@@ -1274,6 +1281,7 @@ table td {
 
     body main.workspace-shell.role-workspace .action-strip.app-panel {
       padding: 0.9rem !important;
+      overflow: hidden !important;
     }
 
     body main.workspace-shell.role-workspace .action-strip > div:last-child > button {
@@ -1288,8 +1296,14 @@ table td {
     }
 
     body main.workspace-shell.role-workspace .workspace-nav nav button {
+      width: 100% !important;
+      min-width: 0 !important;
       min-height: 2.35rem !important;
       padding-block: 0.5rem !important;
+    }
+
+    body main.workspace-shell.role-workspace .workspace-nav nav button > span + * {
+      min-width: 0 !important;
     }
   }
 }
