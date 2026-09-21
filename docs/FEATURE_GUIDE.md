@@ -2,6 +2,64 @@
 
 CitiSphere is a multi-company people operations platform. Access is determined by company, role, relationship and assigned scope. The same employee can use personal self-service while also receiving HR, manager or executive responsibilities.
 
+## Product feature architecture
+
+The workspace is arranged by business responsibility so that users can find a workflow without knowing the underlying technical module.
+
+| Product area | Purpose | Main capabilities |
+| --- | --- | --- |
+| My workspace | Private employee self-service | Profile, security, personal attendance, leave, goals, performance, learning, pay, documents and requests |
+| People management | Employee lifecycle administration | Directory, organization structure, recruitment, onboarding, offboarding and company access |
+| Time management | Working time and availability | Attendance, leave, holidays, schedules, corrections and workload signals |
+| Talent and growth | Capability and performance | Goals, reviews, learning, engagement and development |
+| Pay and benefits | Employee reward | Compensation, payroll preparation, payslips and benefit enrollment |
+| Workplace operations | Daily HR service delivery | Assets, expenses, employee relations and HR requests |
+| Governance | Controlled company administration | Policies, acknowledgements, audit history, permissions and settings |
+| Insights and planning | Workforce decisions | Operational dashboards, workforce planning, reports, trends and exports |
+
+Employees receive a simplified version of these areas. HR receives the complete operational structure. Executives receive workforce, talent, planning and governance information within their assigned organization or department scope.
+
+## Connected workflow model
+
+The employee lifecycle is one continuous record rather than a collection of unrelated screens.
+
+1. Recruitment creates the approved position, candidate and application history.
+2. Candidate conversion creates the employee, account, role, leave balances and onboarding plan.
+3. Onboarding coordinates documents, access, tasks and equipment.
+4. People management maintains effective-dated employment and organization changes.
+5. Attendance and leave supply working-time information to operations and payroll preparation.
+6. Goals, reviews, learning and engagement form the employee development record.
+7. Compensation, payroll and benefits remain protected by additional role and relationship checks.
+8. Offboarding coordinates handover, asset return, access removal and final records.
+9. Notifications, email delivery and audit entries support every workflow.
+
+## Analytics model
+
+Analytics must be generated from authorized operational records. Dashboard values must not be maintained as separate manual figures.
+
+1. Source records are filtered by organization, role and assigned scope.
+2. Operational metrics show current work such as pending approvals, incomplete onboarding and attendance exceptions.
+3. Trend metrics compare headcount, hiring, leave, performance and engagement over time.
+4. Decision signals highlight material changes or thresholds that need attention.
+5. Reports and exports apply the same access rules as their source screens.
+
+Employee analytics remain personal. Department heads receive department aggregates. HR receives permitted company operations. Executives receive authorized organization or function summaries. Platform operators receive tenant health information rather than unrestricted employee records.
+
+## Delivery priorities
+
+The next development work should deepen existing workflows before introducing additional modules.
+
+1. Ensure every visible dashboard value is calculated from database records.
+2. Complete attendance shifts, overtime, regularization and monthly closing.
+3. Complete leave accrual, carry-forward and multi-level approval rules.
+4. Add recruitment interviews, scorecards, offer approval and offer acceptance.
+5. Automate onboarding and offboarding reminders, readiness and exception checks.
+6. Add review cycles, calibration, competencies and skills-based learning recommendations.
+7. Complete Indian payroll components, statutory deductions, maker-checker approval and payslips.
+8. Expand analytics with filters, time-series trends, threshold alerts and scheduled reports.
+9. Add workflow tests for success, rejection, cancellation, duplicate submission and cross-company access.
+10. Complete staging validation for company creation, employee import, login, email delivery and role permissions.
+
 ## Employee workspace
 
 ### Profile and employment

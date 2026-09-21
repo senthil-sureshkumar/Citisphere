@@ -37,9 +37,31 @@ const executivePersonas:Record<string,Profile>={
 };
 
 const navGroups:Record<RoleName,NavGroup[]>= {
-  Employee:[{label:'My workspace',items:['Home','My Profile','Security','Attendance','Leave','Goals','Performance','Learning','Pay & Benefits','My Expenses','My Assets','Documents','Policies','Requests']}],
-  HR:[{label:'My space',items:['My Space','My Profile','Security','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Expenses','My Assets','My Documents','My Requests']},{label:'People operations',items:['Overview','People','Organization Structure','Recruitment','Onboarding','Attendance & Leave','Assets & Expenses','Company Access']},{label:'Growth & rewards',items:['Payroll & Compensation','Performance','Learning','Engagement','Workload']},{label:'Governance',items:['Employee Relations','Policies & Compliance','Workforce Planning','Offboarding','HR Operations','Reports','Audit Logs','Settings']}],
-  Executive:[{label:'My space',items:['My Space','My Profile','Security','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Documents','My Requests']},{label:'Leadership',items:['My Team']},{label:'Organization',items:['Overview','Workforce','Departments','Talent','Performance','Experience','Workload']},{label:'Planning & risk',items:['Compensation','Hiring','Scenario Planning','Risk & Forecasting','Reports','Audit Logs','Settings']}],
+  Employee:[
+    {label:'My workspace',items:['Home','My Profile','Security']},
+    {label:'Time management',items:['Attendance','Leave']},
+    {label:'Talent & growth',items:['Goals','Performance','Learning']},
+    {label:'Pay & benefits',items:['Pay & Benefits']},
+    {label:'Workplace services',items:['My Expenses','My Assets','Documents','Policies','Requests']},
+  ],
+  HR:[
+    {label:'My workspace',items:['My Space','My Profile','Security','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Expenses','My Assets','My Documents','My Requests']},
+    {label:'People management',items:['Overview','People','Organization Structure','Recruitment','Onboarding','Offboarding','Company Access']},
+    {label:'Time management',items:['Attendance & Leave','Workload']},
+    {label:'Talent & growth',items:['Performance','Learning','Engagement']},
+    {label:'Pay & benefits',items:['Payroll & Compensation']},
+    {label:'Workplace operations',items:['Assets & Expenses','HR Operations','Employee Relations']},
+    {label:'Governance',items:['Policies & Compliance','Audit Logs','Settings']},
+    {label:'Insights & planning',items:['Workforce Planning','Reports']},
+  ],
+  Executive:[
+    {label:'My workspace',items:['My Space','My Profile','Security','My Attendance','My Leave','My Goals','My Performance','My Learning','My Pay & Benefits','My Documents','My Requests']},
+    {label:'Leadership',items:['My Team']},
+    {label:'Workforce',items:['Overview','Workforce','Departments','Hiring']},
+    {label:'Talent & experience',items:['Talent','Performance','Experience','Workload']},
+    {label:'Pay & planning',items:['Compensation','Scenario Planning']},
+    {label:'Governance & insights',items:['Risk & Forecasting','Reports','Audit Logs','Settings']},
+  ],
 };
 
 const icons:Record<string,LucideIcon>={
@@ -362,7 +384,7 @@ export default function AccessibleWorkspace({initialRole,initialPersona='CEO',ap
     {isMobile&&menu&&<button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={()=>{setMenu(false);menuButton.current?.focus()}}/>}<aside ref={navigation} className={`workspace-nav ${menu?'open':''}`} aria-label="Workspace navigation" inert={isMobile&&!menu?true:undefined}><div className="workspace-logo"><Brand/><button aria-label="Close navigation" onClick={()=>{setMenu(false);menuButton.current?.focus()}}><X size={22}/></button></div>
       <div className="role-identity"><span>{profile.initials}</span><div><small>{branding.name}</small><b>{role}</b><em>{profile.position}</em></div></div>
       <div className="workspace-switcher" aria-label="Workspace perspective"><small>Workspace</small><div><button className={workspaceLens==='personal'?'active':''} onClick={()=>{setWorkspaceLens('personal');open(role==='Employee'?'Home':'My Space')}}><UserCircle size={16}/><span>My Space</span></button>{role!=='Employee'&&<button className={workspaceLens==='role'?'active':''} onClick={()=>{setWorkspaceLens('role');open(role==='HR'?'People':initialPersona==='Department Head'?'Departments':'Overview')}}><BriefcaseBusiness size={16}/><span>{role==='HR'?'My People':initialPersona==='Department Head'?'My Department':'Executive Office'}</span></button>}</div></div>
-      <div className="role-nav" key={workspaceLens}>{visibleNavGroups.map(group=><details open key={group.label}><summary className="nav-kicker">{group.label}<ChevronRight size={13}/></summary><nav>{group.items.map(item=>{const Icon=icons[item]||Sparkles;return <button key={item} className={active===item?'active':''} aria-current={active===item?'page':undefined} onClick={()=>open(item)}><span><Icon size={18}/></span>{item}</button>})}</nav></details>)}</div>
+      <div className="role-nav" key={workspaceLens}>{visibleNavGroups.map(group=><details open={group.items.includes(active)} key={group.label}><summary className="nav-kicker">{group.label}<ChevronRight size={13}/></summary><nav>{group.items.map(item=>{const Icon=icons[item]||Sparkles;return <button key={item} className={active===item?'active':''} aria-current={active===item?'page':undefined} onClick={()=>open(item)}><span><Icon size={18}/></span>{item}</button>})}</nav></details>)}</div>
       <div className="support-nav"><nav><button className={active==='Notifications'?'active':''} aria-current={active==='Notifications'?'page':undefined} onClick={()=>open('Notifications')}><span><Bell size={18}/></span>Notifications{unreadCount>0&&<b>{unreadCount}</b>}</button><button className={active==='Help center'?'active':''} aria-current={active==='Help center'?'page':undefined} onClick={()=>open('Help center')}><span><CircleHelp size={18}/></span>Help center</button></nav></div>
       <div className="workspace-user"><span>{profile.initials}</span><div><b>{profile.name}</b><small>{profile.position}</small></div><button aria-label={apiSession?'Sign out':'Return to homepage'} onClick={leaveWorkspace}><LogOut size={18}/></button></div>
     </aside>
