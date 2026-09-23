@@ -10,13 +10,13 @@ if (-not $Password) { throw 'Set CITISPHERE_UAT_PASSWORD to the password for the
 
 $accounts = @(
   @{ Role = 'Employee'; Email = 'olivia@northstar.local'; Routes = @(
-    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/profile/me',
+    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/profile/me',
     '/attendance', '/attendance/today', '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests',
     '/notifications', '/documents', '/payroll/me', '/talent/goals', '/talent/reviews', '/talent/courses',
     '/service-requests', '/policies', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/subscriptions/current', '/organization/branding'
   ); DeniedRoutes = @('/audit', '/email-delivery/summary', '/payroll/runs', '/invitations') },
   @{ Role = 'HR'; Email = 'maya@northstar.local'; Routes = @(
-    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/invitations',
+    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/invitations',
     '/profile/me', '/attendance', '/attendance/today', '/attendance/team',
     '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests', '/notifications', '/documents',
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
@@ -25,7 +25,7 @@ $accounts = @(
     '/engagement/pulses', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/insights/summary', '/email-delivery/summary', '/audit', '/subscriptions/current'
   ); DeniedRoutes = @() },
   @{ Role = 'Executive'; Email = 'aaron@northstar.local'; Routes = @(
-    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/people', '/profile/me',
+    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/profile/me',
     '/attendance', '/attendance/today', '/attendance/team',
     '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests', '/notifications', '/documents',
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',

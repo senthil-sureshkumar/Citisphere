@@ -5,6 +5,73 @@ import { PrismaService } from '../prisma/prisma.service';
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async workItems(auth: AuthContext) {
+    const isHr = auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
+    const executive = auth.roles.find((entry) => entry.role === 'EXECUTIVE');
+    const role = isHr ? 'HR' : executive ? 'EXECUTIVE' : 'EMPLOYEE';
+    const departmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
+    const employeeFilter = departmentId ? { departmentId } : {};
+    const now = new Date();
+
+    const [leave, lifecycle, requests, reviews, applications] = await Promise.all([
+      this.prisma.leaveRequest.findMany({
+        where: role === 'EMPLOYEE'
+          ? { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'PENDING' }
+          : { organizationId: auth.organizationId, status: 'PENDING', ...(departmentId ? { employee: employeeFilter } : {}) },
+        include: { employee: { select: { firstName: true, lastName: true } }, policy: { select: { name: true } } },
+        orderBy: { createdAt: 'asc' }, take: 20,
+      }),
+      this.prisma.lifecycleTask.findMany({
+        where: {
+          organizationId: auth.organizationId,
+          status: { in: ['TODO', 'IN_PROGRESS', 'BLOCKED'] },
+          ...(role === 'EMPLOYEE' ? { assigneeUserId: auth.userId } : departmentId ? { plan: { employee: employeeFilter } } : {}),
+        },
+        include: { plan: { include: { employee: { select: { firstName: true, lastName: true } } } } },
+        orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }], take: 20,
+      }),
+      role === 'EXECUTIVE' ? Promise.resolve([]) : this.prisma.serviceRequest.findMany({
+        where: {
+          organizationId: auth.organizationId,
+          status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_EMPLOYEE'] },
+          ...(role === 'EMPLOYEE' ? { requesterUserId: auth.userId } : {}),
+        },
+        include: { requester: { include: { employee: { select: { firstName: true, lastName: true, departmentId: true } } } } },
+        orderBy: [{ priority: 'desc' }, { createdAt: 'asc' }], take: 20,
+      }),
+      this.prisma.performanceReview.findMany({
+        where: {
+          organizationId: auth.organizationId,
+          status: { not: 'COMPLETE' },
+          ...(role === 'EMPLOYEE' ? { employeeId: auth.employeeId } : departmentId ? { employee: employeeFilter } : {}),
+        },
+        include: { employee: { select: { firstName: true, lastName: true } } },
+        orderBy: { dueDate: 'asc' }, take: 20,
+      }),
+      role === 'HR' ? this.prisma.jobApplication.findMany({
+        where: { organizationId: auth.organizationId, stage: { in: ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'] } },
+        include: { candidate: { select: { firstName: true, lastName: true } }, jobOpening: { select: { title: true } } },
+        orderBy: { updatedAt: 'asc' }, take: 20,
+      }) : Promise.resolve([]),
+    ]);
+
+    const priorityForDate = (date: Date | null | undefined) => date && date.getTime() < now.getTime() ? 'URGENT' : date && date.getTime() < now.getTime() + 3 * 86_400_000 ? 'HIGH' : 'NORMAL';
+    const items = [
+      ...leave.map((item) => ({ id: `leave:${item.id}`, type: 'LEAVE', title: role === 'EMPLOYEE' ? `${item.policy.name} request` : `Review leave for ${item.employee.firstName} ${item.employee.lastName}`, detail: `${Number(item.days)} day${Number(item.days) === 1 ? '' : 's'} · ${item.reason}`, status: item.status, priority: 'NORMAL', dueAt: item.startDate.toISOString(), createdAt: item.createdAt.toISOString(), route: role === 'EMPLOYEE' ? 'My Leave' : 'Attendance & Leave', action: role === 'EMPLOYEE' ? 'Track request' : 'Review request' })),
+      ...lifecycle.map((item) => ({ id: `lifecycle:${item.id}`, type: item.plan.type, title: item.title, detail: `${item.plan.employee.firstName} ${item.plan.employee.lastName} · ${item.plan.type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding'}`, status: item.status, priority: priorityForDate(item.dueAt), dueAt: item.dueAt?.toISOString() ?? null, createdAt: item.createdAt.toISOString(), route: item.plan.type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding', action: 'Open task' })),
+      ...requests.map((item) => ({ id: `request:${item.id}`, type: 'REQUEST', title: item.subject, detail: `${item.category} · ${item.requester.employee ? `${item.requester.employee.firstName} ${item.requester.employee.lastName}` : item.requester.email}`, status: item.status, priority: item.priority, dueAt: null, createdAt: item.createdAt.toISOString(), route: role === 'EMPLOYEE' ? 'My Requests' : 'HR Operations', action: item.status === 'WAITING_ON_EMPLOYEE' ? 'Respond' : 'Open request' })),
+      ...reviews.map((item) => ({ id: `review:${item.id}`, type: 'PERFORMANCE', title: `${item.cycleName} review`, detail: `${item.employee.firstName} ${item.employee.lastName} · ${item.status.replaceAll('_', ' ')}`, status: item.status, priority: priorityForDate(item.dueDate), dueAt: item.dueDate.toISOString(), createdAt: item.createdAt.toISOString(), route: role === 'EMPLOYEE' ? 'My Performance' : 'Performance', action: 'Open review' })),
+      ...applications.map((item) => ({ id: `application:${item.id}`, type: 'RECRUITMENT', title: `${item.candidate.firstName} ${item.candidate.lastName}`, detail: `${item.jobOpening.title} · ${item.stage}`, status: item.stage, priority: item.stage === 'OFFER' ? 'HIGH' : 'NORMAL', dueAt: null, createdAt: item.appliedAt.toISOString(), route: 'Recruitment', action: 'Open application' })),
+    ];
+    const rank: Record<string, number> = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
+    return {
+      role,
+      generatedAt: now.toISOString(),
+      items: items.sort((a, b) => (rank[a.priority] ?? 2) - (rank[b.priority] ?? 2) || new Date(a.dueAt ?? a.createdAt).getTime() - new Date(b.dueAt ?? b.createdAt).getTime()),
+    };
+  }
+
   async summary(auth: AuthContext) {
     const isHr = auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
     const executive = auth.roles.find((entry) => entry.role === 'EXECUTIVE');
@@ -24,7 +91,7 @@ export class DashboardService {
     const today = new Date();
     const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
     const year = today.getUTCFullYear();
-    const [people, departments, pending, myPending, unread, balances, attendance, lifecycle, openRoles, onboardingPlans, offboardingPlans, openReviews, goals, enrollments, latestPay] = await Promise.all([
+    const [people, departments, pending, myPending, unread, balances, attendance, lifecycle, openRoles, onboardingPlans, offboardingPlans, openReviews, goals, enrollments, latestPay, attendanceRecordedToday, onLeaveToday, hiringApplications] = await Promise.all([
       this.prisma.employee.count({ where: { ...employeeScope, status: 'ACTIVE' } }),
       this.prisma.department.count({ where: { organizationId: auth.organizationId, ...(scopedDepartmentId ? { id: scopedDepartmentId } : {}) } }),
       this.prisma.leaveRequest.count({ where: { ...requestScope, status: 'PENDING' } }),
@@ -40,6 +107,9 @@ export class DashboardService {
       this.prisma.performanceGoal.aggregate({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'ACTIVE' }, _avg: { progress: true }, _count: { _all: true } }),
       this.prisma.courseEnrollment.findMany({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId }, select: { progress: true, course: { select: { durationMinutes: true } } } }),
       this.prisma.payrollItem.findFirst({ where: { organizationId: auth.organizationId, employeeId: auth.employeeId, run: { status: { in: ['APPROVED', 'PAID'] } } }, select: { run: { select: { payDate: true } } }, orderBy: { run: { payDate: 'desc' } } }),
+      this.prisma.attendanceEntry.count({ where: { organizationId: auth.organizationId, workDate, ...(organizationWide ? {} : scopedDepartmentId ? { employee: { departmentId: scopedDepartmentId } } : { employeeId: auth.employeeId }) } }),
+      this.prisma.leaveRequest.count({ where: { organizationId: auth.organizationId, status: 'APPROVED', startDate: { lte: workDate }, endDate: { gte: workDate }, ...(organizationWide ? {} : scopedDepartmentId ? { employee: { departmentId: scopedDepartmentId } } : { employeeId: auth.employeeId }) } }),
+      this.prisma.jobApplication.findMany({ where: { organizationId: auth.organizationId, stage: { in: ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER'] }, ...(scopedDepartmentId ? { jobOpening: { departmentId: scopedDepartmentId } } : {}) }, select: { stage: true } }),
     ]);
     const available = balances.reduce((sum, balance) => sum + Number(balance.entitled) - Number(balance.used) - Number(balance.pending), 0);
     const workedUntil = attendance?.checkOutAt ?? new Date();
@@ -83,7 +153,22 @@ export class DashboardService {
         learningProgress,
         latestPayDate: latestPay?.run.payDate.toISOString() ?? null,
       },
-      responsibility: { people, departments, pendingApprovals: pending, lifecycleTasks: lifecycle, openRoles, onboardingPlans, offboardingPlans, openReviews },
+      responsibility: {
+        people,
+        departments,
+        pendingApprovals: pending,
+        lifecycleTasks: lifecycle,
+        openRoles,
+        onboardingPlans,
+        offboardingPlans,
+        openReviews,
+        attendanceRecordedToday,
+        onLeaveToday,
+        applications: hiringApplications.length,
+        screening: hiringApplications.filter((application) => application.stage === 'SCREENING').length,
+        interviews: hiringApplications.filter((application) => application.stage === 'INTERVIEW').length,
+        offers: hiringApplications.filter((application) => application.stage === 'OFFER').length,
+      },
     };
   }
 }

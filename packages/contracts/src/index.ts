@@ -30,5 +30,20 @@ export interface DashboardSummary {
     learningProgress: number;
     latestPayDate: string | null;
   };
-  responsibility?: { people: number; departments: number; pendingApprovals: number; lifecycleTasks: number; openRoles: number; onboardingPlans: number; offboardingPlans: number; openReviews: number };
+  responsibility?: {
+    people: number;
+    departments: number;
+    pendingApprovals: number;
+    lifecycleTasks: number;
+    openRoles: number;
+    onboardingPlans: number;
+    offboardingPlans: number;
+    openReviews: number;
+    attendanceRecordedToday: number;
+    onLeaveToday: number;
+    applications: number;
+    screening: number;
+    interviews: number;
+    offers: number;
+  };
 }

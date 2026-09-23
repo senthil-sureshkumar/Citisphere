@@ -3,7 +3,7 @@
   "version": "0.2.0-alpha.1",
   "private": true,
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "nest build && nest start --watch --config nest-cli.dev.json",
     "build": "prisma generate && nest build",
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit --incremental false",

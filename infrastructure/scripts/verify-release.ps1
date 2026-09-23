@@ -60,7 +60,7 @@ try {
   Invoke-Checked 'Production build' { corepack pnpm build }
   Invoke-Checked 'Production dependency audit' { corepack pnpm audit --prod --audit-level high }
   Invoke-Checked 'Git whitespace validation' { git -c "safe.directory=$repositoryRoot" diff --check }
-  Invoke-Checked 'Local Compose validation' { docker compose config --quiet }
+  if (-not $SkipDocker) { Invoke-Checked 'Local Compose validation' { docker compose config --quiet } }
 
   $trackedSecrets = git -c "safe.directory=$repositoryRoot" ls-files '.env' '.env.*'
   if ($trackedSecrets | Where-Object { $_ -ne '.env.example' }) { throw 'A non-template environment file is tracked by Git.' }

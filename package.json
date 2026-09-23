@@ -22,6 +22,8 @@
     "uat": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/uat.ps1",
     "demo:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-demo.ps1",
     "release:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1",
+    "release:verify:code": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -SkipDocker -SkipLoad -SkipUat",
+    "deploy:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-deployment-config.ps1",
     "launch:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -RequireGovernance",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"

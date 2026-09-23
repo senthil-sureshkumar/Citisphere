@@ -5,7 +5,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-citisphere}
       POSTGRES_USER: ${POSTGRES_USER:-citisphere}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-citisphere_local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-locally}
     ports:
       - "5432:5432"
     volumes:
@@ -48,7 +48,7 @@ services:
       dockerfile: infrastructure/Dockerfile.api
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-citisphere_local}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-change-this-locally}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
       PORT: 4000
       APP_VERSION: 0.2.0
       APP_RELEASE_CHANNEL: preview
@@ -108,7 +108,7 @@ services:
       dockerfile: infrastructure/Dockerfile.worker
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-citisphere_local}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-change-this-locally}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
       REDIS_URL: redis://redis:6379
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
