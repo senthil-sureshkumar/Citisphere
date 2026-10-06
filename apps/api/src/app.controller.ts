@@ -8,7 +8,10 @@ import { PrismaService } from './prisma/prisma.service';
 
 @Controller()
 export class AppController {
-  constructor(private readonly prisma: PrismaService, private readonly operations: OperationsService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly operations: OperationsService,
+  ) {}
 
   @Public()
   @SkipThrottle()
@@ -36,7 +39,12 @@ export class AppController {
       return { service: 'citisphere-api', status: 'ready', checks: { database: 'ok' }, timestamp: checkedAt };
     } catch {
       this.operations.setDependency('database', false);
-      throw new ServiceUnavailableException({ service: 'citisphere-api', status: 'not_ready', checks: { database: 'unavailable' }, timestamp: checkedAt });
+      throw new ServiceUnavailableException({
+        service: 'citisphere-api',
+        status: 'not_ready',
+        checks: { database: 'unavailable' },
+        timestamp: checkedAt,
+      });
     }
   }
 
@@ -49,7 +57,8 @@ export class AppController {
       const supplied = request.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
       const expectedBytes = Buffer.from(expected);
       const suppliedBytes = Buffer.from(supplied);
-      if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes)) throw new UnauthorizedException('Metrics credentials are invalid');
+      if (expectedBytes.length !== suppliedBytes.length || !timingSafeEqual(expectedBytes, suppliedBytes))
+        throw new UnauthorizedException('Metrics credentials are invalid');
     }
     return this.operations.prometheus();
   }

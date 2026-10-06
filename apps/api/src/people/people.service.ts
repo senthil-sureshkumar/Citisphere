@@ -1,87 +1,389 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
+import {
+  departmentScopeWhere,
+  employeeScopeWhere,
+  hasOrganizationHrAccess,
+  requireOrganizationHr,
+} from '../auth/organization-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateEmployeeDto, CreateInvitationDto, UpdateEmployeeContactDto, UpdateEmployeeDto, UpdateEmployeeStatutoryDto } from './people.dto';
+import { workforceFactData } from '../insights/workforce-history.fact';
+import {
+  CreateEmployeeDto,
+  CreateInvitationDto,
+  UpdateEmployeeContactDto,
+  UpdateEmployeeDto,
+  UpdateEmployeeStatutoryDto,
+} from './people.dto';
 
 @Injectable()
 export class PeopleService {
   constructor(private readonly prisma: PrismaService) {}
-  private isHr(auth: AuthContext) { return auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION'); }
-  private scope(auth: AuthContext) { const organizationAccess = this.isHr(auth) || auth.roles.some((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'ORGANIZATION'); const departmentId = auth.roles.find((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT')?.departmentId; return organizationAccess ? { organizationId: auth.organizationId } : departmentId ? { organizationId: auth.organizationId, departmentId } : { organizationId: auth.organizationId, id: auth.employeeId }; }
-  private snapshot(employee: { firstName:string;lastName:string;jobTitle:string;departmentId:string|null;managerId:string|null;locationId:string|null;teamId:string|null;status:string;personalEmail:string|null;phone:string|null;addressLine:string|null;city:string|null;emergencyContactName:string|null;emergencyContactPhone:string|null }) { return { firstName:employee.firstName,lastName:employee.lastName,jobTitle:employee.jobTitle,departmentId:employee.departmentId,managerId:employee.managerId,locationId:employee.locationId,teamId:employee.teamId,status:employee.status,personalEmail:employee.personalEmail,phone:employee.phone,addressLine:employee.addressLine,city:employee.city,emergencyContactName:employee.emergencyContactName,emergencyContactPhone:employee.emergencyContactPhone }; }
-  private activationUrl(token: string) { return `${(process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0]!.trim()}/activate?token=${token}`; }
-  private developmentLink(token: string) { return process.env.NODE_ENV === 'production' ? undefined : this.activationUrl(token); }
+  private snapshot(employee: {
+    firstName: string;
+    lastName: string;
+    jobTitle: string;
+    departmentId: string | null;
+    managerId: string | null;
+    locationId: string | null;
+    teamId: string | null;
+    status: string;
+    personalEmail: string | null;
+    phone: string | null;
+    addressLine: string | null;
+    city: string | null;
+    emergencyContactName: string | null;
+    emergencyContactPhone: string | null;
+  }) {
+    return {
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      jobTitle: employee.jobTitle,
+      departmentId: employee.departmentId,
+      managerId: employee.managerId,
+      locationId: employee.locationId,
+      teamId: employee.teamId,
+      status: employee.status,
+      personalEmail: employee.personalEmail,
+      phone: employee.phone,
+      addressLine: employee.addressLine,
+      city: employee.city,
+      emergencyContactName: employee.emergencyContactName,
+      emergencyContactPhone: employee.emergencyContactPhone,
+    };
+  }
+  private activationUrl(token: string) {
+    return `${(process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0]!.trim()}/activate?token=${token}`;
+  }
+  private developmentLink(token: string) {
+    return process.env.NODE_ENV === 'production' ? undefined : this.activationUrl(token);
+  }
 
   departments(auth: AuthContext) {
-    return this.prisma.department.findMany({ where: { organizationId: auth.organizationId }, orderBy: { name: 'asc' } });
+    return this.prisma.department.findMany({
+      where: departmentScopeWhere(auth),
+      orderBy: { name: 'asc' },
+    });
   }
 
   list(auth: AuthContext) {
     return this.prisma.employee.findMany({
-      where: this.scope(auth),
+      where: employeeScopeWhere(auth),
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
       select: {
-        id: true, employeeNumber: true, firstName: true, lastName: true, workEmail: true,
-        jobTitle: true, status: true, joinedAt: true,
-        department: { select: { id: true, name: true } }, location: { select: { id: true, name: true } }, team: { select: { id: true, name: true } },
+        id: true,
+        employeeNumber: true,
+        firstName: true,
+        lastName: true,
+        workEmail: true,
+        jobTitle: true,
+        status: true,
+        joinedAt: true,
+        department: { select: { id: true, name: true } },
+        location: { select: { id: true, name: true } },
+        team: { select: { id: true, name: true } },
         manager: { select: { id: true, firstName: true, lastName: true } },
       },
     });
   }
 
   async detail(auth: AuthContext, id: string) {
-    const employee = await this.prisma.employee.findFirst({ where: { AND: [this.scope(auth), { id }] }, include: { department: true, location: true, team: true, manager: { select: { id:true,firstName:true,lastName:true } }, changes: { include: { actor: { select: { email:true,employee:{select:{firstName:true,lastName:true}} } } }, orderBy: { effectiveAt: 'desc' }, take: 30 } } });
+    const employee = await this.prisma.employee.findFirst({
+      where: { AND: [employeeScopeWhere(auth), { id }] },
+      include: {
+        department: true,
+        location: true,
+        team: true,
+        manager: { select: { id: true, firstName: true, lastName: true } },
+        changes: {
+          include: { actor: { select: { email: true, employee: { select: { firstName: true, lastName: true } } } } },
+          orderBy: { effectiveAt: 'desc' },
+          take: 30,
+        },
+      },
+    });
     if (!employee) throw new NotFoundException('Employee not found or outside your scope');
-    if (!this.isHr(auth) && employee.id !== auth.employeeId) return { ...employee, personalEmail: undefined, phone: undefined, addressLine: undefined, city: undefined, emergencyContactName: undefined, emergencyContactPhone: undefined, panNumber: undefined, uanNumber: undefined, esicNumber: undefined, bankAccountLast4: undefined, bankIfsc: undefined, changes: employee.changes.map((change) => ({ id:change.id,changeType:change.changeType,reason:change.reason,effectiveAt:change.effectiveAt,createdAt:change.createdAt })) };
-    return { ...employee, panNumber: this.mask(employee.panNumber, 4), uanNumber: this.mask(employee.uanNumber, 4), esicNumber: this.mask(employee.esicNumber, 4), bankIfsc: employee.bankIfsc ? `${employee.bankIfsc.slice(0,4)}•••••••` : null };
+    if (!hasOrganizationHrAccess(auth) && employee.id !== auth.employeeId)
+      return {
+        ...employee,
+        personalEmail: undefined,
+        phone: undefined,
+        addressLine: undefined,
+        city: undefined,
+        emergencyContactName: undefined,
+        emergencyContactPhone: undefined,
+        panNumber: undefined,
+        uanNumber: undefined,
+        esicNumber: undefined,
+        bankAccountLast4: undefined,
+        bankIfsc: undefined,
+        changes: employee.changes.map((change) => ({
+          id: change.id,
+          changeType: change.changeType,
+          reason: change.reason,
+          effectiveAt: change.effectiveAt,
+          createdAt: change.createdAt,
+        })),
+      };
+    return {
+      ...employee,
+      panNumber: this.mask(employee.panNumber, 4),
+      uanNumber: this.mask(employee.uanNumber, 4),
+      esicNumber: this.mask(employee.esicNumber, 4),
+      bankIfsc: employee.bankIfsc ? `${employee.bankIfsc.slice(0, 4)}•••••••` : null,
+    };
   }
 
   async update(auth: AuthContext, id: string, input: UpdateEmployeeDto) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
-    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
+    requireOrganizationHr(auth);
+    const employee = await this.prisma.employee.findFirst({
+      where: { id, organizationId: auth.organizationId },
+      include: { department: { select: { name: true } }, team: { select: { name: true } } },
+    });
     if (!employee) throw new NotFoundException('Employee not found');
     if (input.managerId === id) throw new BadRequestException('An employee cannot be their own manager');
-    if (input.departmentId && !await this.prisma.department.findFirst({ where: { id: input.departmentId, organizationId: auth.organizationId } })) throw new NotFoundException('Department not found');
-    if (input.managerId && !await this.prisma.employee.findFirst({ where: { id: input.managerId, organizationId: auth.organizationId } })) throw new NotFoundException('Manager not found');
-    if (input.locationId && !await this.prisma.location.findFirst({ where: { id: input.locationId, organizationId: auth.organizationId, active: true } })) throw new NotFoundException('Active location not found');
+    if (
+      input.departmentId &&
+      !(await this.prisma.department.findFirst({
+        where: { id: input.departmentId, organizationId: auth.organizationId },
+      }))
+    )
+      throw new NotFoundException('Department not found');
+    if (
+      input.managerId &&
+      !(await this.prisma.employee.findFirst({ where: { id: input.managerId, organizationId: auth.organizationId } }))
+    )
+      throw new NotFoundException('Manager not found');
+    if (
+      input.locationId &&
+      !(await this.prisma.location.findFirst({
+        where: { id: input.locationId, organizationId: auth.organizationId, active: true },
+      }))
+    )
+      throw new NotFoundException('Active location not found');
     const departmentId = input.departmentId === undefined ? employee.departmentId : input.departmentId || null;
-    if (input.teamId) { const team = await this.prisma.team.findFirst({ where: { id: input.teamId, organizationId: auth.organizationId, active: true } }); if (!team) throw new NotFoundException('Active team not found'); if (team.departmentId !== departmentId) throw new BadRequestException('The selected team must belong to the employee department'); }
-    const data = { firstName:input.firstName?.trim(),lastName:input.lastName?.trim(),jobTitle:input.jobTitle?.trim(),departmentId:input.departmentId === undefined ? undefined : input.departmentId || null,managerId:input.managerId === undefined ? undefined : input.managerId || null,locationId:input.locationId === undefined ? undefined : input.locationId || null,teamId:input.teamId === undefined ? (input.departmentId !== undefined && input.departmentId !== employee.departmentId ? null : undefined) : input.teamId || null,status:input.status };
+    if (input.teamId) {
+      const team = await this.prisma.team.findFirst({
+        where: { id: input.teamId, organizationId: auth.organizationId, active: true },
+      });
+      if (!team) throw new NotFoundException('Active team not found');
+      if (team.departmentId !== departmentId)
+        throw new BadRequestException('The selected team must belong to the employee department');
+    }
+    const data = {
+      firstName: input.firstName?.trim(),
+      lastName: input.lastName?.trim(),
+      jobTitle: input.jobTitle?.trim(),
+      departmentId: input.departmentId === undefined ? undefined : input.departmentId || null,
+      managerId: input.managerId === undefined ? undefined : input.managerId || null,
+      locationId: input.locationId === undefined ? undefined : input.locationId || null,
+      teamId:
+        input.teamId === undefined
+          ? input.departmentId !== undefined && input.departmentId !== employee.departmentId
+            ? null
+            : undefined
+          : input.teamId || null,
+      status: input.status,
+    };
     const before = this.snapshot(employee);
-    return this.prisma.$transaction(async (tx) => { const updated = await tx.employee.update({ where: { id }, data }); const after = this.snapshot(updated); const changeType = input.status && input.status !== employee.status ? 'STATUS' : input.departmentId !== undefined || input.managerId !== undefined || input.locationId !== undefined || input.teamId !== undefined || input.jobTitle !== undefined ? 'ASSIGNMENT' : 'PROFILE'; await tx.employeeChange.create({ data: { organizationId:auth.organizationId,employeeId:id,actorUserId:auth.userId,changeType,reason:input.reason.trim(),before,after,effectiveAt:new Date(input.effectiveAt) } }); await tx.auditLog.create({ data: { organizationId:auth.organizationId,actorUserId:auth.userId,action:'EMPLOYEE_RECORD_UPDATED',resourceType:'Employee',resourceId:id,reason:input.reason.trim(),metadata:{changeType,effectiveAt:input.effectiveAt} } }); return updated; });
-  }
-
-  async updateContact(auth: AuthContext, id: string, input: UpdateEmployeeContactDto) {
-    if (id !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('You can only update your own contact information');
-    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
-    if (!employee) throw new NotFoundException('Employee not found');
-    const clean = (value?:string|null) => value === undefined ? undefined : value?.trim() || null;
-    const data = { personalEmail:clean(input.personalEmail),phone:clean(input.phone),addressLine:clean(input.addressLine),city:clean(input.city),emergencyContactName:clean(input.emergencyContactName),emergencyContactPhone:clean(input.emergencyContactPhone) };
-    const before = this.snapshot(employee);
-    return this.prisma.$transaction(async (tx) => { const updated=await tx.employee.update({where:{id},data}); await tx.employeeChange.create({data:{organizationId:auth.organizationId,employeeId:id,actorUserId:auth.userId,changeType:'CONTACT',reason:input.reason.trim(),before,after:this.snapshot(updated),effectiveAt:new Date()}}); await tx.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'EMPLOYEE_CONTACT_UPDATED',resourceType:'Employee',resourceId:id,reason:input.reason.trim()}}); return updated; });
-  }
-
-  async updateStatutory(auth: AuthContext, id: string, input: UpdateEmployeeStatutoryDto) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required to update statutory records');
-    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
-    if (!employee) throw new NotFoundException('Employee not found');
-    const clean = (value?: string | null) => value === undefined ? undefined : value?.trim().toUpperCase() || null;
-    const data = { employmentType: input.employmentType, probationEndDate: input.probationEndDate ? new Date(input.probationEndDate) : input.probationEndDate === null ? null : undefined, panNumber: clean(input.panNumber), uanNumber: clean(input.uanNumber), esicNumber: clean(input.esicNumber), taxRegime: input.taxRegime, bankAccountLast4: clean(input.bankAccountLast4), bankIfsc: clean(input.bankIfsc) };
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.employee.update({ where: { id }, data });
-      await tx.employeeChange.create({ data: { organizationId: auth.organizationId, employeeId: id, actorUserId: auth.userId, changeType: 'STATUTORY', reason: input.reason.trim(), before: { employmentType: employee.employmentType, probationEndDate: employee.probationEndDate, taxRegime: employee.taxRegime }, after: { employmentType: updated.employmentType, probationEndDate: updated.probationEndDate, taxRegime: updated.taxRegime }, effectiveAt: new Date() } });
-      await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_STATUTORY_UPDATED', resourceType: 'Employee', resourceId: id, reason: input.reason.trim() } });
-      return { ...updated, panNumber: this.mask(updated.panNumber, 4), uanNumber: this.mask(updated.uanNumber, 4), esicNumber: this.mask(updated.esicNumber, 4), bankIfsc: updated.bankIfsc ? `${updated.bankIfsc.slice(0,4)}•••••••` : null };
+      const updated = await tx.employee.update({
+        where: { id },
+        data,
+        include: { department: { select: { name: true } }, team: { select: { name: true } } },
+      });
+      const after = this.snapshot(updated);
+      const changeType =
+        input.status && input.status !== employee.status
+          ? 'STATUS'
+          : input.departmentId !== undefined ||
+              input.managerId !== undefined ||
+              input.locationId !== undefined ||
+              input.teamId !== undefined ||
+              input.jobTitle !== undefined
+            ? 'ASSIGNMENT'
+            : 'PROFILE';
+      const change = await tx.employeeChange.create({
+        data: {
+          organizationId: auth.organizationId,
+          employeeId: id,
+          actorUserId: auth.userId,
+          changeType,
+          reason: input.reason.trim(),
+          before,
+          after,
+          effectiveAt: new Date(input.effectiveAt),
+        },
+      });
+      const statusChanged = updated.status !== employee.status;
+      const assignmentChanged = updated.departmentId !== employee.departmentId || updated.teamId !== employee.teamId;
+      if (statusChanged) {
+        await tx.employeeWorkforceFact.create({
+          data: workforceFactData({
+            employee: updated,
+            previous: employee,
+            eventType:
+              updated.status === 'OFFBOARDED' && employee.status !== 'OFFBOARDED'
+                ? 'EMPLOYMENT_END'
+                : 'STATUS_CHANGE',
+            effectiveAt: change.effectiveAt,
+            source: 'EMPLOYEE_CHANGE',
+            sourceKey: `employee-change:${change.id}:status`,
+            recordedByUserId: auth.userId,
+          }),
+        });
+      }
+      if (assignmentChanged) {
+        await tx.employeeWorkforceFact.create({
+          data: workforceFactData({
+            employee: updated,
+            previous: employee,
+            eventType: 'ASSIGNMENT_CHANGE',
+            effectiveAt: change.effectiveAt,
+            source: 'EMPLOYEE_CHANGE',
+            sourceKey: `employee-change:${change.id}:assignment`,
+            recordedByUserId: auth.userId,
+          }),
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'EMPLOYEE_RECORD_UPDATED',
+          resourceType: 'Employee',
+          resourceId: id,
+          reason: input.reason.trim(),
+          metadata: { changeType, effectiveAt: input.effectiveAt },
+        },
+      });
+      return updated;
     });
   }
 
-  private mask(value: string | null, visible: number) { return value ? `${'•'.repeat(Math.max(0, value.length - visible))}${value.slice(-visible)}` : null; }
+  async updateContact(auth: AuthContext, id: string, input: UpdateEmployeeContactDto) {
+    if (id !== auth.employeeId && !hasOrganizationHrAccess(auth))
+      throw new ForbiddenException('You can only update your own contact information');
+    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const clean = (value?: string | null) => (value === undefined ? undefined : value?.trim() || null);
+    const data = {
+      personalEmail: clean(input.personalEmail),
+      phone: clean(input.phone),
+      addressLine: clean(input.addressLine),
+      city: clean(input.city),
+      emergencyContactName: clean(input.emergencyContactName),
+      emergencyContactPhone: clean(input.emergencyContactPhone),
+    };
+    const before = this.snapshot(employee);
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.employee.update({ where: { id }, data });
+      await tx.employeeChange.create({
+        data: {
+          organizationId: auth.organizationId,
+          employeeId: id,
+          actorUserId: auth.userId,
+          changeType: 'CONTACT',
+          reason: input.reason.trim(),
+          before,
+          after: this.snapshot(updated),
+          effectiveAt: new Date(),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'EMPLOYEE_CONTACT_UPDATED',
+          resourceType: 'Employee',
+          resourceId: id,
+          reason: input.reason.trim(),
+        },
+      });
+      return updated;
+    });
+  }
+
+  async updateStatutory(auth: AuthContext, id: string, input: UpdateEmployeeStatutoryDto) {
+    requireOrganizationHr(auth);
+    const employee = await this.prisma.employee.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const clean = (value?: string | null) => (value === undefined ? undefined : value?.trim().toUpperCase() || null);
+    const data = {
+      employmentType: input.employmentType,
+      probationEndDate: input.probationEndDate
+        ? new Date(input.probationEndDate)
+        : input.probationEndDate === null
+          ? null
+          : undefined,
+      panNumber: clean(input.panNumber),
+      uanNumber: clean(input.uanNumber),
+      esicNumber: clean(input.esicNumber),
+      taxRegime: input.taxRegime,
+      bankAccountLast4: clean(input.bankAccountLast4),
+      bankIfsc: clean(input.bankIfsc),
+    };
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.employee.update({ where: { id }, data });
+      await tx.employeeChange.create({
+        data: {
+          organizationId: auth.organizationId,
+          employeeId: id,
+          actorUserId: auth.userId,
+          changeType: 'STATUTORY',
+          reason: input.reason.trim(),
+          before: {
+            employmentType: employee.employmentType,
+            probationEndDate: employee.probationEndDate,
+            taxRegime: employee.taxRegime,
+          },
+          after: {
+            employmentType: updated.employmentType,
+            probationEndDate: updated.probationEndDate,
+            taxRegime: updated.taxRegime,
+          },
+          effectiveAt: new Date(),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'EMPLOYEE_STATUTORY_UPDATED',
+          resourceType: 'Employee',
+          resourceId: id,
+          reason: input.reason.trim(),
+        },
+      });
+      return {
+        ...updated,
+        panNumber: this.mask(updated.panNumber, 4),
+        uanNumber: this.mask(updated.uanNumber, 4),
+        esicNumber: this.mask(updated.esicNumber, 4),
+        bankIfsc: updated.bankIfsc ? `${updated.bankIfsc.slice(0, 4)}•••••••` : null,
+      };
+    });
+  }
+
+  private mask(value: string | null, visible: number) {
+    return value ? `${'•'.repeat(Math.max(0, value.length - visible))}${value.slice(-visible)}` : null;
+  }
 
   async create(auth: AuthContext, input: CreateEmployeeDto) {
-    if (!auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION')) throw new ForbiddenException('Organization HR access is required');
+    requireOrganizationHr(auth);
     const email = input.workEmail.trim().toLowerCase();
-    if (await this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email } } })) {
+    if (
+      await this.prisma.user.findUnique({
+        where: { organizationId_email: { organizationId: auth.organizationId, email } },
+      })
+    ) {
       throw new ConflictException('A user with this work email already exists');
     }
     const [department, organization] = await Promise.all([
@@ -89,11 +391,15 @@ export class PeopleService {
       this.prisma.organization.findUnique({ where: { id: auth.organizationId }, select: { name: true } }),
     ]);
     if (!department) throw new NotFoundException('Department not found');
-    if (input.managerId && !await this.prisma.employee.findFirst({ where: { id: input.managerId, organizationId: auth.organizationId } })) {
+    if (
+      input.managerId &&
+      !(await this.prisma.employee.findFirst({ where: { id: input.managerId, organizationId: auth.organizationId } }))
+    ) {
       throw new NotFoundException('Manager not found');
     }
     const token = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(token).digest('hex');
+    const joinedAt = new Date();
     const result = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { organizationId: auth.organizationId, email, status: 'INVITED' } });
       const employee = await tx.employee.create({
@@ -108,8 +414,19 @@ export class PeopleService {
           departmentId: department.id,
           managerId: input.managerId,
           status: 'PREBOARDING',
-          joinedAt: new Date(),
+          joinedAt,
         },
+        include: { department: { select: { name: true } }, team: { select: { name: true } } },
+      });
+      await tx.employeeWorkforceFact.create({
+        data: workforceFactData({
+          employee,
+          eventType: 'EMPLOYMENT_START',
+          effectiveAt: joinedAt,
+          source: 'EMPLOYEE_CREATE',
+          sourceKey: `employee:${employee.id}:start`,
+          recordedByUserId: auth.userId,
+        }),
       });
       await tx.roleAssignment.create({
         data: {
@@ -146,7 +463,16 @@ export class PeopleService {
           },
         },
       });
-      await tx.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'EMPLOYEE_INVITED', resourceType: 'Employee', resourceId: employee.id, metadata: { email, role: input.role } } });
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'EMPLOYEE_INVITED',
+          resourceType: 'Employee',
+          resourceId: employee.id,
+          metadata: { email, role: input.role },
+        },
+      });
       return { employee, invitation };
     });
     return {
@@ -173,120 +499,283 @@ export class PeopleService {
   }
 
   async listInvitations(auth: AuthContext) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    requireOrganizationHr(auth);
     await this.prisma.invitation.updateMany({
       where: { organizationId: auth.organizationId, status: 'PENDING', expiresAt: { lte: new Date() } },
       data: { status: 'EXPIRED' },
     });
-    const rows = await this.prisma.invitation.findMany({ where: { organizationId: auth.organizationId }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const rows = await this.prisma.invitation.findMany({
+      where: { organizationId: auth.organizationId },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
     return Promise.all(rows.map((row) => this.invitationView(auth, row.id)));
   }
 
   async resendInvitation(auth: AuthContext, id: string) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    requireOrganizationHr(auth);
     const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!invitation) throw new NotFoundException('Invitation not found');
     if (invitation.status === 'ACCEPTED') throw new BadRequestException('Activated accounts cannot be invited again');
     if (invitation.status === 'REVOKED') throw new BadRequestException('Revoked invitations cannot be resent');
-    const recent = await this.prisma.emailOutbox.findFirst({ where: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION', createdAt: { gte: new Date(Date.now() - 60_000) } } });
+    const recent = await this.prisma.emailOutbox.findFirst({
+      where: {
+        organizationId: auth.organizationId,
+        recipient: invitation.email,
+        template: 'EMPLOYEE_ACTIVATION',
+        createdAt: { gte: new Date(Date.now() - 60_000) },
+      },
+    });
     if (recent) throw new BadRequestException('Wait one minute before resending this invitation');
     const [user, organization] = await Promise.all([
-      this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } }, include: { employee: true } }),
+      this.prisma.user.findUnique({
+        where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } },
+        include: { employee: true },
+      }),
       this.prisma.organization.findUnique({ where: { id: auth.organizationId }, select: { name: true } }),
     ]);
     if (!user?.employee) throw new NotFoundException('Invited employee account is unavailable');
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 72 * 3_600_000);
     await this.prisma.$transaction([
-      this.prisma.invitation.update({ where: { id }, data: { tokenHash: createHash('sha256').update(token).digest('hex'), status: 'PENDING', expiresAt, acceptedAt: null } }),
-      this.prisma.emailOutbox.create({ data: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION', subject: 'Your new CitiSphere activation link', payload: { firstName: user.employee.firstName, organizationName: organization?.name ?? auth.organizationSlug, organizationSlug: auth.organizationSlug, invitationId: id, activationUrl: this.activationUrl(token), expiresInHours: 72 } } }),
-      this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'INVITATION_RESENT', resourceType: 'Invitation', resourceId: id, metadata: { email: invitation.email } } }),
+      this.prisma.invitation.update({
+        where: { id },
+        data: {
+          tokenHash: createHash('sha256').update(token).digest('hex'),
+          status: 'PENDING',
+          expiresAt,
+          acceptedAt: null,
+        },
+      }),
+      this.prisma.emailOutbox.create({
+        data: {
+          organizationId: auth.organizationId,
+          recipient: invitation.email,
+          template: 'EMPLOYEE_ACTIVATION',
+          subject: 'Your new CitiSphere activation link',
+          payload: {
+            firstName: user.employee.firstName,
+            organizationName: organization?.name ?? auth.organizationSlug,
+            organizationSlug: auth.organizationSlug,
+            invitationId: id,
+            activationUrl: this.activationUrl(token),
+            expiresInHours: 72,
+          },
+        },
+      }),
+      this.prisma.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'INVITATION_RESENT',
+          resourceType: 'Invitation',
+          resourceId: id,
+          metadata: { email: invitation.email },
+        },
+      }),
     ]);
     return this.invitationView(auth, id, this.developmentLink(token));
   }
 
   async revokeInvitation(auth: AuthContext, id: string) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    requireOrganizationHr(auth);
     const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!invitation) throw new NotFoundException('Invitation not found');
     if (invitation.status !== 'PENDING') throw new BadRequestException('Only pending invitations can be revoked');
     await this.prisma.$transaction([
       this.prisma.invitation.update({ where: { id }, data: { status: 'REVOKED' } }),
-      this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'INVITATION_REVOKED', resourceType: 'Invitation', resourceId: id, metadata: { email: invitation.email } } }),
+      this.prisma.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'INVITATION_REVOKED',
+          resourceType: 'Invitation',
+          resourceId: id,
+          metadata: { email: invitation.email },
+        },
+      }),
     ]);
     return { revoked: true };
   }
 
   async importInvitations(auth: AuthContext, csv: string) {
     const preview = await this.previewInvitations(auth, csv);
-    let invited = 0; const errors = preview.rows.filter((row) => row.errors.length).map((row) => ({ row: row.row, message: row.errors.join('; ') }));
+    let invited = 0;
+    const errors = preview.rows
+      .filter((row) => row.errors.length)
+      .map((row) => ({ row: row.row, message: row.errors.join('; ') }));
     for (const record of preview.rows.filter((row) => !row.errors.length)) {
       try {
-        await this.createInvitation(auth, { email: record.email, firstName: record.firstName, lastName: record.lastName, employeeNumber: record.employeeNumber, jobTitle: record.jobTitle, departmentId: record.departmentId, roleCode: record.roleCode as CreateInvitationDto['roleCode'], scopeType: record.scopeType as CreateInvitationDto['scopeType'] });
+        await this.createInvitation(auth, {
+          email: record.email,
+          firstName: record.firstName,
+          lastName: record.lastName,
+          employeeNumber: record.employeeNumber,
+          jobTitle: record.jobTitle,
+          departmentId: record.departmentId,
+          roleCode: record.roleCode as CreateInvitationDto['roleCode'],
+          scopeType: record.scopeType as CreateInvitationDto['scopeType'],
+        });
         invited += 1;
-      } catch (error) { errors.push({ row: record.row, message: error instanceof Error ? error.message : 'Unable to invite employee' }); }
+      } catch (error) {
+        errors.push({ row: record.row, message: error instanceof Error ? error.message : 'Unable to invite employee' });
+      }
     }
     return { invited, failed: errors.length, errors };
   }
 
   async previewInvitations(auth: AuthContext, csv: string) {
-    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    requireOrganizationHr(auth);
     const lines = csv.trim().split(/\r?\n/).filter(Boolean);
     if (lines.length < 2) throw new BadRequestException('CSV must include a header and at least one employee row');
     if (lines.length > 201) throw new BadRequestException('Import up to 200 employees at a time');
     const headers = this.csvLine(lines[0]!).map((value) => value.trim());
-    const required = ['email', 'firstName', 'lastName', 'employeeNumber', 'jobTitle', 'roleCode', 'scopeType', 'departmentCode'];
-    if (required.some((field) => !headers.includes(field))) throw new BadRequestException(`CSV headers must include: ${required.join(', ')}`);
+    const required = [
+      'email',
+      'firstName',
+      'lastName',
+      'employeeNumber',
+      'jobTitle',
+      'roleCode',
+      'scopeType',
+      'departmentCode',
+    ];
+    if (required.some((field) => !headers.includes(field)))
+      throw new BadRequestException(`CSV headers must include: ${required.join(', ')}`);
     const [departments, users, employees] = await Promise.all([
-      this.prisma.department.findMany({ where: { organizationId: auth.organizationId }, select: { id: true, code: true, name: true } }),
+      this.prisma.department.findMany({
+        where: { organizationId: auth.organizationId },
+        select: { id: true, code: true, name: true },
+      }),
       this.prisma.user.findMany({ where: { organizationId: auth.organizationId }, select: { email: true } }),
-      this.prisma.employee.findMany({ where: { organizationId: auth.organizationId }, select: { employeeNumber: true } }),
+      this.prisma.employee.findMany({
+        where: { organizationId: auth.organizationId },
+        select: { employeeNumber: true },
+      }),
     ]);
     const departmentMap = new Map(departments.map((item) => [item.code.toLowerCase(), item]));
     const existingEmails = new Set(users.map((item) => item.email.toLowerCase()));
     const existingNumbers = new Set(employees.map((item) => item.employeeNumber.toLowerCase()));
-    const seenEmails = new Set<string>(); const seenNumbers = new Set<string>();
+    const seenEmails = new Set<string>();
+    const seenNumbers = new Set<string>();
     const rows = lines.slice(1).map((line, index) => {
-      const values = this.csvLine(line); const raw = Object.fromEntries(headers.map((header, column) => [header, values[column]?.trim() ?? '']));
-      const email = (raw.email ?? '').toLowerCase(); const employeeNumber = raw.employeeNumber ?? ''; const departmentCode = (raw.departmentCode ?? '').toUpperCase();
-      const roleCode = (raw.roleCode || 'EMPLOYEE').toUpperCase(); const scopeType = (raw.scopeType || (roleCode === 'EMPLOYEE' ? 'SELF' : 'ORGANIZATION')).toUpperCase();
-      const department = departmentMap.get(departmentCode.toLowerCase()); const errors: string[] = [];
-      for (const field of ['email','firstName','lastName','employeeNumber','jobTitle','departmentCode']) if (!raw[field]) errors.push(`${field} is required`);
+      const values = this.csvLine(line);
+      const raw = Object.fromEntries(headers.map((header, column) => [header, values[column]?.trim() ?? '']));
+      const email = (raw.email ?? '').toLowerCase();
+      const employeeNumber = raw.employeeNumber ?? '';
+      const departmentCode = (raw.departmentCode ?? '').toUpperCase();
+      const roleCode = (raw.roleCode || 'EMPLOYEE').toUpperCase();
+      const scopeType = (raw.scopeType || (roleCode === 'EMPLOYEE' ? 'SELF' : 'ORGANIZATION')).toUpperCase();
+      const department = departmentMap.get(departmentCode.toLowerCase());
+      const errors: string[] = [];
+      for (const field of ['email', 'firstName', 'lastName', 'employeeNumber', 'jobTitle', 'departmentCode'])
+        if (!raw[field]) errors.push(`${field} is required`);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('email is invalid');
-      if (!['EMPLOYEE','HR','EXECUTIVE'].includes(roleCode)) errors.push('roleCode must be EMPLOYEE, HR or EXECUTIVE');
-      if (!['SELF','DEPARTMENT','ORGANIZATION'].includes(scopeType)) errors.push('scopeType must be SELF, DEPARTMENT or ORGANIZATION');
+      if (!['EMPLOYEE', 'HR', 'EXECUTIVE'].includes(roleCode))
+        errors.push('roleCode must be EMPLOYEE, HR or EXECUTIVE');
+      if (!['SELF', 'DEPARTMENT', 'ORGANIZATION'].includes(scopeType))
+        errors.push('scopeType must be SELF, DEPARTMENT or ORGANIZATION');
       if (!department) errors.push(`departmentCode ${departmentCode || '(empty)'} was not found`);
-      try { this.validateAccess(roleCode as CreateInvitationDto['roleCode'], scopeType as CreateInvitationDto['scopeType'], department?.id ?? ''); } catch (error) { errors.push(error instanceof Error ? error.message : 'Role and scope are incompatible'); }
+      try {
+        this.validateAccess(
+          roleCode as CreateInvitationDto['roleCode'],
+          scopeType as CreateInvitationDto['scopeType'],
+          department?.id ?? '',
+        );
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : 'Role and scope are incompatible');
+      }
       if (existingEmails.has(email)) errors.push('email already exists in this company');
-      if (existingNumbers.has(employeeNumber.toLowerCase())) errors.push('employeeNumber already exists in this company');
+      if (existingNumbers.has(employeeNumber.toLowerCase()))
+        errors.push('employeeNumber already exists in this company');
       if (seenEmails.has(email)) errors.push('email is duplicated in this file');
       if (seenNumbers.has(employeeNumber.toLowerCase())) errors.push('employeeNumber is duplicated in this file');
-      if (email) seenEmails.add(email); if (employeeNumber) seenNumbers.add(employeeNumber.toLowerCase());
-      return { row: index + 2, email, firstName: raw.firstName ?? '', lastName: raw.lastName ?? '', employeeNumber, jobTitle: raw.jobTitle ?? '', roleCode, scopeType, departmentCode, departmentId: department?.id ?? '', departmentName: department?.name ?? '', errors: [...new Set(errors)] };
+      if (email) seenEmails.add(email);
+      if (employeeNumber) seenNumbers.add(employeeNumber.toLowerCase());
+      return {
+        row: index + 2,
+        email,
+        firstName: raw.firstName ?? '',
+        lastName: raw.lastName ?? '',
+        employeeNumber,
+        jobTitle: raw.jobTitle ?? '',
+        roleCode,
+        scopeType,
+        departmentCode,
+        departmentId: department?.id ?? '',
+        departmentName: department?.name ?? '',
+        errors: [...new Set(errors)],
+      };
     });
-    return { total: rows.length, valid: rows.filter((row) => !row.errors.length).length, invalid: rows.filter((row) => row.errors.length).length, rows };
+    return {
+      total: rows.length,
+      valid: rows.filter((row) => !row.errors.length).length,
+      invalid: rows.filter((row) => row.errors.length).length,
+      rows,
+    };
   }
 
-  private validateAccess(role: CreateInvitationDto['roleCode'], scope: CreateInvitationDto['scopeType'], departmentId: string) {
+  private validateAccess(
+    role: CreateInvitationDto['roleCode'],
+    scope: CreateInvitationDto['scopeType'],
+    departmentId: string,
+  ) {
     if (role === 'EMPLOYEE' && scope !== 'SELF') throw new BadRequestException('Employee access must use self scope');
-    if (role === 'HR' && scope !== 'ORGANIZATION') throw new BadRequestException('HR access must use organization scope');
-    if (role === 'EXECUTIVE' && !['DEPARTMENT', 'ORGANIZATION'].includes(scope)) throw new BadRequestException('Executive access must use department or organization scope');
-    if (scope === 'DEPARTMENT' && !departmentId) throw new BadRequestException('Department scope requires a department');
+    if (role === 'HR' && scope !== 'ORGANIZATION')
+      throw new BadRequestException('HR access must use organization scope');
+    if (role === 'EXECUTIVE' && !['DEPARTMENT', 'ORGANIZATION'].includes(scope))
+      throw new BadRequestException('Executive access must use department or organization scope');
+    if (scope === 'DEPARTMENT' && !departmentId)
+      throw new BadRequestException('Department scope requires a department');
   }
 
   private csvLine(line: string) {
-    const values: string[] = []; let value = ''; let quoted = false;
-    for (let index = 0; index < line.length; index += 1) { const character = line[index]!; if (character === '"' && line[index + 1] === '"' && quoted) { value += '"'; index += 1; } else if (character === '"') quoted = !quoted; else if (character === ',' && !quoted) { values.push(value); value = ''; } else value += character; }
-    values.push(value); return values;
+    const values: string[] = [];
+    let value = '';
+    let quoted = false;
+    for (let index = 0; index < line.length; index += 1) {
+      const character = line[index]!;
+      if (character === '"' && line[index + 1] === '"' && quoted) {
+        value += '"';
+        index += 1;
+      } else if (character === '"') quoted = !quoted;
+      else if (character === ',' && !quoted) {
+        values.push(value);
+        value = '';
+      } else value += character;
+    }
+    values.push(value);
+    return values;
   }
 
   private async invitationView(auth: AuthContext, id: string, activationUrl?: string) {
     const invitation = await this.prisma.invitation.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!invitation) throw new NotFoundException('Invitation not found');
     const [user, delivery] = await Promise.all([
-      this.prisma.user.findUnique({ where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } }, include: { employee: { include: { department: { select: { name: true } } } } } }),
-      this.prisma.emailOutbox.findFirst({ where: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION' }, orderBy: { createdAt: 'desc' }, select: { status: true, attempts: true, lastError: true, sentAt: true } }),
+      this.prisma.user.findUnique({
+        where: { organizationId_email: { organizationId: auth.organizationId, email: invitation.email } },
+        include: { employee: { include: { department: { select: { name: true } } } } },
+      }),
+      this.prisma.emailOutbox.findFirst({
+        where: { organizationId: auth.organizationId, recipient: invitation.email, template: 'EMPLOYEE_ACTIVATION' },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true, attempts: true, lastError: true, sentAt: true },
+      }),
     ]);
-    return { id: invitation.id, email: invitation.email, firstName: user?.employee?.firstName ?? '', lastName: user?.employee?.lastName ?? '', employeeNumber: user?.employee?.employeeNumber ?? '', jobTitle: user?.employee?.jobTitle ?? '', roleCode: invitation.role, scopeType: invitation.scope, status: invitation.status, expiresAt: invitation.expiresAt, department: user?.employee?.department ?? null, delivery: delivery ?? { status: 'PENDING', attempts: 0, lastError: null, sentAt: null }, activationUrl };
+    return {
+      id: invitation.id,
+      email: invitation.email,
+      firstName: user?.employee?.firstName ?? '',
+      lastName: user?.employee?.lastName ?? '',
+      employeeNumber: user?.employee?.employeeNumber ?? '',
+      jobTitle: user?.employee?.jobTitle ?? '',
+      roleCode: invitation.role,
+      scopeType: invitation.scope,
+      status: invitation.status,
+      expiresAt: invitation.expiresAt,
+      department: user?.employee?.department ?? null,
+      delivery: delivery ?? { status: 'PENDING', attempts: 0, lastError: null, sentAt: null },
+      activationUrl,
+    };
   }
 }

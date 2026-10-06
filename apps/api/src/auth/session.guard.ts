@@ -7,7 +7,10 @@ import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class SessionGuard implements CanActivate {
-  constructor(private readonly reflector: Reflector, private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async canActivate(context: ExecutionContext) {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()])) return true;
@@ -23,7 +26,13 @@ export class SessionGuard implements CanActivate {
         user: { include: { employee: true, assignments: true } },
       },
     });
-    if (!session || session.expiresAt <= new Date() || session.organization.status !== 'ACTIVE' || session.user.status !== 'ACTIVE' || !session.user.employee) {
+    if (
+      !session ||
+      session.expiresAt <= new Date() ||
+      session.organization.status !== 'ACTIVE' ||
+      session.user.status !== 'ACTIVE' ||
+      !session.user.employee
+    ) {
       throw new UnauthorizedException('Session is invalid or expired');
     }
     request.auth = {
@@ -35,10 +44,16 @@ export class SessionGuard implements CanActivate {
       departmentId: session.user.employee.departmentId,
       displayName: `${session.user.employee.firstName} ${session.user.employee.lastName}`,
       email: session.user.email,
-      roles: session.user.assignments.map((entry) => ({ role: entry.role, scope: entry.scope, departmentId: entry.departmentId })),
+      roles: session.user.assignments.map((entry) => ({
+        role: entry.role,
+        scope: entry.scope,
+        departmentId: entry.departmentId,
+      })),
     };
     if (session.lastSeenAt.getTime() < Date.now() - 5 * 60_000) {
-      void this.prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
+      void this.prisma.session
+        .update({ where: { id: session.id }, data: { lastSeenAt: new Date() } })
+        .catch(() => undefined);
     }
     return true;
   }

@@ -1,0 +1,411 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRightLeft,
+  GitBranch,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Target,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { apiGet, apiRequest } from './api';
+
+type Assumptions = {
+  addEmployees: number;
+  removeEmployees: number;
+  departmentHeadcountTarget: number | null;
+  hiringTargetAdjustment: number;
+};
+type ScenarioResult = {
+  baselineHeadcount: number;
+  scenarioHeadcount: number;
+  headcountChange: number;
+  workforceTarget: number;
+  baselineWorkforceGap: number;
+  workforceGap: number;
+  baselineHiringTarget: number;
+  scenarioHiringTarget: number;
+  relatedHiringGap: {
+    baseline: number;
+    scenario: number;
+    change: number;
+    coveredOpenings: number;
+    relatedInsightIds: string[];
+  };
+  departmentImpact:
+    | {
+        allocation: 'SCOPED';
+        departmentId: string;
+        departmentName: string;
+        baselineHeadcount: number;
+        scenarioHeadcount: number;
+        change: number;
+        target: number;
+        gap: number;
+      }
+    | {
+        allocation: 'UNALLOCATED';
+        departmentId: null;
+        departmentName: null;
+        change: number;
+        explanation: string;
+      };
+  explanation: string[];
+  decisionNotice: string;
+};
+type Scenario = {
+  id: string;
+  groupId: string;
+  organizationId: string;
+  departmentId: string | null;
+  department: { id: string; name: string } | null;
+  name: string;
+  description: string | null;
+  baselineFrom: string;
+  baselineTo: string;
+  assumptions: Assumptions;
+  result: ScenarioResult;
+  version: number;
+  status: 'DRAFT' | 'READY' | 'ARCHIVED' | 'SUPERSEDED';
+  isLatest: boolean;
+  createdAt: string;
+  updatedAt: string;
+  versions?: Array<{ id: string; version: number; status: string; isLatest: boolean }>;
+};
+type ScenarioOptions = {
+  scope: 'DEPARTMENT' | 'ORGANIZATION';
+  departments: Array<{ id: string; name: string }>;
+};
+type Comparison = {
+  scenario: { id: string; version: number };
+  against: { id: string | null; name: string; version: number; status: string };
+  difference: { headcount: number; workforceGap: number; hiringTarget: number; hiringGap: number };
+  methodology: string;
+  decisionNotice: string;
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+const numberValue = (data: FormData, field: string) => Number(data.get(field) || 0);
+
+export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?: string }) {
+  const [options, setOptions] = useState<ScenarioOptions | null>(null);
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const [selected, setSelected] = useState<Scenario | null>(null);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [departmentId, setDepartmentId] = useState('');
+
+  const selectScenario = useCallback(async (id: string) => {
+    const [scenario, compared] = await Promise.all([
+      apiGet<Scenario>(`/scenarios/${id}`),
+      apiGet<Comparison>(`/scenarios/${id}/compare`),
+    ]);
+    setSelected(scenario);
+    setComparison(compared);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [available, rows] = await Promise.all([
+        apiGet<ScenarioOptions>('/scenarios/options'),
+        apiGet<Scenario[]>('/scenarios'),
+      ]);
+      setOptions(available);
+      setScenarios(rows);
+      if (available.scope === 'DEPARTMENT' && available.departments[0])
+        setDepartmentId(available.departments[0].id);
+      const initial = rows.find((scenario) => scenario.id === initialScenarioId) ?? rows[0];
+      if (initial) await selectScenario(initial.id);
+      else {
+        setSelected(null);
+        setComparison(null);
+      }
+      setMessage('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to load workforce scenarios');
+    } finally {
+      setLoading(false);
+    }
+  }, [initialScenarioId, selectScenario]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function createScenario(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const departmentTarget = String(data.get('departmentHeadcountTarget') || '').trim();
+    const assumptions = {
+      addEmployees: numberValue(data, 'addEmployees'),
+      removeEmployees: numberValue(data, 'removeEmployees'),
+      hiringTargetAdjustment: numberValue(data, 'hiringTargetAdjustment'),
+      ...(departmentId && departmentTarget ? { departmentHeadcountTarget: Number(departmentTarget) } : {}),
+    };
+    try {
+      const scenario = await apiRequest<Scenario>('/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: String(data.get('name') || ''),
+          description: String(data.get('description') || ''),
+          departmentId: departmentId || undefined,
+          baselineFrom: String(data.get('baselineFrom')),
+          baselineTo: String(data.get('baselineTo')),
+          status: data.get('status'),
+          assumptions,
+        }),
+      });
+      setMessage('Scenario created from the recorded workforce baseline.');
+      form.reset();
+      setDepartmentId(options?.scope === 'DEPARTMENT' ? options.departments[0]?.id || '' : '');
+      const rows = await apiGet<Scenario[]>('/scenarios');
+      setScenarios(rows);
+      await selectScenario(scenario.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to create scenario');
+    }
+  }
+
+  async function createVersion(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const data = new FormData(event.currentTarget);
+    const departmentTarget = String(data.get('departmentHeadcountTarget') || '').trim();
+    try {
+      const scenario = await apiRequest<Scenario>(`/scenarios/${selected.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: data.get('status'),
+          assumptions: {
+            addEmployees: numberValue(data, 'addEmployees'),
+            removeEmployees: numberValue(data, 'removeEmployees'),
+            hiringTargetAdjustment: numberValue(data, 'hiringTargetAdjustment'),
+            ...(selected.departmentId
+              ? { departmentHeadcountTarget: departmentTarget ? Number(departmentTarget) : null }
+              : {}),
+          },
+        }),
+      });
+      setMessage(`Version ${scenario.version} created; version ${selected.version} remains in the audit history.`);
+      setScenarios(await apiGet<Scenario[]>('/scenarios'));
+      await selectScenario(scenario.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to create scenario version');
+    }
+  }
+
+  const summaryRows: Array<[string, string | number, string, LucideIcon]> = selected
+    ? [
+        ['Baseline', selected.result.baselineHeadcount, 'Recorded headcount', Users],
+        [
+          'Scenario',
+          selected.result.scenarioHeadcount,
+          `${selected.result.headcountChange >= 0 ? '+' : ''}${selected.result.headcountChange}`,
+          GitBranch,
+        ],
+        ['Workforce gap', selected.result.workforceGap, 'Target minus scenario', Target],
+        [
+          'Hiring gap',
+          selected.result.relatedHiringGap.scenario,
+          `${selected.result.relatedHiringGap.coveredOpenings} roles covered`,
+          ArrowRightLeft,
+        ],
+      ]
+    : [];
+
+  return (
+    <section className="page-surface connected-page scenario-planning-page">
+      <header className="scenario-page-heading">
+        <div>
+          <p className="panel-kicker">Human-led workforce planning</p>
+          <h2>Scenario Planning</h2>
+          <p>Compare explicit staffing assumptions with a recorded workforce baseline—without forecasts or automated decisions.</p>
+        </div>
+        <span>
+          <ShieldCheck size={17} /> {options?.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}
+        </span>
+      </header>
+      {message && <div className="connected-notice">{message}</div>}
+      {loading ? (
+        <div className="connected-empty">
+          <span className="live-spinner" />
+          <b>Loading governed scenarios</b>
+        </div>
+      ) : (
+        <>
+          <form className="live-form live-form-grid scenario-create-form" onSubmit={createScenario}>
+            <label>
+              Scenario name
+              <input name="name" maxLength={120} required placeholder="Engineering capacity option" />
+            </label>
+            <label>
+              Scope
+              <select
+                value={departmentId}
+                disabled={options?.scope === 'DEPARTMENT'}
+                onChange={(event) => setDepartmentId(event.target.value)}
+              >
+                {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
+                {options?.departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Status
+              <select name="status" defaultValue="DRAFT">
+                <option value="DRAFT">Draft</option>
+                <option value="READY">Ready for review</option>
+              </select>
+            </label>
+            <label>
+              Baseline from
+              <input name="baselineFrom" type="date" max={today()} defaultValue={today()} required />
+            </label>
+            <label>
+              Baseline to
+              <input name="baselineTo" type="date" max={today()} defaultValue={today()} required />
+            </label>
+            <label>
+              Add employees
+              <input name="addEmployees" type="number" min="0" max="100000" defaultValue="0" required />
+            </label>
+            <label>
+              Remove employees
+              <input name="removeEmployees" type="number" min="0" max="100000" defaultValue="0" required />
+            </label>
+            <label>
+              Hiring target adjustment
+              <input name="hiringTargetAdjustment" type="number" min="-100000" max="100000" defaultValue="0" required />
+            </label>
+            {departmentId && (
+              <label>
+                Department headcount target
+                <input name="departmentHeadcountTarget" type="number" min="0" max="100000" placeholder="Optional" />
+              </label>
+            )}
+            <label className="wide-field">
+              Description
+              <textarea name="description" maxLength={1000} placeholder="Decision being explored and constraints to remember" />
+            </label>
+            <button className="button small" type="submit">
+              <Plus size={16} /> Create scenario
+            </button>
+          </form>
+
+          <div className="scenario-workspace">
+            <aside className="scenario-list" aria-label="Workforce scenarios">
+              <header>
+                <div>
+                  <p className="panel-kicker">Saved scenarios</p>
+                  <h3>Latest versions</h3>
+                </div>
+                <button aria-label="Refresh scenarios" onClick={() => void load()}>
+                  <RefreshCw size={16} />
+                </button>
+              </header>
+              {scenarios.map((scenario) => (
+                <button
+                  key={scenario.id}
+                  className={selected?.id === scenario.id ? 'active' : ''}
+                  onClick={() => void selectScenario(scenario.id)}
+                >
+                  <span>
+                    <GitBranch size={16} /> v{scenario.version}
+                  </span>
+                  <b>{scenario.name}</b>
+                  <small>{scenario.department?.name ?? 'Entire organization'} · {scenario.status}</small>
+                </button>
+              ))}
+              {!scenarios.length && <p className="scenario-empty">No scenarios have been created in this scope.</p>}
+            </aside>
+
+            {selected && (
+              <div className="scenario-detail">
+                <header>
+                  <div>
+                    <p className="panel-kicker">Version {selected.version} · {selected.status}</p>
+                    <h3>{selected.name}</h3>
+                    <p>{selected.description || 'No additional description recorded.'}</p>
+                  </div>
+                  <span>{selected.department?.name ?? 'Entire organization'}</span>
+                </header>
+                <div className="live-summary">
+                  {summaryRows.map(([label, value, note, Icon]) => (
+                    <article key={String(label)}>
+                      <span className="blue"><Icon size={18} /></span>
+                      <small>{String(label)}</small>
+                      <b>{String(value)}</b>
+                      <em>{String(note)}</em>
+                    </article>
+                  ))}
+                </div>
+                <section className="scenario-explanation">
+                  <h4>How this result was calculated</h4>
+                  {selected.result.explanation.map((line) => <p key={line}>{line}</p>)}
+                  <small>{selected.result.decisionNotice}</small>
+                </section>
+                {comparison && (
+                  <section className="scenario-comparison">
+                    <header>
+                      <div>
+                        <p className="panel-kicker">Version comparison</p>
+                        <h4>Compared with {comparison.against.name}{comparison.against.version ? ` v${comparison.against.version}` : ''}</h4>
+                      </div>
+                    </header>
+                    <div>
+                      <span>Headcount <b>{comparison.difference.headcount >= 0 ? '+' : ''}{comparison.difference.headcount}</b></span>
+                      <span>Workforce gap <b>{comparison.difference.workforceGap >= 0 ? '+' : ''}{comparison.difference.workforceGap}</b></span>
+                      <span>Hiring target <b>{comparison.difference.hiringTarget >= 0 ? '+' : ''}{comparison.difference.hiringTarget}</b></span>
+                      <span>Hiring gap <b>{comparison.difference.hiringGap >= 0 ? '+' : ''}{comparison.difference.hiringGap}</b></span>
+                    </div>
+                    <small>{comparison.methodology}</small>
+                  </section>
+                )}
+                <form key={selected.id} className="live-form live-form-grid scenario-version-form" onSubmit={createVersion}>
+                  <label>
+                    Add employees
+                    <input name="addEmployees" type="number" min="0" max="100000" defaultValue={selected.assumptions.addEmployees} required />
+                  </label>
+                  <label>
+                    Remove employees
+                    <input name="removeEmployees" type="number" min="0" max="100000" defaultValue={selected.assumptions.removeEmployees} required />
+                  </label>
+                  <label>
+                    Hiring target adjustment
+                    <input name="hiringTargetAdjustment" type="number" min="-100000" max="100000" defaultValue={selected.assumptions.hiringTargetAdjustment} required />
+                  </label>
+                  {selected.departmentId && (
+                    <label>
+                      Department headcount target
+                      <input name="departmentHeadcountTarget" type="number" min="0" max="100000" defaultValue={selected.assumptions.departmentHeadcountTarget ?? ''} placeholder="Optional" />
+                    </label>
+                  )}
+                  <label>
+                    Version status
+                    <select name="status" defaultValue={selected.status === 'ARCHIVED' ? 'ARCHIVED' : 'DRAFT'}>
+                      <option value="DRAFT">Draft</option>
+                      <option value="READY">Ready for review</option>
+                      <option value="ARCHIVED">Archived</option>
+                    </select>
+                  </label>
+                  <button className="button small" type="submit">
+                    <GitBranch size={16} /> Create next version
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

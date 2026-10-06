@@ -15,7 +15,7 @@ services:
       APP_COMMIT: ${APP_COMMIT:-unknown}
       APP_RELEASE_CHANNEL: ${APP_RELEASE_CHANNEL:-preview}
       WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN is required}
-      TRUST_PROXY: "true"
+      TRUST_PROXY: 'true'
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-__Host-citisphere_session}
       SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-7}
       PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:?PLATFORM_ADMIN_EMAIL is required}
@@ -23,6 +23,7 @@ services:
       PLATFORM_TOKEN_SECRET: ${PLATFORM_TOKEN_SECRET:?PLATFORM_TOKEN_SECRET is required}
       ENGAGEMENT_ANONYMITY_SECRET: ${ENGAGEMENT_ANONYMITY_SECRET:?ENGAGEMENT_ANONYMITY_SECRET is required}
       METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN is required}
+      EMAIL_DELIVERY_MODE: worker
       STORAGE_DRIVER: s3
       S3_BUCKET: ${S3_BUCKET:?S3_BUCKET is required}
       S3_REGION: ${S3_REGION:?S3_REGION is required}
@@ -33,10 +34,10 @@ services:
       S3_SERVER_SIDE_ENCRYPTION: ${S3_SERVER_SIDE_ENCRYPTION:-AES256}
       S3_KMS_KEY_ID: ${S3_KMS_KEY_ID:-}
       ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
-    command: ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/src/main.js"]
-    expose: ["4000"]
+    command: ['sh', '-c', './node_modules/.bin/prisma migrate deploy && node dist/src/main.js']
+    expose: ['4000']
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/ready"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/v1/ready']
       interval: 15s
       timeout: 5s
       retries: 12
@@ -52,14 +53,15 @@ services:
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: /api/citisphere
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:?NEXT_PUBLIC_SITE_URL is required}
       API_PROXY_TARGET: http://api:4000/api/v1
       PORT: 3000
-    ports: ["${WEB_PORT:-3000}:3000"]
+    ports: ['${WEB_PORT:-3000}:3000']
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 15s
       timeout: 5s
       retries: 12
@@ -75,7 +77,8 @@ services:
     environment:
       NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
-      REDIS_URL: ${REDIS_URL:?REDIS_URL is required}
+      BULLMQ_ENABLED: ${BULLMQ_ENABLED:-false}
+      REDIS_URL: ${REDIS_URL:-}
       SMTP_HOST: ${SMTP_HOST:?SMTP_HOST is required}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
@@ -83,4 +86,3 @@ services:
       SMTP_USER: ${SMTP_USER:?SMTP_USER is required}
       SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD is required}
       SMTP_FROM: ${SMTP_FROM:?SMTP_FROM is required}
-

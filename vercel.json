@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "_note": "Vercel hosts the web application. The API runs on Render Free using render.yaml; email outbox delivery is embedded and Redis is not required. See docs/DEPLOY_ALPHA_STEP_BY_STEP.md.",
   "framework": "nextjs",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @citisphere/web build",

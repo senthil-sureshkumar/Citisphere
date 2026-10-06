@@ -1,6 +1,6 @@
 # Run CitiSphere locally
 
-The recommended local setup uses Docker Desktop. It starts the web application, API, worker, PostgreSQL, Redis and a safe local email inbox with one command.
+The recommended developer setup runs PostgreSQL, Redis and Mailpit in Docker, then runs the API, web application and worker from source in one terminal.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ corepack enable
 pnpm --version
 ```
 
-## First start with Docker
+## First start
 
 1. Open Docker Desktop and wait until the engine reports that it is running.
 2. Open PowerShell and enter the project directory:
@@ -31,21 +31,34 @@ pnpm --version
    cd "D:\Projects\Citisphere"
    ```
 
-3. Build and start every core service:
+3. Install dependencies and start the infrastructure services:
 
    ```powershell
-   docker compose up -d --build
+   pnpm install
+   docker compose up -d
    ```
 
-4. Confirm the containers:
+4. Generate Prisma, apply committed migrations and seed fictional development data:
+
+   ```powershell
+   pnpm db:setup
+   ```
+
+5. Start the API, web application and worker:
+
+   ```powershell
+   pnpm dev
+   ```
+
+6. In another PowerShell window, confirm the infrastructure containers:
 
    ```powershell
    docker compose ps
    ```
 
-   PostgreSQL, Redis, API, web and Mailpit should show `healthy`. The worker should show `Up`.
+   PostgreSQL and Redis should show `healthy`; Mailpit should show `Up`. The `pnpm dev` terminal reports API, web and worker readiness.
 
-5. Open the local services:
+7. Open the local services:
 
    - CitiSphere: `http://localhost:3000`
    - API readiness: `http://localhost:4000/api/v1/ready`
@@ -56,11 +69,11 @@ pnpm --version
 
 Use company code `northstar-labs` and password `CitiSphere2026!`.
 
-| Workspace | Email |
-|---|---|
-| Employee | `olivia@northstar.local` |
-| HR | `maya@northstar.local` |
-| Department executive | `aaron@northstar.local` |
+| Workspace            | Email                    |
+| -------------------- | ------------------------ |
+| Employee             | `olivia@northstar.local` |
+| HR                   | `maya@northstar.local`   |
+| Department executive | `aaron@northstar.local`  |
 
 The accounts and organization are fictional and must not be copied into production.
 
@@ -84,16 +97,22 @@ Start existing containers without rebuilding:
 docker compose up -d
 ```
 
-Follow logs:
+Then start all source processes:
 
 ```powershell
-docker compose logs -f api web worker
+pnpm dev
 ```
 
-Rebuild after source or dependency changes:
+Follow infrastructure logs:
 
 ```powershell
-docker compose up -d --build
+docker compose logs -f postgres redis mailpit
+```
+
+Run the complete application inside Docker when required:
+
+```powershell
+docker compose --profile application up -d --build
 ```
 
 Stop the application while retaining data:
@@ -124,38 +143,6 @@ Stop the optional services to reduce local resource use:
 ```powershell
 docker compose --profile monitoring stop prometheus grafana
 ```
-
-## Run source applications outside Docker
-
-Use this mode when working directly on the web or API source.
-
-1. Start infrastructure:
-
-   ```powershell
-   docker compose up -d postgres redis mailpit
-   ```
-
-2. Install dependencies and prepare the database:
-
-   ```powershell
-   pnpm install
-   pnpm db:generate
-   pnpm db:deploy
-   pnpm db:seed
-   ```
-
-3. Start the web and API development processes:
-
-   ```powershell
-   pnpm dev
-   ```
-
-4. In a second PowerShell window, start the email worker:
-
-   ```powershell
-   cd "D:\Projects\Citisphere"
-   pnpm --filter @citisphere/worker dev
-   ```
 
 ## Troubleshooting
 

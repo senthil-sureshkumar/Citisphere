@@ -13,9 +13,7 @@ export class OperationsService {
   private readonly dependencies = new Map<string, boolean>([['database', false]]);
 
   recordRequest(method: string, route: string, status: number, durationMs: number) {
-    const normalizedRoute = route
-      .replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, ':id')
-      .replace(/\/\d+(?=\/|$)/g, '/:id');
+    const normalizedRoute = route.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, ':id').replace(/\/\d+(?=\/|$)/g, '/:id');
     const key = `${method.toUpperCase()}\t${normalizedRoute}\t${status}`;
     const current = this.requests.get(key) ?? { count: 0, durationMs: 0 };
     current.count += 1;
@@ -37,7 +35,9 @@ export class OperationsService {
       `citisphere_process_resident_memory_bytes ${process.memoryUsage().rss}`,
       '# HELP citisphere_dependency_up Whether a required dependency passed its latest readiness check.',
       '# TYPE citisphere_dependency_up gauge',
-      ...[...this.dependencies.entries()].map(([name, available]) => `citisphere_dependency_up{name="${label(name)}"} ${available ? 1 : 0}`),
+      ...[...this.dependencies.entries()].map(
+        ([name, available]) => `citisphere_dependency_up{name="${label(name)}"} ${available ? 1 : 0}`,
+      ),
       '# HELP citisphere_http_requests_total Total completed HTTP requests.',
       '# TYPE citisphere_http_requests_total counter',
       ...[...this.requests.entries()].map(([key, metric]) => {

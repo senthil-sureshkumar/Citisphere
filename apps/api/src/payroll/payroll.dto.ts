@@ -25,5 +25,6 @@ export class CreatePayrollRunDto {
 }
 
 export class UpdatePayrollStatusDto {
-  @IsIn(['DRAFT', 'VALIDATING', 'READY', 'APPROVED', 'PAID']) status!: 'DRAFT' | 'VALIDATING' | 'READY' | 'APPROVED' | 'PAID';
+  @IsIn(['DRAFT', 'VALIDATING', 'READY', 'APPROVED', 'PAID']) status!:
+    'DRAFT' | 'VALIDATING' | 'READY' | 'APPROVED' | 'PAID';
 }

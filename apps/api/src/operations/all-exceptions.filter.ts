@@ -10,7 +10,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const status = exception instanceof HttpException ? exception.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const known = exception instanceof HttpException ? exception.getResponse() : null;
     const requestId = String(response.getHeader('x-request-id') ?? 'unavailable');
-    const detail = typeof known === 'string' ? { message: known } : known && typeof known === 'object' ? known : { message: 'Internal server error' };
+    const detail =
+      typeof known === 'string'
+        ? { message: known }
+        : known && typeof known === 'object'
+          ? known
+          : { message: 'Internal server error' };
 
     const log = {
       event: 'http.request.failed',
@@ -19,7 +24,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       path: request.path,
       status,
       error: exception instanceof Error ? exception.name : 'UnknownError',
-      ...(process.env.NODE_ENV === 'production' ? {} : { detail: exception instanceof Error ? exception.message : String(exception) }),
+      ...(process.env.NODE_ENV === 'production'
+        ? {}
+        : { detail: exception instanceof Error ? exception.message : String(exception) }),
     };
     console.error(JSON.stringify(log));
 

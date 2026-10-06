@@ -11,8 +11,8 @@ export class AuditController {
     return this.prisma.auditLog.findMany({
       where: { organizationId: request.auth!.organizationId },
       include: { actor: { select: { email: true, employee: { select: { firstName: true, lastName: true } } } } },
-      orderBy: { createdAt: 'desc' }, take: 100,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
     });
   }
 }
-

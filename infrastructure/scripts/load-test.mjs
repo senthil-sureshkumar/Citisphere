@@ -1,9 +1,11 @@
 import { performance } from 'node:perf_hooks';
 
-const args = Object.fromEntries(process.argv.slice(2).map((item) => {
-  const [key, ...value] = item.replace(/^--/, '').split('=');
-  return [key, value.join('=')];
-}));
+const args = Object.fromEntries(
+  process.argv.slice(2).map((item) => {
+    const [key, ...value] = item.replace(/^--/, '').split('=');
+    return [key, value.join('=')];
+  }),
+);
 const url = args.url || process.env.CITISPHERE_LOAD_URL || 'http://localhost:4000/api/v1/ready';
 const durationSeconds = Math.max(1, Number(args.duration || 15));
 const concurrency = Math.max(1, Math.min(200, Number(args.concurrency || 20)));
@@ -45,7 +47,11 @@ const result = {
   requestsPerSecond: Number((requests / durationSeconds).toFixed(1)),
   failures,
   errorRate: Number((failures / Math.max(1, requests)).toFixed(5)),
-  latencyMs: { p50: Number(percentile(0.5).toFixed(1)), p95: Number(percentile(0.95).toFixed(1)), p99: Number(percentile(0.99).toFixed(1)) },
+  latencyMs: {
+    p50: Number(percentile(0.5).toFixed(1)),
+    p95: Number(percentile(0.95).toFixed(1)),
+    p99: Number(percentile(0.99).toFixed(1)),
+  },
   thresholds: { maximumP95, maximumErrorRate },
 };
 console.log(JSON.stringify(result, null, 2));

@@ -47,14 +47,19 @@ This repository contains the verified alpha foundation and connected people-work
 - pnpm 11
 - Docker Desktop
 
-## Start with Docker
+## Local development
 
 From PowerShell:
 
 ```powershell
 cd "D:\Projects\Citisphere"
-docker compose up --build
+pnpm install
+docker compose up -d
+pnpm db:setup
+pnpm dev
 ```
+
+The default Compose profile starts PostgreSQL, Redis and Mailpit. `pnpm dev` starts the API, web application and worker from source in one terminal.
 
 Open:
 
@@ -71,6 +76,12 @@ docker compose down
 
 This preserves the database volumes. Do not add `-v` unless you intentionally want to erase the new application's local development data.
 
+To build and run the complete application inside Docker instead, use:
+
+```powershell
+docker compose --profile application up -d --build
+```
+
 For a guide demonstration, use the single verification command after Docker Desktop reports **Engine running**:
 
 ```powershell
@@ -79,33 +90,9 @@ pnpm demo:verify
 
 It builds and starts the stack, waits for the API and web application, and verifies guarded routes for Employee, HR and Executive accounts. Follow the [guide demonstration runbook](./docs/DEMO_RUNBOOK.md) for the presentation order and fallback procedure.
 
-## Run applications outside Docker
-
-Start only PostgreSQL and Redis:
-
-```powershell
-docker compose up -d postgres redis
-```
-
-Install, migrate, seed, and run:
-
-```powershell
-pnpm install --store-dir .pnpm-store
-pnpm db:generate
-pnpm db:deploy
-pnpm db:seed
-pnpm dev
-```
-
-Run the worker separately for invitation email delivery and background jobs:
-
-```powershell
-pnpm --filter @citisphere/worker dev
-```
-
 Docker Compose includes Mailpit for safe local email testing. Open http://localhost:8025 after inviting an employee to read the real activation email. No external email account is needed locally.
 
-The local Compose worker is intentionally pinned to Mailpit on port 1025 and waits for the API migration/health check before starting. Production SMTP values are supplied directly to the deployed worker service, not to the local Compose stack.
+The local Compose worker is intentionally pinned to Mailpit on port 1025 and waits for the API migration/health check before starting. In the free production topology, the API drains the same durable email outbox with provider-agnostic SMTP configuration, so a separate always-on worker is not required.
 
 To test connected hiring, sign in as HR, open **Recruitment**, move a candidate to **Offer**, and choose **Hire**. CitiSphere creates the employee record and onboarding plan atomically, then queues the activation email in Mailpit. Reusable playbooks are managed from **Onboarding → Templates** or **Offboarding → Templates**.
 
@@ -117,11 +104,11 @@ For a complete local setup, follow [docs/LOCAL_DEVELOPMENT.md](./docs/LOCAL_DEVE
 
 Company code: `northstar-labs`
 
-| Experience | Email |
-|---|---|
-| HR | `maya@northstar.local` |
-| Manager / Department executive | `aaron@northstar.local` |
-| Employee | `olivia@northstar.local` |
+| Experience                     | Email                    |
+| ------------------------------ | ------------------------ |
+| HR                             | `maya@northstar.local`   |
+| Manager / Department executive | `aaron@northstar.local`  |
+| Employee                       | `olivia@northstar.local` |
 
 Local-only password: `CitiSphere2026!`
 

@@ -19,10 +19,13 @@ async function bootstrap() {
   const operations = app.get(OperationsService);
   app.use(express.json({ limit: '35mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
-  app.use(helmet({
-    crossOriginResourcePolicy: { policy: 'same-site' },
-    hsts: process.env.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true, preload: true } : false,
-  }));
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'same-site' },
+      hsts:
+        process.env.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true, preload: true } : false,
+    }),
+  );
   app.use(cookieParser());
   app.use((_request: Request, response: Response, next: NextFunction) => {
     response.setHeader('Cache-Control', 'no-store');
@@ -53,7 +56,11 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_API_DOCS === 'true') {
-    const swagger = new DocumentBuilder().setTitle('CitiSphere API').setDescription('CitiSphere people operations API').setVersion(process.env.APP_VERSION ?? '0.2.0').build();
+    const swagger = new DocumentBuilder()
+      .setTitle('CitiSphere API')
+      .setDescription('CitiSphere people operations API')
+      .setVersion(process.env.APP_VERSION ?? '0.2.0')
+      .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
   }
   await app.listen(Number(process.env.PORT ?? 4000), '0.0.0.0');

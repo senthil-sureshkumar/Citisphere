@@ -50,9 +50,9 @@ try {
   Assert-DockerEngine
   Invoke-Checked 'Compose configuration' { docker compose config --quiet }
   if ($SkipBuild) {
-    Invoke-Checked 'Start CitiSphere services' { docker compose up -d }
+    Invoke-Checked 'Start CitiSphere services' { docker compose --profile application up -d }
   } else {
-    Invoke-Checked 'Build and start CitiSphere services' { docker compose up -d --build }
+    Invoke-Checked 'Build and start CitiSphere services' { docker compose --profile application up -d --build }
   }
 
   Wait-JsonHealth 'API' 'http://localhost:4000/api/v1/ready' 'ready'

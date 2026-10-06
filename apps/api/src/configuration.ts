@@ -15,7 +15,8 @@ function strongSecret(name: string) {
 
 function validPositiveInteger(name: string, fallback: number, maximum: number) {
   const value = Number(process.env[name] ?? fallback);
-  if (!Number.isInteger(value) || value < 1 || value > maximum) throw new Error(`${name} must be an integer between 1 and ${maximum}`);
+  if (!Number.isInteger(value) || value < 1 || value > maximum)
+    throw new Error(`${name} must be an integer between 1 and ${maximum}`);
 }
 
 export function assertRuntimeConfiguration() {
@@ -31,17 +32,45 @@ export function assertRuntimeConfiguration() {
   }
   for (const name of ['PLATFORM_TOKEN_SECRET', 'ENGAGEMENT_ANONYMITY_SECRET', 'METRICS_TOKEN']) strongSecret(name);
 
-  const origins = required('WEB_ORIGIN').split(',').map((item) => item.trim()).filter(Boolean);
-  if (!origins.length || origins.some((origin) => {
-    try { return new URL(origin).protocol !== 'https:'; } catch { return true; }
-  })) throw new Error('WEB_ORIGIN must contain valid HTTPS origins in production');
+  const origins = required('WEB_ORIGIN')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (
+    !origins.length ||
+    origins.some((origin) => {
+      try {
+        return new URL(origin).protocol !== 'https:';
+      } catch {
+        return true;
+      }
+    })
+  )
+    throw new Error('WEB_ORIGIN must contain valid HTTPS origins in production');
 
-  if ((process.env.STORAGE_DRIVER ?? '').toLowerCase() !== 's3') throw new Error('Production document storage requires STORAGE_DRIVER=s3');
+  if ((process.env.STORAGE_DRIVER ?? '').toLowerCase() !== 's3')
+    throw new Error('Production document storage requires STORAGE_DRIVER=s3');
   for (const name of ['S3_BUCKET', 'S3_REGION']) required(name);
   const accessKey = process.env.S3_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID;
   const secretKey = process.env.S3_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY;
   if (!accessKey && !process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI && !process.env.AWS_WEB_IDENTITY_TOKEN_FILE) {
     throw new Error('Production S3 storage requires workload identity or S3_ACCESS_KEY_ID');
   }
-  if (Boolean(accessKey) !== Boolean(secretKey)) throw new Error('S3 access key and secret key must be configured together');
+  if (Boolean(accessKey) !== Boolean(secretKey))
+    throw new Error('S3 access key and secret key must be configured together');
+
+  const emailMode = required('EMAIL_DELIVERY_MODE').toLowerCase();
+  if (!['embedded', 'worker'].includes(emailMode))
+    throw new Error('EMAIL_DELIVERY_MODE must be embedded or worker in production');
+  if (emailMode === 'embedded') {
+    required('SMTP_HOST');
+    const smtpPort = Number(required('SMTP_PORT'));
+    if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65_535)
+      throw new Error('SMTP_PORT must be a valid TCP port');
+    if (!['true', 'false'].includes(required('SMTP_SECURE').toLowerCase()))
+      throw new Error('SMTP_SECURE must be true or false');
+    required('SMTP_USER');
+    required('SMTP_PASSWORD');
+    required('SMTP_FROM');
+  }
 }

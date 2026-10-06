@@ -1,183 +1,77 @@
-# Deploy CitiSphere alpha step by step
+# Deploy CitiSphere on the free college-project stack
 
-This runbook deploys the web application on Vercel and the API/worker plus PostgreSQL and Redis on Railway. Use a separate staging project first. Pricing and payment services are not part of this alpha.
+This is a manual runbook only. Do not connect real employee data until the deployed environment has passed the security and tenant-isolation checks.
 
-## 1. Verify locally
-
-1. Install Node.js 22.18+, pnpm 11, Git and Docker Desktop.
-2. Open PowerShell in the repository:
-
-   ```powershell
-   cd "D:\Projects\Citisphere"
-   ```
-
-3. Start and verify the local stack:
-
-   ```powershell
-   docker compose up -d --build
-   $env:CITISPHERE_UAT_PASSWORD = 'CitiSphere2026!'
-   pnpm release:verify
-   ```
-
-4. Do not continue unless the command ends with `CitiSphere release verification passed`.
-
-## 2. Push the verified commit
+## 1. Verify the release locally
 
 ```powershell
-git status
-git add .
-git commit -m "Prepare CitiSphere alpha release"
-git push origin main
+cd "D:\Projects\Citisphere"
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm deploy:verify
 ```
 
-Confirm **CitiSphere CI** and **CitiSphere Security** complete in GitHub Actions. Protect `main` and require these checks before merging.
+Push only an intentional checkpoint commit whose CI checks pass. Never commit an environment file.
 
-## 3. Create staging dependencies
+## 2. Create Supabase Free data services
 
-In a new Railway staging project:
+1. Create one Supabase Free project in a region close to the Render API.
+2. Copy the SSL-enabled session-pooler PostgreSQL connection string for `DATABASE_URL`.
+3. Create a private Storage bucket for CitiSphere documents; do not allow anonymous/public reads.
+4. Enable the Storage S3 connection, generate server-only S3 access keys, and copy the endpoint and region shown by Supabase.
+5. Record the Free-plan limitations: 500 MB database, 1 GB file storage, no automatic backups, and pausing after one week of inactivity.
 
-1. Add PostgreSQL.
-2. Add Redis.
-3. Prepare an S3-compatible bucket dedicated to staging. Enable server-side encryption, block public access and add a lifecycle/retention policy.
-4. Prepare a transactional SMTP staging sender. Verify the sender domain and configure SPF, DKIM and DMARC.
-5. Generate three different secrets locally; never paste the command output into chat or Git:
+## 3. Create the Brevo Free sender
 
-   ```powershell
-   -join ((48..57)+(65..90)+(97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
-   ```
+1. Create a Brevo Free account and verify the sender address or domain.
+2. Publish the provider's SPF and DKIM records; add a DMARC policy when using a domain.
+3. Generate an SMTP key. Store the SMTP login and key only in Render secrets.
+4. Use `smtp-relay.brevo.com`, port `2525`, `SMTP_SECURE=false`. The API requires STARTTLS before credentials or message content are sent.
 
-   Generate a separate value for `PLATFORM_TOKEN_SECRET`, `ENGAGEMENT_ANONYMITY_SECRET`, and `METRICS_TOKEN`.
+## 4. Create the Render Free API
 
-## 4. Deploy the Railway API
+1. In Render, create a Blueprint from this repository's root `render.yaml`.
+2. Confirm the service is a **Free** Docker web service and no PostgreSQL, Redis or worker resource is created.
+3. Add every `sync: false` value using Render's secret controls. Use `production.env.example` as the checklist.
+4. Set `WEB_ORIGIN` initially to the intended Vercel HTTPS production URL.
+5. For Supabase Storage set `S3_FORCE_PATH_STYLE=true` and `S3_SERVER_SIDE_ENCRYPTION=none`.
+6. For email set `EMAIL_DELIVERY_MODE=embedded` and the Brevo SMTP values from step 3.
+7. Deploy the API. The Blueprint runs `prisma migrate deploy`; it never runs seed data.
+8. Verify `https://<render-service>.onrender.com/api/v1/ready` returns ready/ok.
 
-1. Choose **New service → GitHub repo** and select the CitiSphere repository.
-2. Keep the repository root as the source root because the Docker build needs workspace files.
-3. In service settings, select Dockerfile `infrastructure/Dockerfile.api`.
-4. Set the pre-deploy command:
+Render Free sleeps after inactivity and can take about a minute to wake. Email outbox work is processed while the API is active; a user action that creates an email also wakes the API. This topology is appropriate for low-traffic demonstration use, not an uptime-sensitive commercial HR system.
 
-   ```text
-   ./node_modules/.bin/prisma migrate deploy
-   ```
+## 5. Deploy the Vercel Hobby web application
 
-5. Keep the image’s default start command: `node dist/src/main.js`.
-6. Add these variables using Railway’s secret/variable interface:
-
-   ```text
-   NODE_ENV=production
-   DATABASE_URL=<Railway PostgreSQL connection value>
-   WEB_ORIGIN=https://your-staging-web-domain
-   SESSION_COOKIE_NAME=citisphere_session
-   SESSION_TTL_DAYS=7
-   PLATFORM_ADMIN_EMAIL=<operator email>
-   PLATFORM_ADMIN_PASSWORD=<unique password of at least 16 characters>
-   PLATFORM_TOKEN_SECRET=<48-character secret>
-   ENGAGEMENT_ANONYMITY_SECRET=<different 48-character secret>
-   METRICS_TOKEN=<different 48-character secret>
-   STORAGE_DRIVER=s3
-   S3_BUCKET=<bucket>
-   S3_REGION=<region>
-   S3_ENDPOINT=<provider endpoint when required>
-   S3_FORCE_PATH_STYLE=false
-   S3_ACCESS_KEY_ID=<secret>
-   S3_SECRET_ACCESS_KEY=<secret>
-   S3_SERVER_SIDE_ENCRYPTION=AES256
-   APP_VERSION=0.2.0-alpha.1
-   APP_COMMIT=<Git commit SHA>
-   APP_RELEASE_CHANNEL=alpha
-   ```
-
-7. Set the Railway health-check path to `/api/v1/ready`.
-8. Generate an HTTPS domain.
-9. Open `<API domain>/api/v1/ready`; continue only when PostgreSQL reports `ok`.
-10. Never run `prisma db seed` in staging or production.
-
-## 5. Deploy the Railway worker
-
-1. Add a second GitHub service from the same repository.
-2. Use Dockerfile `infrastructure/Dockerfile.worker`.
-3. Do not expose a public domain.
-4. Add:
-
-   ```text
-   NODE_ENV=production
-   DATABASE_URL=<same PostgreSQL value>
-   REDIS_URL=<Railway Redis value>
-   SMTP_HOST=<provider host>
-   SMTP_PORT=587
-   SMTP_SECURE=false
-   SMTP_USER=<secret>
-   SMTP_PASSWORD=<secret>
-   SMTP_FROM=CitiSphere <no-reply@your-domain>
-   ```
-
-5. Deploy and confirm logs contain `email.provider.ready` and no repeated failure event.
-
-## 6. Deploy the Vercel web application
-
-1. Import the same GitHub repository into Vercel.
-2. Leave the project root at the repository root.
-3. Select **Next.js** as the framework preset.
-4. Set the install command:
-
-   ```text
-   pnpm install --frozen-lockfile
-   ```
-
-5. Set the build command:
-
-   ```text
-   pnpm --filter @citisphere/web build
-   ```
-
-6. Set the output directory to `apps/web/.next`.
-7. Add these variables to Preview and Production separately:
+1. Import the same personal/non-commercial repository into Vercel.
+2. Keep the project root at the repository root; `vercel.json` defines the install, build and output settings.
+3. Set these Production variables:
 
    ```text
    NEXT_PUBLIC_API_URL=/api/citisphere
-   API_PROXY_TARGET=https://your-railway-api-domain/api/v1
-   NEXT_PUBLIC_SITE_URL=https://your-vercel-domain
+   API_PROXY_TARGET=https://<render-service>.onrender.com/api/v1
+   NEXT_PUBLIC_SITE_URL=https://<vercel-project>.vercel.app
    ```
 
-8. Deploy, then update Railway `WEB_ORIGIN` to the exact Vercel HTTPS origin and redeploy the API.
-9. Open `<web domain>/api/health` and confirm `status: ok`.
-10. Test login through the web domain. The browser must call `/api/citisphere/...`, not the Railway domain directly.
+4. Deploy the web project.
+5. If Vercel assigned a different production hostname, update Render `WEB_ORIGIN` to that exact HTTPS origin and restart the API.
+6. Confirm browser network requests use `/api/citisphere/...`, not the Render domain directly.
 
-## 7. Monitoring and backups
+## 6. Production acceptance
 
-1. Configure the monitoring provider to scrape `<API domain>/api/v1/metrics` with `Authorization: Bearer <METRICS_TOKEN>`.
-2. Alert on readiness failure, server-error rate, worker restarts, database storage, queue delay and failed email count.
-3. Enable automated PostgreSQL snapshots and object-storage versioning/lifecycle rules at the provider.
-4. Export one staging snapshot to restricted off-site storage.
-5. Perform an isolated restore drill and attach its output to the release record.
-6. Locally, the optional monitoring profile is:
+1. Verify login/logout and that the session cookie is named `__Host-citisphere_session`, HttpOnly, Secure and SameSite=Lax.
+2. Create a company through platform administration. Do not run the development seed.
+3. Verify account activation, password reset, MFA verification and a security notice reach the verified recipient.
+4. Verify the HR email-operations view reports SENT/FAILED state and retry behavior without exposing message secrets.
+5. Upload, download and authorize a document through the private Supabase bucket.
+6. Verify Employee, Department Executive, Organization Executive and HR tenant/scope isolation.
+7. Verify CSV exports contain only authorized real data.
+8. Record the deployed commit, provider project names and acceptance results without recording secrets.
 
-   ```powershell
-   docker compose --profile monitoring up -d
-   ```
+## 7. Rollback
 
-   Prometheus is at `http://localhost:9090`; Grafana is at `http://localhost:3001`.
-
-## 8. Staging acceptance and promotion
-
-1. Run `pnpm load:test -- --url=https://your-api-domain/api/v1/ready`.
-2. Complete every scenario and signature in `docs/UAT.md`.
-3. Resolve all blocker and high-severity findings.
-4. Complete `docs/PRIVACY_REVIEW.md` and review `docs/THREAT_MODEL.md`.
-5. Obtain an independent penetration test before real production data.
-6. Create a protected Git tag only after approval:
-
-   ```powershell
-   git tag v0.2.0-alpha.1
-   git push origin v0.2.0-alpha.1
-   ```
-
-7. The tag runs the alpha release gate and builds all three container images without publishing them.
-8. Repeat the deployment using separate production databases, buckets, SMTP credentials, domains and secrets. Never reuse staging secrets.
-
-## Rollback
-
-1. Stop new traffic or place the web application in maintenance mode.
-2. Redeploy the last known-good commit in Vercel, Railway API and Railway worker.
-3. If the release changed data incompatibly, restore the paired PostgreSQL and document snapshot taken immediately before deployment.
-4. Check `/api/v1/ready`, log in with a low-privilege test account, verify a document download, and then restore traffic.
-5. Record the request IDs, commit, timeline, impact and corrective action.
+Redeploy the last known-good Vercel and Render commits. Database migrations are forward-applied; take a manual Supabase database export and private-bucket export before schema releases. Free tiers do not provide a production backup SLA, so recovery evidence is an operator responsibility.

@@ -8,6 +8,10 @@ import { EmailOperationsService } from './email-operations.service';
 @Roles(RoleCode.HR)
 export class EmailOperationsController {
   constructor(private readonly email: EmailOperationsService) {}
-  @Get('summary') summary(@Req() request: Request) { return this.email.summary(request.auth!); }
-  @Post(':id/retry') retry(@Req() request: Request, @Param('id') id: string) { return this.email.retry(request.auth!, id); }
+  @Get('summary') summary(@Req() request: Request) {
+    return this.email.summary(request.auth!);
+  }
+  @Post(':id/retry') retry(@Req() request: Request, @Param('id') id: string) {
+    return this.email.retry(request.auth!, id);
+  }
 }

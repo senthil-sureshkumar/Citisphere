@@ -4,15 +4,15 @@ This is an engineering checklist, not legal advice. The deploying organization m
 
 ## Data inventory
 
-| Category | Purpose | Typical access | Alpha storage |
-|---|---|---|---|
-| Identity and contact | Employment administration and communication | Employee and authorized HR | PostgreSQL |
-| Employment and organization | Position, reporting and lifecycle workflows | Employee, scoped leaders and HR | PostgreSQL |
-| Attendance and leave | Time administration and entitlements | Employee, scoped leaders and HR | PostgreSQL |
-| Compensation and benefits | Payroll preparation and employee self-service | Employee, HR and authorized executives | PostgreSQL |
-| Documents | Contracts, identity and employment evidence | Employee and explicitly authorized HR | S3-compatible storage plus metadata |
-| Engagement responses | Anonymous organizational signals | Aggregated HR/executive access | Pseudonymized PostgreSQL records |
-| Security and audit | Fraud prevention, accountability and incident response | Restricted operators/HR | PostgreSQL and protected logs |
+| Category                    | Purpose                                                | Typical access                         | Alpha storage                       |
+| --------------------------- | ------------------------------------------------------ | -------------------------------------- | ----------------------------------- |
+| Identity and contact        | Employment administration and communication            | Employee and authorized HR             | PostgreSQL                          |
+| Employment and organization | Position, reporting and lifecycle workflows            | Employee, scoped leaders and HR        | PostgreSQL                          |
+| Attendance and leave        | Time administration and entitlements                   | Employee, scoped leaders and HR        | PostgreSQL                          |
+| Compensation and benefits   | Payroll preparation and employee self-service          | Employee, HR and authorized executives | PostgreSQL                          |
+| Documents                   | Contracts, identity and employment evidence            | Employee and explicitly authorized HR  | S3-compatible storage plus metadata |
+| Engagement responses        | Anonymous organizational signals                       | Aggregated HR/executive access         | Pseudonymized PostgreSQL records    |
+| Security and audit          | Fraud prevention, accountability and incident response | Restricted operators/HR                | PostgreSQL and protected logs       |
 
 ## Required decisions before real data
 
@@ -35,11 +35,11 @@ This is an engineering checklist, not legal advice. The deploying organization m
 
 ## Sign-off record
 
-| Decision | Owner | Outcome/evidence | Date |
-|---|---|---|---|
-| Data inventory approved | | Pending | |
-| Retention schedule approved | | Pending | |
-| Test dataset approved | | Pending | |
-| Subprocessors reviewed | | Pending | |
-| Employee notice reviewed | | Pending | |
-| Incident process tested | | Pending | |
+| Decision                    | Owner | Outcome/evidence | Date |
+| --------------------------- | ----- | ---------------- | ---- |
+| Data inventory approved     |       | Pending          |      |
+| Retention schedule approved |       | Pending          |      |
+| Test dataset approved       |       | Pending          |      |
+| Subprocessors reviewed      |       | Pending          |      |
+| Employee notice reviewed    |       | Pending          |      |
+| Incident process tested     |       | Pending          |      |

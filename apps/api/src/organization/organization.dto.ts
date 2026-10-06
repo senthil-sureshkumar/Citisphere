@@ -19,7 +19,9 @@ export class CreateDepartmentDto {
   @IsString() @Matches(/^[A-Z0-9_-]{2,20}$/) code!: string;
   @IsString() @IsNotEmpty() @MaxLength(100) name!: string;
 }
-export class UpdateDepartmentDto { @IsString() @IsNotEmpty() @MaxLength(100) name!: string; }
+export class UpdateDepartmentDto {
+  @IsString() @IsNotEmpty() @MaxLength(100) name!: string;
+}
 
 export class CreateLocationDto {
   @IsString() @Matches(/^[A-Z0-9_-]{2,20}$/) code!: string;

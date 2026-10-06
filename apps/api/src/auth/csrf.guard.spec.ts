@@ -3,13 +3,17 @@ import { CsrfGuard } from './csrf.guard';
 
 function context(method: string, origin?: string) {
   return {
-    switchToHttp: () => ({ getRequest: () => ({ method, get: (name: string) => name === 'origin' ? origin : undefined }) }),
+    switchToHttp: () => ({
+      getRequest: () => ({ method, get: (name: string) => (name === 'origin' ? origin : undefined) }),
+    }),
   } as unknown as ExecutionContext;
 }
 
 describe('CsrfGuard', () => {
   const original = { ...process.env };
-  afterEach(() => { process.env = { ...original }; });
+  afterEach(() => {
+    process.env = { ...original };
+  });
 
   it('rejects a production mutation without an approved origin', () => {
     process.env.NODE_ENV = 'production';

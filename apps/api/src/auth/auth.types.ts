@@ -13,6 +13,7 @@ export interface AuthContext {
 }
 
 declare module 'http' {
-  interface IncomingMessage { auth?: AuthContext }
+  interface IncomingMessage {
+    auth?: AuthContext;
+  }
 }
-

@@ -11,7 +11,9 @@ export interface SessionUser {
   roles: Array<{ role: RoleCode; scope: ScopeType; departmentId?: string | null }>;
 }
 
-export interface ApiSession { user: SessionUser }
+export interface ApiSession {
+  user: SessionUser;
+}
 
 export interface DashboardSummary {
   greeting: string;

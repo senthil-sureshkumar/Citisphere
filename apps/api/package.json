@@ -8,6 +8,7 @@
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "jest --runInBand",
+    "test:e2e": "jest --config jest.e2e.config.cjs --runInBand",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -31,6 +32,7 @@
     "dotenv": "^17.4.2",
     "express": "5.1.0",
     "helmet": "8.1.0",
+    "nodemailer": "^9.1.0",
     "pg": "8.16.3",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
@@ -42,6 +44,7 @@
     "@types/express": "5.0.5",
     "@types/jest": "30.0.0",
     "@types/node": "22.19.19",
+    "@types/nodemailer": "^8.0.1",
     "@types/pg": "8.15.5",
     "@types/supertest": "6.0.3",
     "jest": "30.2.0",

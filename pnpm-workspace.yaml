@@ -3,8 +3,8 @@ packages:
   - packages/*
 
 onlyBuiltDependencies:
-  - "@prisma/engines"
-  - "@scarf/scarf"
+  - '@prisma/engines'
+  - '@scarf/scarf'
   - argon2
   - esbuild
   - msgpackr-extract

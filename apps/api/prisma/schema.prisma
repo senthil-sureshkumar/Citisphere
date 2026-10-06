@@ -153,6 +153,62 @@ enum ReviewStatus {
   COMPLETE
 }
 
+enum WorkforceHistoryEventType {
+  BASELINE
+  EMPLOYMENT_START
+  STATUS_CHANGE
+  ASSIGNMENT_CHANGE
+  EMPLOYMENT_END
+}
+
+enum WorkforceInsightType {
+  HEADCOUNT_DECLINE
+  INCREASING_EXITS
+  HIGH_LEAVE_ACTIVITY
+  DECLINING_ENGAGEMENT
+  LOW_REVIEW_COMPLETION
+  HIRING_GAP
+}
+
+enum WorkforceInsightSeverity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum WorkforceInsightStatus {
+  OPEN
+  RESOLVED
+}
+
+enum WorkforceScenarioStatus {
+  DRAFT
+  READY
+  ARCHIVED
+  SUPERSEDED
+}
+
+enum WorkforcePlanStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum WorkforcePlanApprovalState {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RecruitmentDemandStatus {
+  OPEN
+  FULFILLED
+  CANCELLED
+}
+
 enum CourseStatus {
   DRAFT
   PUBLISHED
@@ -213,124 +269,138 @@ enum ExpenseStatus {
 }
 
 model Organization {
-  id                     String                  @id @default(cuid())
-  name                   String
-  slug                   String                  @unique
-  status                 OrganizationStatus      @default(ACTIVE)
-  timezone               String                  @default("Asia/Kolkata")
-  locale                 String                  @default("en-IN")
-  currency               String                  @default("INR")
-  primaryColor           String                  @default("#568E68")
-  legalName              String?
-  registeredState        String?
+  id                      String                  @id @default(cuid())
+  name                    String
+  slug                    String                  @unique
+  status                  OrganizationStatus      @default(ACTIVE)
+  timezone                String                  @default("Asia/Kolkata")
+  locale                  String                  @default("en-IN")
+  currency                String                  @default("INR")
+  primaryColor            String                  @default("#568E68")
+  legalName               String?
+  registeredState         String?
   corporateIdentityNumber String?
-  panNumber              String?
-  tanNumber              String?
-  providentFundCode      String?
-  esicEmployerCode       String?
-  createdAt              DateTime                @default(now())
-  updatedAt              DateTime                @updatedAt
-  deletionRequestedAt    DateTime?
-  deletionRequestedBy    String?
-  deletionReason         String?
-  purgeAfter             DateTime?
-  departments            Department[]
-  users                  User[]
-  employees              Employee[]
-  invitations            Invitation[]
-  sessions               Session[]
-  leavePolicies          LeavePolicy[]
-  holidays               Holiday[]
-  leaveBalances          LeaveBalance[]
-  leaveRequests          LeaveRequest[]
-  notifications          Notification[]
-  auditLogs              AuditLog[]
-  attendanceEntries      AttendanceEntry[]
-  documents              EmployeeDocument[]
-  lifecyclePlans         LifecyclePlan[]
-  lifecycleTemplates     LifecycleTemplate[]
-  emailOutbox            EmailOutbox[]
-  jobOpenings            JobOpening[]
-  candidates             Candidate[]
-  applications           JobApplication[]
-  goals                  PerformanceGoal[]
-  reviews                PerformanceReview[]
-  courses                Course[]
-  enrollments            CourseEnrollment[]
-  passwordResets         PasswordResetToken[]
-  subscriptions          Subscription[]
-  payrollRuns            PayrollRun[]
-  payrollItems           PayrollItem[]
-  serviceRequests        ServiceRequest[]
-  companyPolicies        CompanyPolicy[]
-  policyAcknowledgements PolicyAcknowledgement[]
-  engagementPulses       EngagementPulse[]
-  engagementResponses    EngagementResponse[]
-  locations              Location[]
-  teams                  Team[]
-  employeeChanges        EmployeeChange[]
-  benefitPlans           BenefitPlan[]
-  benefitEnrollments     BenefitEnrollment[]
-  mfaChallenges          MfaChallenge[]
-  assets                 CompanyAsset[]
-  expenseClaims          ExpenseClaim[]
+  panNumber               String?
+  tanNumber               String?
+  providentFundCode       String?
+  esicEmployerCode        String?
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @updatedAt
+  deletionRequestedAt     DateTime?
+  deletionRequestedBy     String?
+  deletionReason          String?
+  purgeAfter              DateTime?
+  departments             Department[]
+  users                   User[]
+  employees               Employee[]
+  invitations             Invitation[]
+  sessions                Session[]
+  leavePolicies           LeavePolicy[]
+  holidays                Holiday[]
+  leaveBalances           LeaveBalance[]
+  leaveRequests           LeaveRequest[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]
+  attendanceEntries       AttendanceEntry[]
+  documents               EmployeeDocument[]
+  lifecyclePlans          LifecyclePlan[]
+  lifecycleTemplates      LifecycleTemplate[]
+  emailOutbox             EmailOutbox[]
+  jobOpenings             JobOpening[]
+  candidates              Candidate[]
+  applications            JobApplication[]
+  goals                   PerformanceGoal[]
+  reviews                 PerformanceReview[]
+  courses                 Course[]
+  enrollments             CourseEnrollment[]
+  passwordResets          PasswordResetToken[]
+  subscriptions           Subscription[]
+  payrollRuns             PayrollRun[]
+  payrollItems            PayrollItem[]
+  serviceRequests         ServiceRequest[]
+  companyPolicies         CompanyPolicy[]
+  policyAcknowledgements  PolicyAcknowledgement[]
+  engagementPulses        EngagementPulse[]
+  engagementResponses     EngagementResponse[]
+  locations               Location[]
+  teams                   Team[]
+  employeeChanges         EmployeeChange[]
+  benefitPlans            BenefitPlan[]
+  benefitEnrollments      BenefitEnrollment[]
+  mfaChallenges           MfaChallenge[]
+  assets                  CompanyAsset[]
+  expenseClaims           ExpenseClaim[]
+  workforceHistoryFacts   EmployeeWorkforceFact[]
+  workforceInsights       WorkforceInsight[]
+  workforceScenarios      WorkforceScenario[]
+  workforcePlans          WorkforcePlan[]
+  recruitmentDemands      RecruitmentDemand[]
 
   @@index([status, purgeAfter])
 }
 
 model Department {
-  id              String           @id @default(cuid())
-  organizationId  String
-  code            String
-  name            String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employees       Employee[]
-  roleAssignments RoleAssignment[]
-  jobOpenings     JobOpening[]
-  teams           Team[]
+  id                  String               @id @default(cuid())
+  organizationId      String
+  code                String
+  name                String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  organization        Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees           Employee[]
+  roleAssignments     RoleAssignment[]
+  jobOpenings         JobOpening[]
+  teams               Team[]
+  engagementResponses EngagementResponse[]
+  workforceScenarios  WorkforceScenario[]
+  workforcePlans      WorkforcePlan[]
+  recruitmentDemands  RecruitmentDemand[]
 
   @@unique([organizationId, code])
   @@index([organizationId, name])
 }
 
 model User {
-  id                       String                  @id @default(cuid())
-  organizationId           String
-  email                    String
-  passwordHash             String?
-  status                   UserStatus              @default(INVITED)
-  failedLoginAttempts      Int                     @default(0)
-  lockedUntil              DateTime?
-  mfaEnabled               Boolean                 @default(false)
-  lastLoginAt              DateTime?
-  createdAt                DateTime                @default(now())
-  updatedAt                DateTime                @updatedAt
-  organization             Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee                 Employee?
-  assignments              RoleAssignment[]
-  sessions                 Session[]
-  notifications            Notification[]
-  auditLogs                AuditLog[]
-  reviewedLeaveRequests    LeaveRequest[]          @relation("LeaveReviewer")
-  assignedLifecycleTasks   LifecycleTask[]         @relation("LifecycleAssignee")
-  passwordResets           PasswordResetToken[]
-  requestedServiceRequests ServiceRequest[]        @relation("ServiceRequester")
-  assignedServiceRequests  ServiceRequest[]        @relation("ServiceAssignee")
-  createdPolicies          CompanyPolicy[]         @relation("PolicyCreator")
-  policyAcknowledgements   PolicyAcknowledgement[]
-  employeeChanges          EmployeeChange[]        @relation("EmployeeChangeActor")
-  mfaChallenges            MfaChallenge[]
+  id                        String                  @id @default(cuid())
+  organizationId            String
+  email                     String
+  passwordHash              String?
+  status                    UserStatus              @default(INVITED)
+  failedLoginAttempts       Int                     @default(0)
+  lockedUntil               DateTime?
+  mfaEnabled                Boolean                 @default(false)
+  lastLoginAt               DateTime?
+  createdAt                 DateTime                @default(now())
+  updatedAt                 DateTime                @updatedAt
+  organization              Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee                  Employee?
+  assignments               RoleAssignment[]
+  sessions                  Session[]
+  notifications             Notification[]
+  auditLogs                 AuditLog[]
+  reviewedLeaveRequests     LeaveRequest[]          @relation("LeaveReviewer")
+  assignedLifecycleTasks    LifecycleTask[]         @relation("LifecycleAssignee")
+  passwordResets            PasswordResetToken[]
+  requestedServiceRequests  ServiceRequest[]        @relation("ServiceRequester")
+  assignedServiceRequests   ServiceRequest[]        @relation("ServiceAssignee")
+  createdPolicies           CompanyPolicy[]         @relation("PolicyCreator")
+  policyAcknowledgements    PolicyAcknowledgement[]
+  employeeChanges           EmployeeChange[]        @relation("EmployeeChangeActor")
+  mfaChallenges             MfaChallenge[]
+  createdWorkforceScenarios WorkforceScenario[]     @relation("WorkforceScenarioCreator")
+  ownedWorkforcePlans       WorkforcePlan[]         @relation("WorkforcePlanOwner")
+  createdWorkforcePlans     WorkforcePlan[]         @relation("WorkforcePlanCreator")
+  decidedWorkforcePlans     WorkforcePlan[]         @relation("WorkforcePlanDecision")
+  createdRecruitmentDemands RecruitmentDemand[]     @relation("RecruitmentDemandCreator")
 
   @@unique([organizationId, email])
   @@index([organizationId, status])
 }
 
 model Employee {
-  id                    String              @id @default(cuid())
+  id                    String                  @id @default(cuid())
   organizationId        String
-  userId                String?             @unique
+  userId                String?                 @unique
   employeeNumber        String
   firstName             String
   lastName              String
@@ -340,7 +410,7 @@ model Employee {
   managerId             String?
   locationId            String?
   teamId                String?
-  status                EmployeeStatus      @default(ACTIVE)
+  status                EmployeeStatus          @default(ACTIVE)
   joinedAt              DateTime
   personalEmail         String?
   phone                 String?
@@ -348,23 +418,23 @@ model Employee {
   city                  String?
   emergencyContactName  String?
   emergencyContactPhone String?
-  employmentType        String              @default("PERMANENT")
-  probationEndDate      DateTime?           @db.Date
+  employmentType        String                  @default("PERMANENT")
+  probationEndDate      DateTime?               @db.Date
   panNumber             String?
   uanNumber             String?
   esicNumber            String?
-  taxRegime             String              @default("NEW")
+  taxRegime             String                  @default("NEW")
   bankAccountLast4      String?
   bankIfsc              String?
-  createdAt             DateTime            @default(now())
-  updatedAt             DateTime            @updatedAt
-  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user                  User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
-  department            Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  manager               Employee?           @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
-  reports               Employee[]          @relation("ManagerReports")
-  location              Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  team                  Team?               @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user                  User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department            Department?             @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  manager               Employee?               @relation("ManagerReports", fields: [managerId], references: [id], onDelete: SetNull)
+  reports               Employee[]              @relation("ManagerReports")
+  location              Location?               @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  team                  Team?                   @relation(fields: [teamId], references: [id], onDelete: SetNull)
   changes               EmployeeChange[]
   leaveBalances         LeaveBalance[]
   leaveRequests         LeaveRequest[]
@@ -379,9 +449,11 @@ model Employee {
   benefitEnrollments    BenefitEnrollment[]
   assignedAssets        CompanyAsset[]
   expenseClaims         ExpenseClaim[]
+  workforceHistoryFacts EmployeeWorkforceFact[]
 
   @@unique([organizationId, employeeNumber])
   @@unique([organizationId, workEmail])
+  @@unique([organizationId, id])
   @@index([organizationId, status, departmentId])
   @@index([organizationId, managerId])
   @@index([organizationId, locationId])
@@ -439,6 +511,148 @@ model EmployeeChange {
 
   @@index([organizationId, employeeId, effectiveAt])
   @@index([organizationId, changeType, effectiveAt])
+}
+
+model EmployeeWorkforceFact {
+  id                     String                    @id @default(cuid())
+  organizationId         String
+  employeeId             String
+  eventType              WorkforceHistoryEventType
+  status                 EmployeeStatus?
+  active                 Boolean?
+  departmentId           String?
+  departmentName         String?
+  teamId                 String?
+  teamName               String?
+  previousStatus         EmployeeStatus?
+  previousDepartmentId   String?
+  previousDepartmentName String?
+  previousTeamId         String?
+  previousTeamName       String?
+  effectiveAt            DateTime
+  source                 String
+  sourceKey              String                    @unique
+  recordedByUserId       String?
+  createdAt              DateTime                  @default(now())
+  organization           Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee               Employee                  @relation(fields: [organizationId, employeeId], references: [organizationId, id], onDelete: Cascade)
+
+  @@index([organizationId, effectiveAt])
+  @@index([organizationId, employeeId, effectiveAt])
+  @@index([organizationId, departmentId, effectiveAt])
+  @@index([organizationId, previousDepartmentId, effectiveAt])
+  @@index([organizationId, teamId, effectiveAt])
+}
+
+model WorkforceInsight {
+  id             String                   @id @default(cuid())
+  organizationId String
+  departmentId   String?
+  teamId         String?
+  type           WorkforceInsightType
+  severity       WorkforceInsightSeverity
+  status         WorkforceInsightStatus   @default(OPEN)
+  explanation    String
+  evidence       Json
+  fingerprint    String                   @unique
+  detectedAt     DateTime                 @default(now())
+  resolvedAt     DateTime?
+  updatedAt      DateTime                 @updatedAt
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status, detectedAt])
+  @@index([organizationId, departmentId, status])
+  @@index([organizationId, teamId, status])
+  @@index([organizationId, type, status])
+}
+
+model WorkforceScenario {
+  id               String                  @id @default(cuid())
+  organizationId   String
+  departmentId     String?
+  groupId          String
+  name             String
+  description      String?
+  baselineFrom     DateTime                @db.Date
+  baselineTo       DateTime                @db.Date
+  assumptions      Json
+  baselineSnapshot Json
+  result           Json
+  version          Int                     @default(1)
+  status           WorkforceScenarioStatus @default(DRAFT)
+  isLatest         Boolean                 @default(true)
+  createdByUserId  String
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department       Department?             @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdBy        User                    @relation("WorkforceScenarioCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  workforcePlans   WorkforcePlan[]
+
+  @@unique([organizationId, groupId, version])
+  @@index([organizationId, isLatest, updatedAt])
+  @@index([organizationId, departmentId, isLatest, updatedAt])
+  @@index([organizationId, status, updatedAt])
+}
+
+model WorkforcePlan {
+  id                   String                     @id @default(cuid())
+  organizationId       String
+  departmentId         String?
+  selectedScenarioId   String?
+  name                 String
+  description          String?
+  planningPeriodStart  DateTime                   @db.Date
+  planningPeriodEnd    DateTime                   @db.Date
+  baselineDate         DateTime                   @db.Date
+  currentHeadcount     Int
+  targetHeadcount      Int
+  requiredChange       Int
+  workforceGap         Int
+  baselineSnapshot     Json
+  departmentAllocation Json?
+  teamAllocation       Json?
+  ownerUserId          String
+  status               WorkforcePlanStatus        @default(DRAFT)
+  approvalState        WorkforcePlanApprovalState @default(NOT_SUBMITTED)
+  decisionByUserId     String?
+  decisionAt           DateTime?
+  decisionReason       String?
+  createdByUserId      String
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  organization         Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department           Department?                @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  selectedScenario     WorkforceScenario?         @relation(fields: [selectedScenarioId], references: [id], onDelete: SetNull)
+  owner                User                       @relation("WorkforcePlanOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  createdBy            User                       @relation("WorkforcePlanCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  decisionBy           User?                      @relation("WorkforcePlanDecision", fields: [decisionByUserId], references: [id], onDelete: SetNull)
+  recruitmentDemand    RecruitmentDemand?
+
+  @@index([organizationId, status, updatedAt])
+  @@index([organizationId, departmentId, status, updatedAt])
+  @@index([organizationId, ownerUserId, status])
+  @@index([organizationId, selectedScenarioId])
+}
+
+model RecruitmentDemand {
+  id                String                  @id @default(cuid())
+  organizationId    String
+  departmentId      String?
+  workforcePlanId   String                  @unique
+  requiredHeadcount Int
+  teamAllocation    Json?
+  status            RecruitmentDemandStatus @default(OPEN)
+  createdByUserId   String
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  organization      Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department        Department?             @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  workforcePlan     WorkforcePlan           @relation(fields: [workforcePlanId], references: [id], onDelete: Restrict)
+  createdBy         User                    @relation("RecruitmentDemandCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, departmentId, status, createdAt])
 }
 
 model RoleAssignment {
@@ -789,28 +1003,28 @@ model PayrollRun {
 }
 
 model PayrollItem {
-  id             String            @id @default(cuid())
-  organizationId String
-  payrollRunId   String
-  employeeId     String
-  basePay        Decimal           @db.Decimal(14, 2)
-  allowances     Decimal           @default(0) @db.Decimal(14, 2)
-  deductions     Decimal           @default(0) @db.Decimal(14, 2)
-  hra            Decimal           @default(0) @db.Decimal(14, 2)
-  specialAllowance Decimal         @default(0) @db.Decimal(14, 2)
-  bonus          Decimal           @default(0) @db.Decimal(14, 2)
-  lossOfPay      Decimal           @default(0) @db.Decimal(14, 2)
-  providentFund Decimal            @default(0) @db.Decimal(14, 2)
-  esic           Decimal           @default(0) @db.Decimal(14, 2)
-  professionalTax Decimal          @default(0) @db.Decimal(14, 2)
-  tds            Decimal           @default(0) @db.Decimal(14, 2)
-  netPay         Decimal           @db.Decimal(14, 2)
-  status         PayrollItemStatus @default(PENDING)
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  run            PayrollRun        @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
-  employee       Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id               String            @id @default(cuid())
+  organizationId   String
+  payrollRunId     String
+  employeeId       String
+  basePay          Decimal           @db.Decimal(14, 2)
+  allowances       Decimal           @default(0) @db.Decimal(14, 2)
+  deductions       Decimal           @default(0) @db.Decimal(14, 2)
+  hra              Decimal           @default(0) @db.Decimal(14, 2)
+  specialAllowance Decimal           @default(0) @db.Decimal(14, 2)
+  bonus            Decimal           @default(0) @db.Decimal(14, 2)
+  lossOfPay        Decimal           @default(0) @db.Decimal(14, 2)
+  providentFund    Decimal           @default(0) @db.Decimal(14, 2)
+  esic             Decimal           @default(0) @db.Decimal(14, 2)
+  professionalTax  Decimal           @default(0) @db.Decimal(14, 2)
+  tds              Decimal           @default(0) @db.Decimal(14, 2)
+  netPay           Decimal           @db.Decimal(14, 2)
+  status           PayrollItemStatus @default(PENDING)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  run              PayrollRun        @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee         Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, payrollRunId, employeeId])
   @@index([organizationId, employeeId, createdAt])
@@ -1103,13 +1317,16 @@ model EngagementResponse {
   id             String          @id @default(cuid())
   organizationId String
   pulseId        String
+  departmentId   String?
   respondentHash String
   score          Int
   comment        String?
   createdAt      DateTime        @default(now())
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   pulse          EngagementPulse @relation(fields: [pulseId], references: [id], onDelete: Cascade)
+  department     Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, pulseId, respondentHash])
   @@index([organizationId, pulseId, createdAt])
+  @@index([organizationId, pulseId, departmentId, createdAt])
 }

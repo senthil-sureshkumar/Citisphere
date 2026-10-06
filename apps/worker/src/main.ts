@@ -12,27 +12,41 @@ type OutboxRow = {
   attempts: number;
 };
 
-const redis = new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null });
+const bullmqEnabled = process.env.BULLMQ_ENABLED === 'true';
+if (bullmqEnabled && process.env.NODE_ENV === 'production' && !process.env.REDIS_URL) {
+  throw new Error('REDIS_URL is required when BULLMQ_ENABLED=true');
+}
+const redis = bullmqEnabled
+  ? new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null })
+  : null;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
-const transporter = smtpConfigured ? nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT ?? 587),
-  secure: process.env.SMTP_SECURE === 'true',
-  requireTLS: process.env.NODE_ENV === 'production' || process.env.SMTP_REQUIRE_TLS === 'true',
-  auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
-  tls: { rejectUnauthorized: process.env.SMTP_ALLOW_INVALID_CERTIFICATES !== 'true' },
-}) : null;
+const transporter = smtpConfigured
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT ?? 587),
+      secure: process.env.SMTP_SECURE === 'true',
+      requireTLS: process.env.NODE_ENV === 'production' || process.env.SMTP_REQUIRE_TLS === 'true',
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
+      tls: {
+        rejectUnauthorized:
+          process.env.NODE_ENV === 'production' || process.env.SMTP_ALLOW_INVALID_CERTIFICATES !== 'true',
+      },
+    })
+  : null;
 
-if (process.env.NODE_ENV === 'production' && !smtpConfigured) {
-  throw new Error('Production email delivery requires SMTP_HOST and SMTP_FROM');
-}
-if (process.env.NODE_ENV === 'production' && Boolean(process.env.SMTP_USER) !== Boolean(process.env.SMTP_PASSWORD)) {
-  throw new Error('SMTP_USER and SMTP_PASSWORD must be configured together');
+if (
+  process.env.NODE_ENV === 'production' &&
+  (!smtpConfigured || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD)
+) {
+  throw new Error('Production email delivery requires SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM');
 }
 
 function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]!);
+  return String(value ?? '').replace(
+    /[&<>'"]/g,
+    (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]!,
+  );
 }
 
 function renderEmail(row: OutboxRow) {
@@ -69,11 +83,21 @@ function renderEmail(row: OutboxRow) {
 async function claimEmail(client: PoolClient) {
   try {
     await client.query('BEGIN');
-    await client.query(`UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`);
-    const result = await client.query<OutboxRow>(`SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW() ORDER BY "nextAttemptAt" ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`);
+    await client.query(
+      `UPDATE "EmailOutbox" SET "status" = 'PENDING', "lastError" = 'Delivery interrupted; safely queued again', "updatedAt" = NOW() WHERE "status" = 'PROCESSING' AND "updatedAt" < NOW() - INTERVAL '10 minutes'`,
+    );
+    const result = await client.query<OutboxRow>(
+      `SELECT "id", "recipient", "subject", "template", "payload", "attempts" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW() ORDER BY "nextAttemptAt" ASC, "createdAt" ASC FOR UPDATE SKIP LOCKED LIMIT 1`,
+    );
     const row = result.rows[0];
-    if (!row) { await client.query('COMMIT'); return null; }
-    await client.query(`UPDATE "EmailOutbox" SET "status" = 'PROCESSING', "attempts" = "attempts" + 1, "updatedAt" = NOW() WHERE "id" = $1`, [row.id]);
+    if (!row) {
+      await client.query('COMMIT');
+      return null;
+    }
+    await client.query(
+      `UPDATE "EmailOutbox" SET "status" = 'PROCESSING', "attempts" = "attempts" + 1, "updatedAt" = NOW() WHERE "id" = $1`,
+      [row.id],
+    );
     await client.query('COMMIT');
     return row;
   } catch (error) {
@@ -90,18 +114,31 @@ async function processEmailOutbox() {
     row = await claimEmail(client);
     if (!row) return;
     const content = renderEmail(row);
-    const result = await transporter.sendMail({ from: process.env.SMTP_FROM, to: row.recipient, subject: row.subject, ...content });
-    await pool.query(`UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`, [row.id, result.messageId || null]);
+    const result = await transporter.sendMail({
+      from: process.env.SMTP_FROM,
+      to: row.recipient,
+      subject: row.subject,
+      ...content,
+    });
+    await pool.query(
+      `UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`,
+      [row.id, result.messageId || null],
+    );
     console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
   } catch (error) {
     if (row) {
       const message = error instanceof Error ? error.message : 'Unknown email delivery error';
       const nextStatus = row.attempts + 1 >= 5 ? 'FAILED' : 'PENDING';
       const delayMinutes = Math.min(60, 2 ** Math.min(row.attempts, 5));
-      await pool.query(`UPDATE "EmailOutbox" SET "status" = $2::"EmailStatus", "lastError" = $3, "nextAttemptAt" = NOW() + ($4 * INTERVAL '1 minute'), "updatedAt" = NOW() WHERE "id" = $1`, [row.id, nextStatus, message.slice(0, 1000), delayMinutes]);
+      await pool.query(
+        `UPDATE "EmailOutbox" SET "status" = $2::"EmailStatus", "lastError" = $3, "nextAttemptAt" = NOW() + ($4 * INTERVAL '1 minute'), "updatedAt" = NOW() WHERE "id" = $1`,
+        [row.id, nextStatus, message.slice(0, 1000), delayMinutes],
+      );
       console.error(JSON.stringify({ event: 'email.failed', outboxId: row.id, message }));
     } else {
-      console.error(JSON.stringify({ event: 'outbox.failed', message: error instanceof Error ? error.message : String(error) }));
+      console.error(
+        JSON.stringify({ event: 'outbox.failed', message: error instanceof Error ? error.message : String(error) }),
+      );
     }
   } finally {
     client.release();
@@ -111,31 +148,60 @@ async function processEmailOutbox() {
 async function drainEmailOutbox() {
   if (!transporter) return;
   for (let count = 0; count < 20; count += 1) {
-    const pending = await pool.query<{ count: string }>(`SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW()`);
+    const pending = await pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW()`,
+    );
     if (Number(pending.rows[0]?.count ?? 0) === 0) return;
     await processEmailOutbox();
   }
 }
 
-const queueWorker = new Worker('citisphere-jobs', async (job) => {
-  console.log(JSON.stringify({ event: 'job.started', jobId: job.id, name: job.name }));
-  return { completedAt: new Date().toISOString() };
-}, { connection: redis });
+const queueWorker = redis
+  ? new Worker(
+      'citisphere-jobs',
+      async (job) => {
+        console.log(JSON.stringify({ event: 'job.started', jobId: job.id, name: job.name }));
+        return { completedAt: new Date().toISOString() };
+      },
+      { connection: redis },
+    )
+  : null;
 
-queueWorker.on('completed', (job) => console.log(JSON.stringify({ event: 'job.completed', jobId: job.id })));
-queueWorker.on('failed', (job, error) => console.error(JSON.stringify({ event: 'job.failed', jobId: job?.id, message: error.message })));
+queueWorker?.on('completed', (job) => console.log(JSON.stringify({ event: 'job.completed', jobId: job.id })));
+queueWorker?.on('failed', (job, error) =>
+  console.error(JSON.stringify({ event: 'job.failed', jobId: job?.id, message: error.message })),
+);
 
 const outboxTimer = setInterval(() => void drainEmailOutbox(), 5_000);
 void drainEmailOutbox();
 
 async function shutdown() {
   clearInterval(outboxTimer);
-  await queueWorker.close();
-  await redis.quit();
+  await queueWorker?.close();
+  await redis?.quit();
   await pool.end();
   process.exit(0);
 }
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
-if (transporter) void transporter.verify().then(() => console.log(JSON.stringify({ event: 'email.provider.ready', provider: 'smtp' }))).catch((error) => console.error(JSON.stringify({ event: 'email.provider.failed', provider: 'smtp', message: error instanceof Error ? error.message : String(error) })));
-console.log(JSON.stringify({ service: 'citisphere-worker', status: 'ready', emailDelivery: smtpConfigured ? 'smtp' : 'disabled-until-smtp-configured' }));
+if (transporter)
+  void transporter
+    .verify()
+    .then(() => console.log(JSON.stringify({ event: 'email.provider.ready', provider: 'smtp' })))
+    .catch((error) =>
+      console.error(
+        JSON.stringify({
+          event: 'email.provider.failed',
+          provider: 'smtp',
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      ),
+    );
+console.log(
+  JSON.stringify({
+    service: 'citisphere-worker',
+    status: 'ready',
+    emailDelivery: smtpConfigured ? 'smtp' : 'disabled-until-smtp-configured',
+    bullmq: bullmqEnabled ? 'enabled' : 'disabled-no-producers',
+  }),
+);

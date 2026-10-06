@@ -3,19 +3,27 @@
   "version": "0.2.0-alpha.1",
   "private": true,
   "packageManager": "pnpm@11.19.0",
-  "engines": { "node": ">=22.18.0" },
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
-    "dev": "pnpm --parallel --filter @citisphere/api --filter @citisphere/web dev",
+    "local:doctor": "node infrastructure/scripts/local.mjs",
+    "local:start": "node infrastructure/scripts/local.mjs --start",
+    "dev": "node infrastructure/scripts/local.mjs --start",
     "dev:web": "pnpm --filter @citisphere/web dev",
     "dev:api": "pnpm --filter @citisphere/api dev",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @citisphere/api test:e2e",
     "lint": "pnpm -r --if-present lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @citisphere/api db:generate",
     "db:migrate": "pnpm --filter @citisphere/api db:migrate",
     "db:deploy": "pnpm --filter @citisphere/api db:deploy",
     "db:seed": "pnpm --filter @citisphere/api db:seed",
+    "db:setup": "node infrastructure/scripts/db-setup.mjs",
     "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/backup.ps1",
     "restore:drill": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/restore-drill.ps1",
     "load:test": "node infrastructure/scripts/load-test.mjs",
@@ -25,7 +33,11 @@
     "release:verify:code": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -SkipDocker -SkipLoad -SkipUat",
     "deploy:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-deployment-config.ps1",
     "launch:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -RequireGovernance",
-    "docker:up": "docker compose up --build",
+    "docker:up": "docker compose up -d",
+    "docker:full": "docker compose --profile application up -d --build",
     "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.9"
   }
 }

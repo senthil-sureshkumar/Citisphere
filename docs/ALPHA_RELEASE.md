@@ -46,12 +46,12 @@ Record the owner, date, evidence link, finding count, and approval decision for 
 
 ## Release decision
 
-| Gate | Owner | Evidence | Status | Date |
-|---|---|---|---|---|
-| Automated release verification | Engineering | Local lint, typecheck, 34 tests, build, restore, load and 19-route role UAT | Passed locally | 2026-09-05 |
-| Security review | Security reviewer | Scan and threat-model review | Pending | |
-| Privacy review | Privacy owner | `docs/PRIVACY_REVIEW.md` | Pending | |
-| HR acceptance | HR representative | UAT record | Pending | |
-| Employee acceptance | Employee representative | UAT record | Pending | |
-| Executive acceptance | Executive representative | UAT record | Pending | |
-| Go/no-go | Project guide/product owner | Signed decision | Pending | |
+| Gate                           | Owner                       | Evidence                                                                    | Status         | Date       |
+| ------------------------------ | --------------------------- | --------------------------------------------------------------------------- | -------------- | ---------- |
+| Automated release verification | Engineering                 | Local lint, typecheck, 34 tests, build, restore, load and 19-route role UAT | Passed locally | 2026-09-05 |
+| Security review                | Security reviewer           | Scan and threat-model review                                                | Pending        |            |
+| Privacy review                 | Privacy owner               | `docs/PRIVACY_REVIEW.md`                                                    | Pending        |            |
+| HR acceptance                  | HR representative           | UAT record                                                                  | Pending        |            |
+| Employee acceptance            | Employee representative     | UAT record                                                                  | Pending        |            |
+| Executive acceptance           | Executive representative    | UAT record                                                                  | Pending        |            |
+| Go/no-go                       | Project guide/product owner | Signed decision                                                             | Pending        |            |

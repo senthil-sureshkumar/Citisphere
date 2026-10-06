@@ -6,11 +6,11 @@ CitiSphere is a multi-company people operations and workforce-intelligence platf
 
 The product has three primary experiences:
 
-| Experience | Default scope | Purpose |
-|---|---|---|
-| Employee | Self | Maintain personal details, attendance, leave, goals, learning, pay, documents, policies, requests, notifications, and account security. |
-| HR Manager | Organization | Operate people records, access, recruitment, lifecycle tasks, time, payroll preparation, performance, learning, engagement, policy, service, reporting, and settings. |
-| Executive | Organization or department | Review workforce, talent, performance, experience, workload, compensation, hiring, planning, risk, reports, and auditable decisions while retaining employee self-service access. |
+| Experience | Default scope              | Purpose                                                                                                                                                                           |
+| ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Employee   | Self                       | Maintain personal details, attendance, leave, goals, learning, pay, documents, policies, requests, notifications, and account security.                                           |
+| HR Manager | Organization               | Operate people records, access, recruitment, lifecycle tasks, time, payroll preparation, performance, learning, engagement, policy, service, reporting, and settings.             |
+| Executive  | Organization or department | Review workforce, talent, performance, experience, workload, compensation, hiring, planning, risk, reports, and auditable decisions while retaining employee self-service access. |
 
 Role assignment and data scope are separate. An executive may have organization scope, while a Department Head receives department scope. Every signed-in executive is also an employee and can switch between personal and leadership workspaces.
 

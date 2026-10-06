@@ -21,4 +21,3 @@ describe('RoleGuard', () => {
     expect(() => new RoleGuard(reflector).canActivate(context(['EMPLOYEE']))).toThrow(ForbiddenException);
   });
 });
-

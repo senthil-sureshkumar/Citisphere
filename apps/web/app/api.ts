@@ -34,7 +34,9 @@ export type ApiDashboard = {
   responsibility?: DashboardSummary['responsibility'];
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? (process.env.NODE_ENV === 'production' ? '/api/citisphere' : 'http://localhost:4000/api/v1');
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === 'production' ? '/api/citisphere' : 'http://localhost:4000/api/v1');
 type ErrorPayload = { message?: string | string[] };
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -42,7 +44,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'include' });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as ErrorPayload | null;
+    const body = (await response.json().catch(() => null)) as ErrorPayload | null;
     const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message;
     throw new Error(message || `CitiSphere request failed (${response.status})`);
   }
@@ -56,22 +58,47 @@ export function api<T>(path: string, options: RequestInit = {}) {
 
 function assignment(entry: SessionUser['roles'][number]): ApiAssignment {
   const scope = entry.scope === 'ORGANIZATION' ? 'ORGANIZATION' : entry.scope === 'SELF' ? 'SELF' : 'DEPARTMENT';
-  return { role: entry.role, scope, departmentId: entry.departmentId ?? null, executivePosition: entry.role === 'EXECUTIVE' ? (scope === 'DEPARTMENT' ? 'DEPARTMENT_HEAD' : 'CEO') : null };
+  return {
+    role: entry.role,
+    scope,
+    departmentId: entry.departmentId ?? null,
+    executivePosition: entry.role === 'EXECUTIVE' ? (scope === 'DEPARTMENT' ? 'DEPARTMENT_HEAD' : 'CEO') : null,
+  };
 }
 
 function compatibleSession(user: SessionUser): ApiSession {
-  return { accessToken: 'secure-cookie-session', refreshToken: '', expiresIn: '7d', user: { userId: user.id, employeeId: user.employeeId || null, email: user.email, organizationSlug: user.organizationSlug, assignments: user.roles.map(assignment) } };
+  return {
+    accessToken: 'secure-cookie-session',
+    refreshToken: '',
+    expiresIn: '7d',
+    user: {
+      userId: user.id,
+      employeeId: user.employeeId || null,
+      email: user.email,
+      organizationSlug: user.organizationSlug,
+      assignments: user.roles.map(assignment),
+    },
+  };
 }
 
-export async function apiLogin(email: string, password: string, organizationSlug = 'northstar-labs') {
-  const result = await request<{ user?: SessionUser; mfaRequired?: boolean; challengeToken?: string; expiresAt?: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ organizationSlug, email, password }) });
-  if (result.mfaRequired && result.challengeToken && result.expiresAt) return { mfaRequired: true, challengeToken: result.challengeToken, expiresAt: result.expiresAt } as MfaChallenge;
+export async function apiLogin(email: string, password: string, organizationSlug: string) {
+  const result = await request<{
+    user?: SessionUser;
+    mfaRequired?: boolean;
+    challengeToken?: string;
+    expiresAt?: string;
+  }>('/auth/login', { method: 'POST', body: JSON.stringify({ organizationSlug, email, password }) });
+  if (result.mfaRequired && result.challengeToken && result.expiresAt)
+    return { mfaRequired: true, challengeToken: result.challengeToken, expiresAt: result.expiresAt } as MfaChallenge;
   if (!result.user) throw new Error('CitiSphere could not establish a session');
   return compatibleSession(result.user);
 }
 
 export async function apiVerifyMfa(challengeToken: string, code: string) {
-  const result = await request<{ user: SessionUser }>('/auth/login/verify', { method: 'POST', body: JSON.stringify({ challengeToken, code }) });
+  const result = await request<{ user: SessionUser }>('/auth/login/verify', {
+    method: 'POST',
+    body: JSON.stringify({ challengeToken, code }),
+  });
   return compatibleSession(result.user);
 }
 
@@ -83,29 +110,30 @@ function dashboardCompatibility(summary: DashboardSummary): ApiDashboard {
   const active = metricValue(summary, 'active workforce');
   const leave = metricValue(summary, 'leave approval');
   const lifecycle = metricValue(summary, 'lifecycle');
-  const metrics: Record<string, number | string | null> = summary.role === 'EMPLOYEE'
-    ? {
-        availableLeave: summary.personal?.availableLeaveDays ?? 0,
-        pendingRequests: summary.personal?.pendingLeaveRequests ?? 0,
-        goalProgress: summary.personal?.goalProgress ?? 0,
-        activeGoals: summary.personal?.activeGoals ?? 0,
-        learningProgress: summary.personal?.learningProgress ?? 0,
-        attendanceStatus: summary.personal?.attendanceStatus ?? 'NOT_STARTED',
-      }
-    : summary.role === 'EXECUTIVE'
+  const metrics: Record<string, number | string | null> =
+    summary.role === 'EMPLOYEE'
       ? {
-          headcount: active,
-          openRoles: summary.responsibility?.openRoles ?? 0,
-          pendingApprovals: summary.responsibility?.pendingApprovals ?? leave,
-          lifecycleTasks: summary.responsibility?.lifecycleTasks ?? lifecycle,
+          availableLeave: summary.personal?.availableLeaveDays ?? 0,
+          pendingRequests: summary.personal?.pendingLeaveRequests ?? 0,
+          goalProgress: summary.personal?.goalProgress ?? 0,
+          activeGoals: summary.personal?.activeGoals ?? 0,
+          learningProgress: summary.personal?.learningProgress ?? 0,
+          attendanceStatus: summary.personal?.attendanceStatus ?? 'NOT_STARTED',
         }
-      : {
-          activeEmployees: active,
-          pendingLeave: leave,
-          onboarding: summary.responsibility?.onboardingPlans ?? lifecycle,
-          openRequisitions: summary.responsibility?.openRoles ?? 0,
-          overdueReviews: summary.responsibility?.openReviews ?? 0,
-        };
+      : summary.role === 'EXECUTIVE'
+        ? {
+            headcount: active,
+            openRoles: summary.responsibility?.openRoles ?? 0,
+            pendingApprovals: summary.responsibility?.pendingApprovals ?? leave,
+            lifecycleTasks: summary.responsibility?.lifecycleTasks ?? lifecycle,
+          }
+        : {
+            activeEmployees: active,
+            pendingLeave: leave,
+            onboarding: summary.responsibility?.onboardingPlans ?? lifecycle,
+            openRequisitions: summary.responsibility?.openRoles ?? 0,
+            overdueReviews: summary.responsibility?.openReviews ?? 0,
+          };
   return {
     workspace: summary.role,
     metrics,
@@ -122,7 +150,8 @@ export async function apiGet<T>(path: string, _accessToken = ''): Promise<T> {
     const rows = await request<Array<{ status: string; createdAt: string }>>('/notifications');
     return rows.map((item) => ({ ...item, readAt: item.status === 'READ' ? item.createdAt : null })) as T;
   }
-  if (path === '/me') return { employee: await request<{ firstName: string; lastName: string; jobTitle: string }>('/profile/me') } as T;
+  if (path === '/me')
+    return { employee: await request<{ firstName: string; lastName: string; jobTitle: string }>('/profile/me') } as T;
   if (path === '/organization/branding') return request<T>('/organization/branding');
   return request<T>(path);
 }
@@ -133,10 +162,22 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, _ac
   return request<T>(path, { ...options, headers });
 }
 
-export const apiForgotPassword = (organizationSlug: string, email: string) => request<{ message: string; resetUrl?: string }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ organizationSlug, email }) });
-export const apiInvitation = (token: string) => request<{ email: string; firstName: string; organization: { name: string; primaryColor: string } }>(`/auth/invitations/${encodeURIComponent(token)}`);
-export const apiActivate = (token: string, password: string) => request<{ activated: true; organizationSlug: string; email: string }>('/auth/activate', { method: 'POST', body: JSON.stringify({ token, password }) });
-export const apiResetPassword = (token: string, password: string) => request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) });
+export const apiForgotPassword = (organizationSlug: string, email: string) =>
+  request<{ message: string; resetUrl?: string }>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ organizationSlug, email }),
+  });
+export const apiInvitation = (token: string) =>
+  request<{ email: string; firstName: string; organization: { name: string; primaryColor: string } }>(
+    `/auth/invitations/${encodeURIComponent(token)}`,
+  );
+export const apiActivate = (token: string, password: string) =>
+  request<{ activated: true; organizationSlug: string; email: string }>('/auth/activate', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
+  });
+export const apiResetPassword = (token: string, password: string) =>
+  request<{ message: string }>('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) });
 export const apiFileUrl = (path: string) => `${API_BASE}${path}`;
 
 export function storeSession(session: ApiSession, remember = false) {
@@ -145,6 +186,10 @@ export function storeSession(session: ApiSession, remember = false) {
 }
 
 export function restoreSession() {
-  try { const saved = window.sessionStorage.getItem('citisphere-api-session'); return saved ? JSON.parse(saved) as ApiSession : null; }
-  catch { return null; }
+  try {
+    const saved = window.sessionStorage.getItem('citisphere-api-session');
+    return saved ? (JSON.parse(saved) as ApiSession) : null;
+  } catch {
+    return null;
+  }
 }

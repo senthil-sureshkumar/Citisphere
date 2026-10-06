@@ -1,4 +1,14 @@
-import { IsDateString, IsEmail, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { EmployeeStatus, RoleCode, ScopeType } from '../generated/prisma/enums';
 
 export class CreateEmployeeDto {

@@ -1,5 +1,22 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBase64, IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBase64,
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { DocumentCategory, LifecycleType, TaskStatus } from '../generated/prisma/enums';
 
 export class CreateDocumentDto {
@@ -7,7 +24,11 @@ export class CreateDocumentDto {
   @IsEnum(DocumentCategory) category!: DocumentCategory;
   @IsString() @IsNotEmpty() @MaxLength(120) title!: string;
   @IsString() @IsNotEmpty() @MaxLength(180) @Matches(/^[^\\/\x00-\x1f\x7f]+$/) fileName!: string;
-  @IsString() @Matches(/^(application\/pdf|image\/(png|jpeg)|text\/plain|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/) contentType!: string;
+  @IsString()
+  @Matches(
+    /^(application\/pdf|image\/(png|jpeg)|text\/plain|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/,
+  )
+  contentType!: string;
   @IsString() @IsBase64() @MaxLength(33_400_000) contentBase64!: string;
 }
 
@@ -28,7 +49,12 @@ export class CreateLifecycleTemplateDto {
   @IsString() @Matches(/^[A-Za-z0-9_-]{2,30}$/) code!: string;
   @IsString() @IsNotEmpty() @MaxLength(120) name!: string;
   @IsEnum(LifecycleType) type!: LifecycleType;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => LifecycleTemplateTaskDto) tasks!: LifecycleTemplateTaskDto[];
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => LifecycleTemplateTaskDto)
+  tasks!: LifecycleTemplateTaskDto[];
 }
 
 export class UpdateLifecycleTemplateDto {

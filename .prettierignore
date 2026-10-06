@@ -1,0 +1,27 @@
+# Build outputs
+dist/
+.next/
+out/
+build/
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Generated Prisma client
+apps/api/src/generated/
+apps/api/prisma/migrations/
+
+# Lock files
+pnpm-lock.yaml
+
+# Environment files
+.env
+.env.*
+
+# Infrastructure and scripts that aren't TypeScript/JS
+infrastructure/monitoring/
+backups/
+
+# Static assets
+apps/web/public/

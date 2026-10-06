@@ -7,4 +7,3 @@ module.exports = {
   coverageDirectory: '../../coverage/api',
   testEnvironment: 'node',
 };
-

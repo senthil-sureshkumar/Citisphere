@@ -1,22 +1,240 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateCourseDto, CreateGoalDto, CreateReviewDto, EnrollDto, UpdateCourseDto, UpdateEnrollmentDto, UpdateGoalDto, UpdateReviewDto } from './talent.dto';
+import {
+  CreateCourseDto,
+  CreateGoalDto,
+  CreateReviewDto,
+  EnrollDto,
+  UpdateCourseDto,
+  UpdateEnrollmentDto,
+  UpdateGoalDto,
+  UpdateReviewDto,
+} from './talent.dto';
 
 @Injectable()
 export class TalentService {
   constructor(private readonly prisma: PrismaService) {}
-  private isHr(auth: AuthContext) { return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION'); }
-  private scopedEmployee(auth: AuthContext) { const executive=auth.roles.find((item)=>item.role==='EXECUTIVE');const organizationWide=this.isHr(auth)||executive?.scope==='ORGANIZATION';const departmentId=executive?.scope==='DEPARTMENT'?executive.departmentId:undefined;return organizationWide?{organizationId:auth.organizationId}:departmentId?{organizationId:auth.organizationId,departmentId}:{organizationId:auth.organizationId,id:auth.employeeId}; }
-  goals(auth: AuthContext) { return this.prisma.performanceGoal.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployee(auth) }, include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } } }, orderBy: { targetDate: 'asc' } }); }
-  async createGoal(auth: AuthContext, input: CreateGoalDto) { const employeeId = input.employeeId ?? auth.employeeId; if (employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Only HR can create a goal for another employee'); const employee = await this.prisma.employee.findFirst({ where: { id: employeeId, organizationId: auth.organizationId } }); if (!employee) throw new NotFoundException('Employee not found'); const goal = await this.prisma.performanceGoal.create({ data: { organizationId: auth.organizationId, employeeId, title: input.title.trim(), description: input.description.trim(), targetDate: new Date(input.targetDate) } }); await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'PERFORMANCE_GOAL_CREATED', resourceType: 'PerformanceGoal', resourceId: goal.id } }); return goal; }
-  async updateGoal(auth: AuthContext, id: string, input: UpdateGoalDto) { const goal = await this.prisma.performanceGoal.findFirst({ where: { id, organizationId: auth.organizationId } }); if (!goal) throw new NotFoundException('Goal not found'); if (goal.employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Goal is outside your scope'); const updated = await this.prisma.performanceGoal.update({ where: { id }, data: { progress: input.progress, status: input.progress === 100 ? 'COMPLETE' : 'ACTIVE' } }); await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'PERFORMANCE_GOAL_UPDATED', resourceType: 'PerformanceGoal', resourceId: id, metadata: { progress: input.progress } } }); return updated; }
-  reviews(auth: AuthContext) { return this.prisma.performanceReview.findMany({ where: { organizationId: auth.organizationId, employee: this.scopedEmployee(auth) }, include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true, managerId: true } } }, orderBy: { dueDate: 'asc' } }); }
-  async createReview(auth: AuthContext, input: CreateReviewDto) { if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');if(!await this.prisma.employee.findFirst({where:{id:input.employeeId,organizationId:auth.organizationId}}))throw new NotFoundException('Employee not found'); try { return await this.prisma.performanceReview.create({ data: { organizationId: auth.organizationId, employeeId: input.employeeId, cycleName: input.cycleName.trim(), dueDate: new Date(input.dueDate), status: 'SELF_REVIEW' } }); } catch { throw new ConflictException('A review for this employee and cycle already exists'); } }
-  async updateReview(auth: AuthContext, id: string, input: UpdateReviewDto) { const review = await this.prisma.performanceReview.findFirst({ where: { id, organizationId: auth.organizationId }, include: { employee: true } }); if (!review) throw new NotFoundException('Review not found'); const isSelf = review.employeeId === auth.employeeId; const isManager = review.employee.managerId === auth.employeeId; const hr=this.isHr(auth);if (!isSelf && !isManager && !hr) throw new ForbiddenException('Review is outside your scope');const next:Record<string,string[]>={NOT_STARTED:['SELF_REVIEW'],SELF_REVIEW:['MANAGER_REVIEW'],MANAGER_REVIEW:['COMPLETE'],COMPLETE:[]};if(!next[review.status]?.includes(input.status))throw new ConflictException(`A review cannot move from ${review.status} to ${input.status}`);if(isSelf&&input.status!=='MANAGER_REVIEW'&&!hr)throw new ForbiddenException('Employees can only submit their self-review to their manager');if(input.status==='COMPLETE'&&!isManager&&!hr)throw new ForbiddenException('Only the employee manager or HR can complete this review');if(input.status==='COMPLETE'&&!input.rating)throw new ConflictException('A rating is required to complete a performance review'); const updated = await this.prisma.performanceReview.update({ where: { id }, data: { status: input.status, selfSummary: isSelf && input.summary ? input.summary.trim() : review.selfSummary, managerSummary: !isSelf && input.summary ? input.summary.trim() : review.managerSummary, rating: !isSelf && input.rating ? input.rating : review.rating, completedAt: input.status === 'COMPLETE' ? new Date() : null } }); await this.prisma.auditLog.create({ data: { organizationId: auth.organizationId, actorUserId: auth.userId, action: 'PERFORMANCE_REVIEW_UPDATED', resourceType: 'PerformanceReview', resourceId: id, metadata: { from:review.status,status: input.status } } }); return updated; }
-  courses(auth: AuthContext) { return this.prisma.course.findMany({ where: { organizationId: auth.organizationId, ...(this.isHr(auth) ? {} : { status: 'PUBLISHED' }) }, include: { enrollments: { where: { employeeId: auth.employeeId } } }, orderBy: { title: 'asc' } }); }
-  async createCourse(auth: AuthContext, input: CreateCourseDto) { if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required'); return this.prisma.course.create({ data: { organizationId: auth.organizationId, title: input.title.trim(), description: input.description.trim(), durationMinutes: input.durationMinutes, status: input.status } }); }
-  async updateCourse(auth:AuthContext,id:string,input:UpdateCourseDto){if(!this.isHr(auth))throw new ForbiddenException('Organization HR access is required');if(!await this.prisma.course.findFirst({where:{id,organizationId:auth.organizationId}}))throw new NotFoundException('Course not found');const updated=await this.prisma.course.update({where:{id},data:{title:input.title?.trim(),description:input.description?.trim(),durationMinutes:input.durationMinutes,status:input.status}});await this.prisma.auditLog.create({data:{organizationId:auth.organizationId,actorUserId:auth.userId,action:'COURSE_UPDATED',resourceType:'Course',resourceId:id,metadata:{status:updated.status}}});return updated}
-  async enroll(auth: AuthContext, input: EnrollDto) { const employeeId = input.employeeId ?? auth.employeeId; if (employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Only HR can enroll another employee'); const [course,employee]=await Promise.all([this.prisma.course.findFirst({ where: { id: input.courseId, organizationId: auth.organizationId, status: { not: 'ARCHIVED' } } }),this.prisma.employee.findFirst({where:{id:employeeId,organizationId:auth.organizationId}})]); if (!course) throw new NotFoundException('Course not found');if(!employee)throw new NotFoundException('Employee not found'); return this.prisma.courseEnrollment.upsert({ where: { organizationId_courseId_employeeId: { organizationId: auth.organizationId, courseId: course.id, employeeId } }, update: {}, create: { organizationId: auth.organizationId, courseId: course.id, employeeId } }); }
-  async updateEnrollment(auth: AuthContext, id: string, input: UpdateEnrollmentDto) { const enrollment = await this.prisma.courseEnrollment.findFirst({ where: { id, organizationId: auth.organizationId } }); if (!enrollment) throw new NotFoundException('Enrollment not found'); if (enrollment.employeeId !== auth.employeeId && !this.isHr(auth)) throw new ForbiddenException('Enrollment is outside your scope'); return this.prisma.courseEnrollment.update({ where: { id }, data: { progress: input.progress, status: input.progress === 100 ? 'COMPLETE' : input.progress > 0 ? 'IN_PROGRESS' : 'ENROLLED', completedAt: input.progress === 100 ? new Date() : null } }); }
+  private isHr(auth: AuthContext) {
+    return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION');
+  }
+  private scopedEmployee(auth: AuthContext) {
+    const executive = auth.roles.find((item) => item.role === 'EXECUTIVE');
+    const organizationWide = this.isHr(auth) || executive?.scope === 'ORGANIZATION';
+    const departmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
+    return organizationWide
+      ? { organizationId: auth.organizationId }
+      : departmentId
+        ? { organizationId: auth.organizationId, departmentId }
+        : { organizationId: auth.organizationId, id: auth.employeeId };
+  }
+  goals(auth: AuthContext) {
+    return this.prisma.performanceGoal.findMany({
+      where: { organizationId: auth.organizationId, employee: this.scopedEmployee(auth) },
+      include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } } },
+      orderBy: { targetDate: 'asc' },
+    });
+  }
+  async createGoal(auth: AuthContext, input: CreateGoalDto) {
+    const employeeId = input.employeeId ?? auth.employeeId;
+    if (employeeId !== auth.employeeId && !this.isHr(auth))
+      throw new ForbiddenException('Only HR can create a goal for another employee');
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, organizationId: auth.organizationId },
+    });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const goal = await this.prisma.performanceGoal.create({
+      data: {
+        organizationId: auth.organizationId,
+        employeeId,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        targetDate: new Date(input.targetDate),
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId: auth.organizationId,
+        actorUserId: auth.userId,
+        action: 'PERFORMANCE_GOAL_CREATED',
+        resourceType: 'PerformanceGoal',
+        resourceId: goal.id,
+      },
+    });
+    return goal;
+  }
+  async updateGoal(auth: AuthContext, id: string, input: UpdateGoalDto) {
+    const goal = await this.prisma.performanceGoal.findFirst({ where: { id, organizationId: auth.organizationId } });
+    if (!goal) throw new NotFoundException('Goal not found');
+    if (goal.employeeId !== auth.employeeId && !this.isHr(auth))
+      throw new ForbiddenException('Goal is outside your scope');
+    const updated = await this.prisma.performanceGoal.update({
+      where: { id },
+      data: { progress: input.progress, status: input.progress === 100 ? 'COMPLETE' : 'ACTIVE' },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId: auth.organizationId,
+        actorUserId: auth.userId,
+        action: 'PERFORMANCE_GOAL_UPDATED',
+        resourceType: 'PerformanceGoal',
+        resourceId: id,
+        metadata: { progress: input.progress },
+      },
+    });
+    return updated;
+  }
+  reviews(auth: AuthContext) {
+    return this.prisma.performanceReview.findMany({
+      where: { organizationId: auth.organizationId, employee: this.scopedEmployee(auth) },
+      include: { employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true, managerId: true } } },
+      orderBy: { dueDate: 'asc' },
+    });
+  }
+  async createReview(auth: AuthContext, input: CreateReviewDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    if (
+      !(await this.prisma.employee.findFirst({ where: { id: input.employeeId, organizationId: auth.organizationId } }))
+    )
+      throw new NotFoundException('Employee not found');
+    try {
+      return await this.prisma.performanceReview.create({
+        data: {
+          organizationId: auth.organizationId,
+          employeeId: input.employeeId,
+          cycleName: input.cycleName.trim(),
+          dueDate: new Date(input.dueDate),
+          status: 'SELF_REVIEW',
+        },
+      });
+    } catch {
+      throw new ConflictException('A review for this employee and cycle already exists');
+    }
+  }
+  async updateReview(auth: AuthContext, id: string, input: UpdateReviewDto) {
+    const review = await this.prisma.performanceReview.findFirst({
+      where: { id, organizationId: auth.organizationId },
+      include: { employee: true },
+    });
+    if (!review) throw new NotFoundException('Review not found');
+    const isSelf = review.employeeId === auth.employeeId;
+    const isManager = review.employee.managerId === auth.employeeId;
+    const hr = this.isHr(auth);
+    if (!isSelf && !isManager && !hr) throw new ForbiddenException('Review is outside your scope');
+    const next: Record<string, string[]> = {
+      NOT_STARTED: ['SELF_REVIEW'],
+      SELF_REVIEW: ['MANAGER_REVIEW'],
+      MANAGER_REVIEW: ['COMPLETE'],
+      COMPLETE: [],
+    };
+    if (!next[review.status]?.includes(input.status))
+      throw new ConflictException(`A review cannot move from ${review.status} to ${input.status}`);
+    if (isSelf && input.status !== 'MANAGER_REVIEW' && !hr)
+      throw new ForbiddenException('Employees can only submit their self-review to their manager');
+    if (input.status === 'COMPLETE' && !isManager && !hr)
+      throw new ForbiddenException('Only the employee manager or HR can complete this review');
+    if (input.status === 'COMPLETE' && !input.rating)
+      throw new ConflictException('A rating is required to complete a performance review');
+    const updated = await this.prisma.performanceReview.update({
+      where: { id },
+      data: {
+        status: input.status,
+        selfSummary: isSelf && input.summary ? input.summary.trim() : review.selfSummary,
+        managerSummary: !isSelf && input.summary ? input.summary.trim() : review.managerSummary,
+        rating: !isSelf && input.rating ? input.rating : review.rating,
+        completedAt: input.status === 'COMPLETE' ? new Date() : null,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId: auth.organizationId,
+        actorUserId: auth.userId,
+        action: 'PERFORMANCE_REVIEW_UPDATED',
+        resourceType: 'PerformanceReview',
+        resourceId: id,
+        metadata: { from: review.status, status: input.status },
+      },
+    });
+    return updated;
+  }
+  courses(auth: AuthContext) {
+    return this.prisma.course.findMany({
+      where: { organizationId: auth.organizationId, ...(this.isHr(auth) ? {} : { status: 'PUBLISHED' }) },
+      include: { enrollments: { where: { employeeId: auth.employeeId } } },
+      orderBy: { title: 'asc' },
+    });
+  }
+  async createCourse(auth: AuthContext, input: CreateCourseDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    return this.prisma.course.create({
+      data: {
+        organizationId: auth.organizationId,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        durationMinutes: input.durationMinutes,
+        status: input.status,
+      },
+    });
+  }
+  async updateCourse(auth: AuthContext, id: string, input: UpdateCourseDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    if (!(await this.prisma.course.findFirst({ where: { id, organizationId: auth.organizationId } })))
+      throw new NotFoundException('Course not found');
+    const updated = await this.prisma.course.update({
+      where: { id },
+      data: {
+        title: input.title?.trim(),
+        description: input.description?.trim(),
+        durationMinutes: input.durationMinutes,
+        status: input.status,
+      },
+    });
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId: auth.organizationId,
+        actorUserId: auth.userId,
+        action: 'COURSE_UPDATED',
+        resourceType: 'Course',
+        resourceId: id,
+        metadata: { status: updated.status },
+      },
+    });
+    return updated;
+  }
+  async enroll(auth: AuthContext, input: EnrollDto) {
+    const employeeId = input.employeeId ?? auth.employeeId;
+    if (employeeId !== auth.employeeId && !this.isHr(auth))
+      throw new ForbiddenException('Only HR can enroll another employee');
+    const [course, employee] = await Promise.all([
+      this.prisma.course.findFirst({
+        where: { id: input.courseId, organizationId: auth.organizationId, status: { not: 'ARCHIVED' } },
+      }),
+      this.prisma.employee.findFirst({ where: { id: employeeId, organizationId: auth.organizationId } }),
+    ]);
+    if (!course) throw new NotFoundException('Course not found');
+    if (!employee) throw new NotFoundException('Employee not found');
+    return this.prisma.courseEnrollment.upsert({
+      where: {
+        organizationId_courseId_employeeId: { organizationId: auth.organizationId, courseId: course.id, employeeId },
+      },
+      update: {},
+      create: { organizationId: auth.organizationId, courseId: course.id, employeeId },
+    });
+  }
+  async updateEnrollment(auth: AuthContext, id: string, input: UpdateEnrollmentDto) {
+    const enrollment = await this.prisma.courseEnrollment.findFirst({
+      where: { id, organizationId: auth.organizationId },
+    });
+    if (!enrollment) throw new NotFoundException('Enrollment not found');
+    if (enrollment.employeeId !== auth.employeeId && !this.isHr(auth))
+      throw new ForbiddenException('Enrollment is outside your scope');
+    return this.prisma.courseEnrollment.update({
+      where: { id },
+      data: {
+        progress: input.progress,
+        status: input.progress === 100 ? 'COMPLETE' : input.progress > 0 ? 'IN_PROGRESS' : 'ENROLLED',
+        completedAt: input.progress === 100 ? new Date() : null,
+      },
+    });
+  }
 }

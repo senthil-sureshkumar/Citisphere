@@ -8,11 +8,14 @@ import { REQUIRED_ROLES } from '../common/roles.decorator';
 export class RoleGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
   canActivate(context: ExecutionContext) {
-    const required = this.reflector.getAllAndOverride<RoleCode[]>(REQUIRED_ROLES, [context.getHandler(), context.getClass()]);
+    const required = this.reflector.getAllAndOverride<RoleCode[]>(REQUIRED_ROLES, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     if (!required?.length) return true;
     const auth = context.switchToHttp().getRequest<Request>().auth;
-    if (!auth || !auth.roles.some((entry) => required.includes(entry.role))) throw new ForbiddenException('Your role cannot perform this action');
+    if (!auth || !auth.roles.some((entry) => required.includes(entry.role)))
+      throw new ForbiddenException('Your role cannot perform this action');
     return true;
   }
 }
-

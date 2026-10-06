@@ -38,11 +38,11 @@ Invitation links are single-use. If a link is expired or revoked, ask an HR Mana
 
 Use company code `northstar-labs` and the local-only password `CitiSphere2026!`.
 
-| Experience | Account |
-|---|---|
-| Employee | `olivia@northstar.local` |
-| HR Manager | `maya@northstar.local` |
-| Department Head / Executive | `aaron@northstar.local` |
+| Experience                  | Account                  |
+| --------------------------- | ------------------------ |
+| Employee                    | `olivia@northstar.local` |
+| HR Manager                  | `maya@northstar.local`   |
+| Department Head / Executive | `aaron@northstar.local`  |
 
 These accounts contain fictional data and must never be copied to production.
 

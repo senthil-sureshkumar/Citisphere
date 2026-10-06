@@ -16,3 +16,12 @@ uploads/
 backups/
 docs/launch-approval.json
 artifacts/
+# IDE / AI assistant settings (Kiro Crew, Cursor, Copilot, etc.)
+.kiro/
+.agents/
+.claude/
+.windsurf/
+.cursor/
+.idea/
+.vscode/
+skills-lock.json

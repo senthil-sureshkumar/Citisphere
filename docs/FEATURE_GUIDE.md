@@ -6,16 +6,16 @@ CitiSphere is a multi-company people operations platform. Access is determined b
 
 The workspace is arranged by business responsibility so that users can find a workflow without knowing the underlying technical module.
 
-| Product area | Purpose | Main capabilities |
-| --- | --- | --- |
-| My workspace | Private employee self-service | Profile, security, personal attendance, leave, goals, performance, learning, pay, documents and requests |
-| People management | Employee lifecycle administration | Directory, organization structure, recruitment, onboarding, offboarding and company access |
-| Time management | Working time and availability | Attendance, leave, holidays, schedules, corrections and workload signals |
-| Talent and growth | Capability and performance | Goals, reviews, learning, engagement and development |
-| Pay and benefits | Employee reward | Compensation, payroll preparation, payslips and benefit enrollment |
-| Workplace operations | Daily HR service delivery | Assets, expenses, employee relations and HR requests |
-| Governance | Controlled company administration | Policies, acknowledgements, audit history, permissions and settings |
-| Insights and planning | Workforce decisions | Operational dashboards, workforce planning, reports, trends and exports |
+| Product area          | Purpose                           | Main capabilities                                                                                        |
+| --------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| My workspace          | Private employee self-service     | Profile, security, personal attendance, leave, goals, performance, learning, pay, documents and requests |
+| People management     | Employee lifecycle administration | Directory, organization structure, recruitment, onboarding, offboarding and company access               |
+| Time management       | Working time and availability     | Attendance, leave, holidays, schedules, corrections and workload signals                                 |
+| Talent and growth     | Capability and performance        | Goals, reviews, learning, engagement and development                                                     |
+| Pay and benefits      | Employee reward                   | Compensation, payroll preparation, payslips and benefit enrollment                                       |
+| Workplace operations  | Daily HR service delivery         | Assets, expenses, employee relations and HR requests                                                     |
+| Governance            | Controlled company administration | Policies, acknowledgements, audit history, permissions and settings                                      |
+| Insights and planning | Workforce decisions               | Operational dashboards, workforce planning, reports, trends and exports                                  |
 
 Employees receive a simplified version of these areas. HR receives the complete operational structure. Executives receive workforce, talent, planning and governance information within their assigned organization or department scope.
 

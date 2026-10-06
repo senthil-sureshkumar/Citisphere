@@ -109,57 +109,104 @@ export function PearlDateInput({
     ? selected.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
     : placeholder;
 
-  return <div ref={rootRef} className={`pearl-date-picker ${className}`.trim()} data-empty={!currentValue || undefined}>
-    <input
-      id={inputId}
-      className="pearl-date-value"
-      name={name}
-      value={currentValue}
-      onChange={() => undefined}
-      required={required}
-      disabled={disabled}
-      pattern="\d{4}-\d{2}-\d{2}"
-      tabIndex={-1}
-      aria-hidden="true"
-    />
-    <button
-      className="pearl-date-trigger"
-      type="button"
-      disabled={disabled}
-      aria-label={`${ariaLabel}${selected ? `, ${display}` : ''}`}
-      aria-haspopup="dialog"
-      aria-expanded={open}
-      onClick={() => setOpen(current => !current)}
-    >
-      <span>{display}</span><CalendarDays size={18}/>
-    </button>
-    {open && <div className="pearl-calendar" role="dialog" aria-modal="false" aria-label={ariaLabel}>
-      <header>
-        <button type="button" onClick={() => setVisibleMonth(month => new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Previous month"><ChevronLeft size={18}/></button>
-        <strong>{visibleMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
-        <button type="button" onClick={() => setVisibleMonth(month => new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month"><ChevronRight size={18}/></button>
-      </header>
-      <div className="pearl-calendar-weekdays" aria-hidden="true">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => <span key={day}>{day}</span>)}</div>
-      <div className="pearl-calendar-days">{days.map(day => {
-        const next = dateValue(day);
-        const outside = day.getMonth() !== visibleMonth.getMonth();
-        const unavailable = Boolean((min && next < min) || (max && next > max));
-        return <button
-          key={next}
-          type="button"
-          disabled={unavailable}
-          className={`${outside ? 'outside ' : ''}${next === currentValue ? 'selected ' : ''}${next === today ? 'today' : ''}`}
-          onClick={() => select(day)}
-          aria-label={day.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          aria-pressed={next === currentValue}
-        >{day.getDate()}</button>;
-      })}</div>
-      <footer>
-        <button type="button" onClick={() => { commit(''); setOpen(false); }} disabled={!currentValue || required}>Clear</button>
-        <button type="button" onClick={() => select(new Date())} disabled={Boolean((min && today < min) || (max && today > max))}>Today</button>
-      </footer>
-    </div>}
-  </div>;
+  return (
+    <div ref={rootRef} className={`pearl-date-picker ${className}`.trim()} data-empty={!currentValue || undefined}>
+      <input
+        id={inputId}
+        className="pearl-date-value"
+        name={name}
+        value={currentValue}
+        onChange={() => undefined}
+        required={required}
+        disabled={disabled}
+        pattern="\d{4}-\d{2}-\d{2}"
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <button
+        className="pearl-date-trigger"
+        type="button"
+        disabled={disabled}
+        aria-label={`${ariaLabel}${selected ? `, ${display}` : ''}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{display}</span>
+        <CalendarDays size={18} />
+      </button>
+      {open && (
+        <div className="pearl-calendar" role="dialog" aria-modal="false" aria-label={ariaLabel}>
+          <header>
+            <button
+              type="button"
+              onClick={() => setVisibleMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+              aria-label="Previous month"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <strong>{visibleMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
+            <button
+              type="button"
+              onClick={() => setVisibleMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+              aria-label="Next month"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </header>
+          <div className="pearl-calendar-weekdays" aria-hidden="true">
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
+              <span key={day}>{day}</span>
+            ))}
+          </div>
+          <div className="pearl-calendar-days">
+            {days.map((day) => {
+              const next = dateValue(day);
+              const outside = day.getMonth() !== visibleMonth.getMonth();
+              const unavailable = Boolean((min && next < min) || (max && next > max));
+              return (
+                <button
+                  key={next}
+                  type="button"
+                  disabled={unavailable}
+                  className={`${outside ? 'outside ' : ''}${next === currentValue ? 'selected ' : ''}${next === today ? 'today' : ''}`}
+                  onClick={() => select(day)}
+                  aria-label={day.toLocaleDateString(undefined, {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                  aria-pressed={next === currentValue}
+                >
+                  {day.getDate()}
+                </button>
+              );
+            })}
+          </div>
+          <footer>
+            <button
+              type="button"
+              onClick={() => {
+                commit('');
+                setOpen(false);
+              }}
+              disabled={!currentValue || required}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => select(new Date())}
+              disabled={Boolean((min && today < min) || (max && today > max))}
+            >
+              Today
+            </button>
+          </footer>
+        </div>
+      )}
+    </div>
+  );
 }
 
 type PearlDateTimeInputProps = {
@@ -169,37 +216,54 @@ type PearlDateTimeInputProps = {
   defaultTime?: string;
 };
 
-export function PearlDateTimeInput({ name, required = false, ariaLabel, defaultTime = '09:00' }: PearlDateTimeInputProps) {
+export function PearlDateTimeInput({
+  name,
+  required = false,
+  ariaLabel,
+  defaultTime = '09:00',
+}: PearlDateTimeInputProps) {
   const [date, setDate] = useState('');
   const [time, setTime] = useState(defaultTime);
-  const timeOptions = useMemo(() => Array.from({ length: 48 }, (_, index) => {
-    const hour = String(Math.floor(index / 2)).padStart(2, '0');
-    const minute = index % 2 ? '30' : '00';
-    return `${hour}:${minute}`;
-  }), []);
-  return <div className="pearl-datetime-picker">
-    <input
-      className="pearl-date-value"
-      name={name}
-      value={date ? `${date}T${time}` : ''}
-      onChange={() => undefined}
-      required={required}
-      tabIndex={-1}
-      aria-hidden="true"
-    />
-    <PearlDateInput value={date} onValueChange={setDate} ariaLabel={ariaLabel} required={required}/>
-    <select value={time} onChange={event => setTime(event.target.value)} aria-label={`${ariaLabel} time`}>
-      {timeOptions.map(option => <option key={option} value={option}>{option}</option>)}
-    </select>
-  </div>;
+  const timeOptions = useMemo(
+    () =>
+      Array.from({ length: 48 }, (_, index) => {
+        const hour = String(Math.floor(index / 2)).padStart(2, '0');
+        const minute = index % 2 ? '30' : '00';
+        return `${hour}:${minute}`;
+      }),
+    [],
+  );
+  return (
+    <div className="pearl-datetime-picker">
+      <input
+        className="pearl-date-value"
+        name={name}
+        value={date ? `${date}T${time}` : ''}
+        onChange={() => undefined}
+        required={required}
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+      <PearlDateInput value={date} onValueChange={setDate} ariaLabel={ariaLabel} required={required} />
+      <select value={time} onChange={(event) => setTime(event.target.value)} aria-label={`${ariaLabel} time`}>
+        {timeOptions.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function validationCopy(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
   if (control.validity.valueMissing) return 'Please complete this field.';
   if (control.validity.typeMismatch) return 'Please enter a valid value.';
-  if (control.validity.tooShort && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)) return `Please enter at least ${control.minLength} characters.`;
+  if (control.validity.tooShort && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement))
+    return `Please enter at least ${control.minLength} characters.`;
   if (control.validity.patternMismatch) return 'Please use the requested format.';
-  if (control.validity.rangeUnderflow || control.validity.rangeOverflow) return 'Please enter a value within the allowed range.';
+  if (control.validity.rangeUnderflow || control.validity.rangeOverflow)
+    return 'Please enter a value within the allowed range.';
   return 'Please check this value.';
 }
 
@@ -207,7 +271,11 @@ export function ThemedFormValidation() {
   useEffect(() => {
     type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     function hostFor(control: FormControl) {
-      return control.closest<HTMLElement>('.pearl-date-picker') ?? control.closest<HTMLElement>('label') ?? control.parentElement;
+      return (
+        control.closest<HTMLElement>('.pearl-date-picker') ??
+        control.closest<HTMLElement>('label') ??
+        control.parentElement
+      );
     }
     function clear(control: FormControl) {
       if (!control.validity.valid) return;
@@ -218,7 +286,12 @@ export function ThemedFormValidation() {
     }
     function invalid(event: Event) {
       const control = event.target as FormControl;
-      if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)) return;
+      if (!(
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLSelectElement ||
+        control instanceof HTMLTextAreaElement
+      ))
+        return;
       event.preventDefault();
       const host = hostFor(control);
       if (!host) return;
@@ -238,7 +311,8 @@ export function ThemedFormValidation() {
         window.setTimeout(() => {
           delete form.dataset.validationFocusQueued;
           const first = form.querySelector<HTMLElement>('[aria-invalid="true"]');
-          const target = first?.closest('.pearl-date-picker')?.querySelector<HTMLElement>('.pearl-date-trigger') ?? first;
+          const target =
+            first?.closest('.pearl-date-picker')?.querySelector<HTMLElement>('.pearl-date-trigger') ?? first;
           target?.focus({ preventScroll: true });
           target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 0);
@@ -246,7 +320,12 @@ export function ThemedFormValidation() {
     }
     function changed(event: Event) {
       const control = event.target as FormControl;
-      if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement) clear(control);
+      if (
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLSelectElement ||
+        control instanceof HTMLTextAreaElement
+      )
+        clear(control);
     }
     document.addEventListener('invalid', invalid, true);
     document.addEventListener('input', changed, true);

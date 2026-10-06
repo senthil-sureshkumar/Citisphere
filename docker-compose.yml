@@ -7,11 +7,11 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-citisphere}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-locally}
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - citisphere_postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-citisphere} -d ${POSTGRES_DB:-citisphere}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-citisphere} -d ${POSTGRES_DB:-citisphere}']
       interval: 5s
       timeout: 5s
       retries: 12
@@ -20,11 +20,11 @@ services:
     image: redis:8-alpine
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - citisphere_redis:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 5s
       retries: 12
@@ -33,12 +33,14 @@ services:
     image: axllent/mailpit:v1.27
     restart: unless-stopped
     ports:
-      - "8025:8025"
+      - '1025:1025'
+      - '8025:8025'
     environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: "1"
-      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
 
   api:
+    profiles: ['application']
     restart: unless-stopped
     init: true
     # Local named-volume development uses root; the production profile runs this image as the non-root node user.
@@ -62,21 +64,27 @@ services:
       STORAGE_ROOT: /app/storage
       STORAGE_DRIVER: local
       PRISMA_SEED_COMMAND: node dist/prisma/seed.js
-    command: ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/prisma db seed && node dist/src/main.js"]
+    command:
+      [
+        'sh',
+        '-c',
+        './node_modules/.bin/prisma migrate deploy && ./node_modules/.bin/prisma db seed && node dist/src/main.js',
+      ]
     ports:
-      - "4000:4000"
+      - '4000:4000'
     volumes:
       - citisphere_documents:/app/storage
     depends_on:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/ready"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/v1/ready']
       interval: 10s
       timeout: 5s
       retries: 12
 
   web:
+    profiles: ['application']
     restart: unless-stopped
     init: true
     build:
@@ -90,17 +98,18 @@ services:
       API_PROXY_TARGET: http://api:4000/api/v1
       PORT: 3000
     ports:
-      - "3000:3000"
+      - '3000:3000'
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
       interval: 10s
       timeout: 5s
       retries: 12
 
   worker:
+    profiles: ['application']
     restart: unless-stopped
     init: true
     build:
@@ -109,12 +118,13 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-citisphere}:${POSTGRES_PASSWORD:-change-this-locally}@postgres:5432/${POSTGRES_DB:-citisphere}?schema=public
+      BULLMQ_ENABLED: 'true'
       REDIS_URL: redis://redis:6379
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
-      SMTP_SECURE: "false"
-      SMTP_USER: ""
-      SMTP_PASSWORD: ""
+      SMTP_SECURE: 'false'
+      SMTP_USER: ''
+      SMTP_PASSWORD: ''
       SMTP_FROM: CitiSphere <no-reply@citisphere.local>
     depends_on:
       postgres:
@@ -129,10 +139,10 @@ services:
   prometheus:
     image: prom/prometheus:v3.5.0
     restart: unless-stopped
-    profiles: ["monitoring"]
-    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    profiles: ['monitoring']
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=15d']
     ports:
-      - "9090:9090"
+      - '9090:9090'
     volumes:
       - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infrastructure/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -144,13 +154,13 @@ services:
   grafana:
     image: grafana/grafana:12.1.0
     restart: unless-stopped
-    profiles: ["monitoring"]
+    profiles: ['monitoring']
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-citisphere-local-only}
-      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_SIGN_UP: 'false'
     ports:
-      - "3001:3000"
+      - '3001:3000'
     volumes:
       - ./infrastructure/monitoring/grafana-datasources.yml:/etc/grafana/provisioning/datasources/citisphere.yml:ro
       - citisphere_grafana:/var/lib/grafana

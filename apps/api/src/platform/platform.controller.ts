@@ -8,9 +8,34 @@ import { PlatformService } from './platform.service';
 @Controller('platform')
 export class PlatformController {
   constructor(private readonly platform: PlatformService) {}
-  @Post('auth/login') @Throttle({ default: { limit: 6, ttl: 60_000 } }) login(@Body() input: PlatformLoginDto) { return this.platform.login(input); }
-  @Get('organizations') list(@Headers('authorization') authorization?: string) { this.platform.authorize(authorization); return this.platform.list(); }
-  @Post('organizations') create(@Headers('authorization') authorization: string | undefined, @Body() input: CreateOrganizationDto) { this.platform.authorize(authorization); return this.platform.create(input); }
-  @Patch('organizations/:id') update(@Headers('authorization') authorization: string | undefined, @Param('id') id: string, @Body() input: UpdateOrganizationDto) { this.platform.authorize(authorization); return this.platform.update(id, input); }
-  @Delete('organizations/:id') remove(@Headers('authorization') authorization: string | undefined, @Param('id') id: string, @Body() input: RetireOrganizationDto) { const operator = this.platform.authorize(authorization); return this.platform.retire(id, input, operator); }
+  @Post('auth/login') @Throttle({ default: { limit: 6, ttl: 60_000 } }) login(@Body() input: PlatformLoginDto) {
+    return this.platform.login(input);
+  }
+  @Get('organizations') list(@Headers('authorization') authorization?: string) {
+    this.platform.authorize(authorization);
+    return this.platform.list();
+  }
+  @Post('organizations') create(
+    @Headers('authorization') authorization: string | undefined,
+    @Body() input: CreateOrganizationDto,
+  ) {
+    this.platform.authorize(authorization);
+    return this.platform.create(input);
+  }
+  @Patch('organizations/:id') update(
+    @Headers('authorization') authorization: string | undefined,
+    @Param('id') id: string,
+    @Body() input: UpdateOrganizationDto,
+  ) {
+    this.platform.authorize(authorization);
+    return this.platform.update(id, input);
+  }
+  @Delete('organizations/:id') remove(
+    @Headers('authorization') authorization: string | undefined,
+    @Param('id') id: string,
+    @Body() input: RetireOrganizationDto,
+  ) {
+    const operator = this.platform.authorize(authorization);
+    return this.platform.retire(id, input, operator);
+  }
 }
