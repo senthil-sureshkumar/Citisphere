@@ -5,7 +5,7 @@ import { CalendarDays, CheckCircle2, Clock3, Plus, Save, Trash2, UsersRound } fr
 import { apiGet, apiRequest } from './api';
 import { PearlDateInput } from './pearl-controls';
 
-type RoleName = 'Employee' | 'HR' | 'Executive';
+import type { RoleName } from './workspace-role';
 type Policy = {
   id: string;
   code: string;

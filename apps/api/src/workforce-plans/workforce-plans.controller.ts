@@ -31,11 +31,7 @@ export class WorkforcePlansController {
     return this.plans.view(request.auth!, id);
   }
 
-  @Patch(':id') update(
-    @Req() request: Request,
-    @Param('id') id: string,
-    @Body() input: UpdateWorkforcePlanDto,
-  ) {
+  @Patch(':id') update(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateWorkforcePlanDto) {
     return this.plans.update(request.auth!, id, input);
   }
 

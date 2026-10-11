@@ -1,4 +1,14 @@
-import { IsDateString, IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { ApplicationStage, JobStatus } from '../generated/prisma/enums';
 
 export class CreateJobDto {
@@ -6,7 +16,9 @@ export class CreateJobDto {
   @IsString() @IsNotEmpty() @MaxLength(2000) description!: string;
   @IsString() @IsNotEmpty() @MaxLength(120) location!: string;
   @IsString() @IsNotEmpty() @MaxLength(80) employmentType!: string;
+  @IsOptional() @IsInt() @Min(1) headcount: number = 1;
   @IsOptional() @IsString() departmentId?: string;
+  @IsOptional() @IsString() recruitmentDemandId?: string;
   @IsOptional() @IsEnum(JobStatus) status: JobStatus = JobStatus.DRAFT;
 }
 export class UpdateJobDto {

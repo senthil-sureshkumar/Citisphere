@@ -46,6 +46,9 @@ export class RecruitmentService {
             planningPeriodEnd: true,
           },
         },
+        jobOpening: {
+          select: { id: true, title: true, headcount: true, status: true, createdAt: true },
+        },
         createdBy: { select: { id: true, email: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -67,8 +70,7 @@ export class RecruitmentService {
     if (!plan) throw new NotFoundException('Workforce plan not found');
     if (plan.status !== 'APPROVED')
       throw new ConflictException('Only an APPROVED workforce plan can create recruitment demand');
-    if (plan.workforceGap <= 0)
-      throw new BadRequestException('Recruitment demand requires a positive workforce gap');
+    if (plan.workforceGap <= 0) throw new BadRequestException('Recruitment demand requires a positive workforce gap');
     if (await this.prisma.recruitmentDemand.findUnique({ where: { workforcePlanId: plan.id }, select: { id: true } }))
       throw new ConflictException('Recruitment demand already exists for this workforce plan');
     try {
@@ -126,16 +128,25 @@ export class RecruitmentService {
         organizationId: auth.organizationId,
         ...(this.canManage(auth) ? {} : departmentId ? { departmentId } : { id: '__none__' }),
       },
-      include: { department: true, _count: { select: { applications: true } } },
+      include: {
+        department: true,
+        recruitmentDemand: {
+          select: {
+            id: true,
+            requiredHeadcount: true,
+            workforcePlan: { select: { id: true, name: true } },
+          },
+        },
+        _count: { select: { applications: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
   applications(auth: AuthContext) {
-    const departmentId = this.departmentScope(auth);
+    requireOrganizationHr(auth);
     return this.prisma.jobApplication.findMany({
       where: {
         organizationId: auth.organizationId,
-        ...(this.canManage(auth) ? {} : departmentId ? { jobOpening: { departmentId } } : { id: '__none__' }),
       },
       include: {
         candidate: true,
@@ -149,41 +160,116 @@ export class RecruitmentService {
   }
   async createJob(auth: AuthContext, input: CreateJobDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
+    const demand = input.recruitmentDemandId
+      ? await this.prisma.recruitmentDemand.findFirst({
+          where: { id: input.recruitmentDemandId, organizationId: auth.organizationId },
+          select: {
+            id: true,
+            departmentId: true,
+            requiredHeadcount: true,
+            status: true,
+            workforcePlan: { select: { id: true, status: true } },
+            jobOpening: { select: { id: true } },
+          },
+        })
+      : null;
+    if (input.recruitmentDemandId && !demand) throw new NotFoundException('Recruitment demand not found');
+    if (demand?.jobOpening) throw new ConflictException('A job opening already exists for this recruitment demand');
+    if (demand && demand.status !== 'OPEN')
+      throw new ConflictException('Only open recruitment demand can create a job opening');
+    if (demand && demand.workforcePlan.status !== 'APPROVED')
+      throw new ConflictException('Recruitment demand must remain linked to an approved workforce plan');
+    if (demand && input.headcount !== demand.requiredHeadcount)
+      throw new BadRequestException('Job-opening headcount must match the approved recruitment demand');
+    if (demand?.departmentId && input.departmentId !== demand.departmentId)
+      throw new BadRequestException('Job-opening department must match the recruitment demand');
+
+    const departmentId = demand?.departmentId ?? input.departmentId ?? null;
     if (
-      input.departmentId &&
+      departmentId &&
       !(await this.prisma.department.findFirst({
-        where: { id: input.departmentId, organizationId: auth.organizationId },
+        where: { id: departmentId, organizationId: auth.organizationId },
       }))
     )
       throw new NotFoundException('Department not found');
-    const job = await this.prisma.jobOpening.create({
-      data: {
-        organizationId: auth.organizationId,
-        departmentId: input.departmentId || null,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        location: input.location.trim(),
-        employmentType: input.employmentType.trim(),
-        status: input.status,
-        createdByUserId: auth.userId,
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        action: 'JOB_OPENING_CREATED',
-        resourceType: 'JobOpening',
-        resourceId: job.id,
-        metadata: { title: job.title },
-      },
-    });
-    return job;
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const job = await transaction.jobOpening.create({
+          data: {
+            organizationId: auth.organizationId,
+            departmentId,
+            recruitmentDemandId: demand?.id ?? null,
+            title: input.title.trim(),
+            description: input.description.trim(),
+            location: input.location.trim(),
+            employmentType: input.employmentType.trim(),
+            headcount: input.headcount,
+            status: input.status,
+            createdByUserId: auth.userId,
+          },
+          include: {
+            department: { select: { id: true, name: true } },
+            recruitmentDemand: {
+              select: {
+                id: true,
+                requiredHeadcount: true,
+                workforcePlan: { select: { id: true, name: true } },
+              },
+            },
+          },
+        });
+        await transaction.auditLog.create({
+          data: {
+            organizationId: auth.organizationId,
+            actorUserId: auth.userId,
+            action: 'JOB_OPENING_CREATED',
+            resourceType: 'JobOpening',
+            resourceId: job.id,
+            metadata: {
+              title: job.title,
+              headcount: job.headcount,
+              recruitmentDemandId: demand?.id ?? null,
+              workforcePlanId: demand?.workforcePlan.id ?? null,
+            },
+          },
+        });
+        if (demand)
+          await transaction.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'RECRUITMENT_DEMAND_JOB_OPENING_LINKED',
+              resourceType: 'RecruitmentDemand',
+              resourceId: demand.id,
+              metadata: {
+                jobOpeningId: job.id,
+                workforcePlanId: demand.workforcePlan.id,
+                headcount: job.headcount,
+              },
+            },
+          });
+        return job;
+      });
+    } catch (error) {
+      if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002')
+        throw new ConflictException('A job opening already exists for this recruitment demand');
+      throw error;
+    }
   }
   async updateJob(auth: AuthContext, id: string, input: UpdateJobDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
     const job = await this.prisma.jobOpening.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!job) throw new NotFoundException('Job opening not found');
+    if (job.recruitmentDemandId && input.departmentId !== undefined) {
+      const demand = await this.prisma.recruitmentDemand.findFirst({
+        where: { id: job.recruitmentDemandId, organizationId: auth.organizationId },
+        select: { departmentId: true },
+      });
+      if (!demand) throw new NotFoundException('Recruitment demand not found');
+      if (demand.departmentId && input.departmentId !== demand.departmentId)
+        throw new BadRequestException('Job-opening department must match the recruitment demand');
+    }
     if (
       input.departmentId &&
       !(await this.prisma.department.findFirst({

@@ -52,8 +52,12 @@ describe('ScenariosService', () => {
       workforceScenario,
       auditLog,
       $transaction: jest.fn(
-        async (callback: (transaction: { workforceScenario: typeof workforceScenario; auditLog: typeof auditLog }) => unknown) =>
-          callback({ workforceScenario, auditLog }),
+        async (
+          callback: (transaction: {
+            workforceScenario: typeof workforceScenario;
+            auditLog: typeof auditLog;
+          }) => unknown,
+        ) => callback({ workforceScenario, auditLog }),
       ),
     };
   }
@@ -126,10 +130,13 @@ describe('ScenariosService', () => {
     const prisma = prismaMock();
     const history = historyMock();
     await expect(
-      new ScenariosService(prisma as never, history as never).create(departmentAuth as never, {
-        ...input,
-        departmentId: 'department-b',
-      } as never),
+      new ScenariosService(prisma as never, history as never).create(
+        departmentAuth as never,
+        {
+          ...input,
+          departmentId: 'department-b',
+        } as never,
+      ),
     ).rejects.toThrow('Department not found');
     expect(history.headcountForDepartment).not.toHaveBeenCalled();
   });
@@ -211,10 +218,13 @@ describe('ScenariosService', () => {
   it('rejects a no-op assumption set', async () => {
     const prisma = prismaMock();
     await expect(
-      new ScenariosService(prisma as never, historyMock() as never).create(organizationAuth as never, {
-        ...input,
-        assumptions: { addEmployees: 0, removeEmployees: 0, hiringTargetAdjustment: 0 },
-      } as never),
+      new ScenariosService(prisma as never, historyMock() as never).create(
+        organizationAuth as never,
+        {
+          ...input,
+          assumptions: { addEmployees: 0, removeEmployees: 0, hiringTargetAdjustment: 0 },
+        } as never,
+      ),
     ).rejects.toThrow('must change the recorded baseline or target');
     expect(prisma.workforceScenario.create).not.toHaveBeenCalled();
   });

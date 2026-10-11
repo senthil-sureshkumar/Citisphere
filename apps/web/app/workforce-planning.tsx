@@ -55,6 +55,7 @@ type Plan = {
     requiredHeadcount: number;
     status: 'OPEN' | 'FULFILLED' | 'CANCELLED';
     createdAt: string;
+    jobOpening: { id: string; title: string; headcount: number; status: string } | null;
   } | null;
 };
 type PlanOptions = {
@@ -88,9 +89,13 @@ const ownerName = (owner: Plan['owner'] | PlanOptions['owners'][number]) =>
 export function WorkforcePlanningPage({
   canCreateRecruitmentDemand = false,
   initialPlanId,
+  initialScenarioId,
+  onOpenDemand,
 }: {
   canCreateRecruitmentDemand?: boolean;
   initialPlanId?: string;
+  initialScenarioId?: string;
+  onOpenDemand?: (demandId: string) => void;
 }) {
   const [options, setOptions] = useState<PlanOptions | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -113,8 +118,13 @@ export function WorkforcePlanningPage({
       ]);
       setOptions(available);
       setPlans(rows);
-      if (available.scope === 'DEPARTMENT' && available.departments[0])
+      const sourceScenario = available.scenarios.find((scenario) => scenario.id === initialScenarioId);
+      if (sourceScenario) {
+        setScenarioId(sourceScenario.id);
+        setDepartmentId(sourceScenario.departmentId ?? '');
+      } else if (available.scope === 'DEPARTMENT' && available.departments[0]) {
         setDepartmentId(available.departments[0].id);
+      }
       const initial = rows.find((plan) => plan.id === initialPlanId) ?? rows[0];
       if (initial) await selectPlan(initial.id);
       else setSelected(null);
@@ -124,7 +134,7 @@ export function WorkforcePlanningPage({
     } finally {
       setLoading(false);
     }
-  }, [initialPlanId, selectPlan]);
+  }, [initialPlanId, initialScenarioId, selectPlan]);
 
   useEffect(() => {
     void load();
@@ -236,14 +246,28 @@ export function WorkforcePlanningPage({
       <header className="scenario-page-heading">
         <div>
           <p className="panel-kicker">Governed workforce commitments</p>
-          <h2>Workforce Plans</h2>
+          <h2>Governed Workforce Plans</h2>
           <p>Turn recorded workforce baselines or reviewed scenarios into owned, auditable headcount plans.</p>
         </div>
-        <span><ShieldCheck size={17} /> {options?.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}</span>
+        <span>
+          <ShieldCheck size={17} /> {options?.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}
+        </span>
       </header>
       {message && <div className="connected-notice">{message}</div>}
       {loading ? (
-        <div className="connected-empty"><span className="live-spinner" /><b>Loading workforce plans</b></div>
+        <div className="connected-empty">
+          <span className="live-spinner" />
+          <b>Loading workforce plans</b>
+        </div>
+      ) : !options ? (
+        <div className="connected-empty" role="alert">
+          <ShieldCheck size={22} />
+          <b>Workforce planning could not be loaded</b>
+          <span>Retry to restore authorized baselines, scenarios, owners and plans.</span>
+          <button type="button" className="button small" onClick={() => void load()}>
+            Try again
+          </button>
+        </div>
       ) : (
         <>
           <form className="live-form live-form-grid scenario-create-form" onSubmit={createPlan}>
@@ -253,12 +277,15 @@ export function WorkforcePlanningPage({
             </label>
             <label>
               Source
-              <select value={scenarioId} onChange={(event) => {
-                const id = event.target.value;
-                setScenarioId(id);
-                const scenario = options?.scenarios.find((item) => item.id === id);
-                if (scenario) setDepartmentId(scenario.departmentId || '');
-              }}>
+              <select
+                value={scenarioId}
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setScenarioId(id);
+                  const scenario = options?.scenarios.find((item) => item.id === id);
+                  if (scenario) setDepartmentId(scenario.departmentId || '');
+                }}
+              >
                 <option value="">Direct historical baseline</option>
                 {options?.scenarios.map((scenario) => (
                   <option key={scenario.id} value={scenario.id}>
@@ -275,12 +302,22 @@ export function WorkforcePlanningPage({
                 onChange={(event) => setDepartmentId(event.target.value)}
               >
                 {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
-                {options?.departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                {options?.departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
               Planning period start
-              <input name="planningPeriodStart" type="date" defaultValue={periodStart} min={chosenScenario?.baselineTo.slice(0, 10)} required />
+              <input
+                name="planningPeriodStart"
+                type="date"
+                defaultValue={periodStart}
+                min={chosenScenario?.baselineTo.slice(0, 10)}
+                required
+              />
             </label>
             <label>
               Planning period end
@@ -301,33 +338,58 @@ export function WorkforcePlanningPage({
             <label>
               Plan owner
               <select name="ownerUserId" required defaultValue={options?.owners[0]?.id || ''}>
-                {options?.owners.map((owner) => <option key={owner.id} value={owner.id}>{ownerName(owner)}</option>)}
+                {options?.owners.map((owner) => (
+                  <option key={owner.id} value={owner.id}>
+                    {ownerName(owner)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="wide-field">
               Description
-              <textarea name="description" maxLength={1000} placeholder="Planning objective, constraints, and review context" />
+              <textarea
+                name="description"
+                maxLength={1000}
+                placeholder="Planning objective, constraints, and review context"
+              />
             </label>
             {chosenScenario && (
               <div className="plan-source-summary">
                 <b>Scenario baseline: {chosenScenario.result.baselineHeadcount}</b>
-                <span>Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}</span>
+                <span>
+                  Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}
+                </span>
               </div>
             )}
-            <button className="button small" type="submit"><ClipboardCheck size={16} /> Create workforce plan</button>
+            <button className="button small" type="submit">
+              <ClipboardCheck size={16} /> Create workforce plan
+            </button>
           </form>
 
           <div className="scenario-workspace">
             <aside className="scenario-list" aria-label="Workforce plans">
               <header>
-                <div><p className="panel-kicker">Plan register</p><h3>Current plans</h3></div>
-                <button aria-label="Refresh plans" onClick={() => void load()}><RefreshCw size={16} /></button>
+                <div>
+                  <p className="panel-kicker">Plan register</p>
+                  <h3>Current plans</h3>
+                </div>
+                <button aria-label="Refresh plans" onClick={() => void load()}>
+                  <RefreshCw size={16} />
+                </button>
               </header>
               {plans.map((plan) => (
-                <button key={plan.id} className={selected?.id === plan.id ? 'active' : ''} onClick={() => void selectPlan(plan.id)}>
-                  <span><ClipboardCheck size={16} /> {plan.status}</span>
+                <button
+                  key={plan.id}
+                  className={selected?.id === plan.id ? 'active' : ''}
+                  onClick={() => void selectPlan(plan.id)}
+                >
+                  <span>
+                    <ClipboardCheck size={16} /> {plan.status}
+                  </span>
                   <b>{plan.name}</b>
-                  <small>{plan.department?.name ?? 'Entire organization'} · gap {plan.workforceGap}</small>
+                  <small>
+                    {plan.department?.name ?? 'Entire organization'} · gap {plan.workforceGap}
+                  </small>
                 </button>
               ))}
               {!plans.length && <p className="scenario-empty">No workforce plans exist in this scope.</p>}
@@ -337,7 +399,9 @@ export function WorkforcePlanningPage({
               <div className="scenario-detail workforce-plan-detail">
                 <header>
                   <div>
-                    <p className="panel-kicker">{selected.status} · {selected.approvalState.replaceAll('_', ' ')}</p>
+                    <p className="panel-kicker">
+                      {selected.status} · {selected.approvalState.replaceAll('_', ' ')}
+                    </p>
                     <h3>{selected.name}</h3>
                     <p>{selected.description || 'No additional planning context recorded.'}</p>
                   </div>
@@ -345,24 +409,60 @@ export function WorkforcePlanningPage({
                 </header>
                 <div className="live-summary">
                   {summaryRows.map(([label, value, note, Icon]) => (
-                    <article key={String(label)}><span className="blue"><Icon size={18} /></span><small>{String(label)}</small><b>{String(value)}</b><em>{String(note)}</em></article>
+                    <article key={String(label)}>
+                      <span className="blue">
+                        <Icon size={18} />
+                      </span>
+                      <small>{String(label)}</small>
+                      <b>{String(value)}</b>
+                      <em>{String(note)}</em>
+                    </article>
                   ))}
                 </div>
                 <section className="plan-governance-summary">
-                  <div><small>Planning period</small><b>{selected.planningPeriodStart.slice(0, 10)} to {selected.planningPeriodEnd.slice(0, 10)}</b></div>
-                  <div><small>Owner</small><b>{ownerName(selected.owner)}</b></div>
-                  <div><small>Source</small><b>{selected.selectedScenario ? `${selected.selectedScenario.name} v${selected.selectedScenario.version}` : 'Workforce history'}</b></div>
-                  <div><small>Team allocation</small><b>Not allocated</b></div>
+                  <div>
+                    <small>Planning period</small>
+                    <b>
+                      {selected.planningPeriodStart.slice(0, 10)} to {selected.planningPeriodEnd.slice(0, 10)}
+                    </b>
+                  </div>
+                  <div>
+                    <small>Owner</small>
+                    <b>{ownerName(selected.owner)}</b>
+                  </div>
+                  <div>
+                    <small>Source</small>
+                    <b>
+                      {selected.selectedScenario
+                        ? `${selected.selectedScenario.name} v${selected.selectedScenario.version}`
+                        : 'Workforce history'}
+                    </b>
+                  </div>
+                  <div>
+                    <small>Team allocation</small>
+                    <b>Not allocated</b>
+                  </div>
                 </section>
 
                 <section className="plan-recruitment-link" aria-label="Linked recruitment demand">
-                  <span><BriefcaseBusiness size={18} /></span>
+                  <span>
+                    <BriefcaseBusiness size={18} />
+                  </span>
                   <div>
                     <small>Workforce Plan → Recruitment Demand</small>
                     {selected.recruitmentDemand ? (
                       <>
-                        <b>{selected.recruitmentDemand.status} · {selected.recruitmentDemand.requiredHeadcount} required</b>
+                        <b>
+                          {selected.recruitmentDemand.status} · {selected.recruitmentDemand.requiredHeadcount} required
+                        </b>
                         <p>Linked {new Date(selected.recruitmentDemand.createdAt).toLocaleString()}</p>
+                        {selected.recruitmentDemand.jobOpening && (
+                          <p>
+                            Job opening: {selected.recruitmentDemand.jobOpening.title} ·{' '}
+                            {selected.recruitmentDemand.jobOpening.headcount} positions ·{' '}
+                            {selected.recruitmentDemand.jobOpening.status}
+                          </p>
+                        )}
                       </>
                     ) : selected.status === 'APPROVED' && selected.workforceGap > 0 ? (
                       <>
@@ -376,42 +476,126 @@ export function WorkforcePlanningPage({
                       </>
                     )}
                   </div>
-                  {canCreateRecruitmentDemand && selected.status === 'APPROVED' && selected.workforceGap > 0 && !selected.recruitmentDemand && (
-                    <button className="button small" onClick={() => void createRecruitmentDemand()}>
-                      Create recruitment demand
+                  {canCreateRecruitmentDemand &&
+                    selected.status === 'APPROVED' &&
+                    selected.workforceGap > 0 &&
+                    !selected.recruitmentDemand && (
+                      <button className="button small" onClick={() => void createRecruitmentDemand()}>
+                        Create recruitment demand
+                      </button>
+                    )}
+                  {selected.recruitmentDemand && onOpenDemand && (
+                    <button
+                      className="button small secondary"
+                      type="button"
+                      onClick={() => onOpenDemand(selected.recruitmentDemand!.id)}
+                    >
+                      Open recruitment demand
                     </button>
                   )}
                 </section>
 
                 {(selected.status === 'DRAFT' || selected.status === 'REJECTED') && (
-                  <form key={selected.id} className="live-form live-form-grid scenario-version-form" onSubmit={updatePlan}>
-                    <label>Plan name<input name="name" defaultValue={selected.name} required maxLength={120} /></label>
-                    <label>Period start<input name="planningPeriodStart" type="date" defaultValue={selected.planningPeriodStart.slice(0, 10)} min={selected.baselineDate.slice(0, 10)} required /></label>
-                    <label>Period end<input name="planningPeriodEnd" type="date" defaultValue={selected.planningPeriodEnd.slice(0, 10)} required /></label>
-                    {!selected.selectedScenarioId && <label>Target headcount<input name="targetHeadcount" type="number" min="0" max="1000000" defaultValue={selected.targetHeadcount} required /></label>}
-                    <label>Owner<select name="ownerUserId" defaultValue={selected.ownerUserId}>{options?.owners.map((owner) => <option key={owner.id} value={owner.id}>{ownerName(owner)}</option>)}</select></label>
-                    <button className="button small" type="submit"><RefreshCw size={16} /> Save draft</button>
+                  <form
+                    key={selected.id}
+                    className="live-form live-form-grid scenario-version-form"
+                    onSubmit={updatePlan}
+                  >
+                    <label>
+                      Plan name
+                      <input name="name" defaultValue={selected.name} required maxLength={120} />
+                    </label>
+                    <label>
+                      Period start
+                      <input
+                        name="planningPeriodStart"
+                        type="date"
+                        defaultValue={selected.planningPeriodStart.slice(0, 10)}
+                        min={selected.baselineDate.slice(0, 10)}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Period end
+                      <input
+                        name="planningPeriodEnd"
+                        type="date"
+                        defaultValue={selected.planningPeriodEnd.slice(0, 10)}
+                        required
+                      />
+                    </label>
+                    {!selected.selectedScenarioId && (
+                      <label>
+                        Target headcount
+                        <input
+                          name="targetHeadcount"
+                          type="number"
+                          min="0"
+                          max="1000000"
+                          defaultValue={selected.targetHeadcount}
+                          required
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Owner
+                      <select name="ownerUserId" defaultValue={selected.ownerUserId}>
+                        {options?.owners.map((owner) => (
+                          <option key={owner.id} value={owner.id}>
+                            {ownerName(owner)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="button small" type="submit">
+                      <RefreshCw size={16} /> Save draft
+                    </button>
                   </form>
                 )}
 
                 <div className="plan-workflow-actions">
-                  {selected.status === 'DRAFT' && <button className="button small" onClick={() => void transition('submit')}><Send size={16} /> Submit for approval</button>}
+                  {selected.status === 'DRAFT' && (
+                    <button className="button small" onClick={() => void transition('submit')}>
+                      <Send size={16} /> Submit for approval
+                    </button>
+                  )}
                   {selected.status === 'SUBMITTED' && (
                     <>
-                      <form onSubmit={(event) => void decide(event, 'approve')}><input name="reason" maxLength={500} required placeholder="Approval evidence" /><button className="button small"><CheckCircle2 size={16} /> Approve</button></form>
-                      <form onSubmit={(event) => void decide(event, 'reject')}><input name="reason" maxLength={500} required placeholder="Required revision" /><button className="button small"><XCircle size={16} /> Reject</button></form>
+                      <form onSubmit={(event) => void decide(event, 'approve')}>
+                        <input name="reason" maxLength={500} required placeholder="Approval evidence" />
+                        <button className="button small">
+                          <CheckCircle2 size={16} /> Approve
+                        </button>
+                      </form>
+                      <form onSubmit={(event) => void decide(event, 'reject')}>
+                        <input name="reason" maxLength={500} required placeholder="Required revision" />
+                        <button className="button small">
+                          <XCircle size={16} /> Reject
+                        </button>
+                      </form>
                     </>
                   )}
-                  {selected.status !== 'ARCHIVED' && <button className="button small secondary" onClick={() => void transition('archive')}><Archive size={16} /> Archive</button>}
+                  {selected.status !== 'ARCHIVED' && (
+                    <button className="button small secondary" onClick={() => void transition('archive')}>
+                      <Archive size={16} /> Archive
+                    </button>
+                  )}
                 </div>
 
                 <section className="scenario-explanation">
                   <h4>Audit history</h4>
                   {selected.auditHistory?.map((entry) => (
-                    <p key={entry.id}><b>{entry.action.replaceAll('_', ' ')}</b> · {entry.actor?.email ?? 'System'} · {new Date(entry.createdAt).toLocaleString()}{entry.reason ? ` · ${entry.reason}` : ''}</p>
+                    <p key={entry.id}>
+                      <b>{entry.action.replaceAll('_', ' ')}</b> · {entry.actor?.email ?? 'System'} ·{' '}
+                      {new Date(entry.createdAt).toLocaleString()}
+                      {entry.reason ? ` · ${entry.reason}` : ''}
+                    </p>
                   ))}
                   {!selected.auditHistory?.length && <p>No audit events recorded.</p>}
-                  <small>This plan supports human workforce decisions. Recruitment demand does not create candidates, job openings, or employment decisions.</small>
+                  <small>
+                    This plan supports human workforce decisions. Recruitment demand does not create candidates, job
+                    openings, or employment decisions.
+                  </small>
                 </section>
               </div>
             )}

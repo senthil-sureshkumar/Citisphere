@@ -35,7 +35,12 @@ type Insight = {
   evidence: { rule: string; window: { from: string; to: string }; metrics: Record<string, string | number | boolean> };
   detectedAt: string;
 };
-type InsightResponse = { generatedAt: string; scope: 'DEPARTMENT' | 'ORGANIZATION'; methodology: string; insights: Insight[] };
+type InsightResponse = {
+  generatedAt: string;
+  scope: 'DEPARTMENT' | 'ORGANIZATION';
+  methodology: string;
+  insights: Insight[];
+};
 type Scenario = {
   id: string;
   name: string;
@@ -51,7 +56,13 @@ type Scenario = {
     explanation?: string[];
   };
 };
-type RecruitmentDemand = { id: string; workforcePlanId: string; requiredHeadcount: number; status: string; createdAt: string };
+type RecruitmentDemand = {
+  id: string;
+  workforcePlanId: string;
+  requiredHeadcount: number;
+  status: string;
+  createdAt: string;
+};
 type Plan = {
   id: string;
   name: string;
@@ -130,7 +141,10 @@ export function ExecutiveDecisionSupport({
     void load();
   }, [load]);
 
-  const openInsights = useMemo(() => data?.insightResponse.insights.filter((insight) => insight.status === 'OPEN') ?? [], [data]);
+  const openInsights = useMemo(
+    () => data?.insightResponse.insights.filter((insight) => insight.status === 'OPEN') ?? [],
+    [data],
+  );
   const decisionPlans = useMemo(
     () => data?.plans.filter((plan) => plan.status === 'SUBMITTED' || plan.status === 'APPROVED') ?? [],
     [data],
@@ -140,8 +154,7 @@ export function ExecutiveDecisionSupport({
   const previousHeadcount = data?.headcount.points.at(-2);
   const joins = data?.joinsExits.points.reduce((total, point) => total + point.joins, 0) ?? 0;
   const exits = data?.joinsExits.points.reduce((total, point) => total + point.exits, 0) ?? 0;
-  const approvedLeaveDays =
-    data?.workforce.trends.leave.reduce((total, point) => total + point.approvedDays, 0) ?? 0;
+  const approvedLeaveDays = data?.workforce.trends.leave.reduce((total, point) => total + point.approvedDays, 0) ?? 0;
   const demandHeadcount = openDemands.reduce((total, demand) => total + demand.requiredHeadcount, 0);
   const resolvedScope = data?.workforce.scope || scopeLabel;
 
@@ -157,7 +170,9 @@ export function ExecutiveDecisionSupport({
       <section className="role-overview app-panel executive-decision-loading">
         <ShieldAlert size={22} />
         <b>{message || 'Executive decision support is unavailable'}</b>
-        <button className="button small" onClick={() => void load()}>Retry</button>
+        <button className="button small" onClick={() => void load()}>
+          Retry
+        </button>
       </section>
     );
 
@@ -167,38 +182,111 @@ export function ExecutiveDecisionSupport({
         <div>
           <p className="panel-kicker">Executive decision support</p>
           <h2>What is happening, and what decision may be needed?</h2>
-          <p>Follow persisted workforce evidence through governed scenarios, plans, and HR-controlled recruitment demand.</p>
+          <p>
+            Follow persisted workforce evidence through governed scenarios, plans, and HR-controlled recruitment demand.
+          </p>
         </div>
         <div className="role-overview-scope" aria-label={`Viewing ${resolvedScope}`}>
-          <small>Viewing</small><b>{resolvedScope === 'Whole organization' ? 'Entire organization' : resolvedScope}</b>
-          <button aria-label="Refresh executive decision support" onClick={() => void load()}><RefreshCw size={15} /></button>
+          <small>Viewing</small>
+          <b>{resolvedScope === 'Whole organization' ? 'Entire organization' : resolvedScope}</b>
+          <button aria-label="Refresh executive decision support" onClick={() => void load()}>
+            <RefreshCw size={15} />
+          </button>
         </div>
       </section>
 
       {message && <div className="connected-notice">{message}</div>}
       <section className="executive-decision-metrics" aria-label="Current decision-support status">
-        <article className="app-panel"><Users size={18} /><small>Current headcount</small><b>{data.workforce.metrics.headcount}</b><em>{data.workforce.metrics.active} active</em></article>
-        <article className="app-panel"><ShieldAlert size={18} /><small>Open insights</small><b>{openInsights.length}</b><em>Explainable conditions</em></article>
-        <article className="app-panel"><GitBranch size={18} /><small>Recent scenarios</small><b>{data.scenarios.length}</b><em>Persisted versions</em></article>
-        <article className="app-panel"><ClipboardCheck size={18} /><small>Decision plans</small><b>{decisionPlans.length}</b><em>Submitted or approved</em></article>
-        <article className="app-panel"><BriefcaseBusiness size={18} /><small>Open demand</small><b>{demandHeadcount}</b><em>{openDemands.length} linked records</em></article>
+        <article className="app-panel">
+          <Users size={18} />
+          <small>Current headcount</small>
+          <b>{data.workforce.metrics.headcount}</b>
+          <em>{data.workforce.metrics.active} active</em>
+        </article>
+        <article className="app-panel">
+          <ShieldAlert size={18} />
+          <small>Open insights</small>
+          <b>{openInsights.length}</b>
+          <em>Explainable conditions</em>
+        </article>
+        <article className="app-panel">
+          <GitBranch size={18} />
+          <small>Recent scenarios</small>
+          <b>{data.scenarios.length}</b>
+          <em>Persisted versions</em>
+        </article>
+        <article className="app-panel">
+          <ClipboardCheck size={18} />
+          <small>Decision plans</small>
+          <b>{decisionPlans.length}</b>
+          <em>Submitted or approved</em>
+        </article>
+        <article className="app-panel">
+          <BriefcaseBusiness size={18} />
+          <small>Open demand</small>
+          <b>{demandHeadcount}</b>
+          <em>{openDemands.length} linked records</em>
+        </article>
       </section>
 
       <section className="executive-decision-grid">
         <article className="app-panel executive-trend-card">
-          <header><div><p className="panel-kicker">Workforce Intelligence</p><h3>Current workforce trends</h3></div><TrendingUp size={20} /></header>
+          <header>
+            <div>
+              <p className="panel-kicker">Workforce Intelligence</p>
+              <h3>Current workforce trends</h3>
+            </div>
+            <TrendingUp size={20} />
+          </header>
           <dl>
-            <div><dt>Latest headcount</dt><dd>{latestHeadcount?.headcount ?? data.workforce.metrics.headcount}</dd><small>{previousHeadcount ? `${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount >= 0 ? '+' : ''}${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount} since prior recorded point` : 'Current recorded point'}</small></div>
-            <div><dt>Joins / exits</dt><dd>{joins} / {exits}</dd><small>{data.workforce.range.from} to {data.workforce.range.to}</small></div>
-            <div><dt>Attendance</dt><dd>{data.workforce.metrics.attendanceRecordsInRange}</dd><small>Recorded entries in range</small></div>
-            <div><dt>Approved leave</dt><dd>{approvedLeaveDays}</dd><small>Days starting in range</small></div>
+            <div>
+              <dt>Latest headcount</dt>
+              <dd>{latestHeadcount?.headcount ?? data.workforce.metrics.headcount}</dd>
+              <small>
+                {previousHeadcount
+                  ? `${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount >= 0 ? '+' : ''}${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount} since prior recorded point`
+                  : 'Current recorded point'}
+              </small>
+            </div>
+            <div>
+              <dt>Joins / exits</dt>
+              <dd>
+                {joins} / {exits}
+              </dd>
+              <small>
+                {data.workforce.range.from} to {data.workforce.range.to}
+              </small>
+            </div>
+            <div>
+              <dt>Attendance</dt>
+              <dd>{data.workforce.metrics.attendanceRecordsInRange}</dd>
+              <small>Recorded entries in range</small>
+            </div>
+            <div>
+              <dt>Approved leave</dt>
+              <dd>{approvedLeaveDays}</dd>
+              <small>Days starting in range</small>
+            </div>
           </dl>
-          {!data.headcount.range.complete && <p className="decision-data-note">History is complete from {data.headcount.range.coverageFrom ?? 'the first recorded fact'}; earlier data was not invented.</p>}
-          <button onClick={() => onOpen('Workforce')}>Open Workforce Intelligence <ArrowRight size={15} /></button>
+          {!data.headcount.range.complete && (
+            <p className="decision-data-note">
+              History is complete from {data.headcount.range.coverageFrom ?? 'the first recorded fact'}; earlier data
+              was not invented.
+            </p>
+          )}
+          <button onClick={() => onOpen('Workforce')}>
+            Open Workforce Intelligence <ArrowRight size={15} />
+          </button>
         </article>
 
         <article className="app-panel executive-insight-card">
-          <header><div><p className="panel-kicker">Explainable Insights</p><h3>Open evidence-backed conditions</h3></div><span>{openInsights.length}</span></header>
+          <header>
+            <div>
+              <p className="panel-kicker">Explainable Insights</p>
+              <h3>Open evidence-backed conditions</h3>
+            </div>
+            <span>{openInsights.length}</span>
+          </header>
           <div>
             {openInsights.slice(0, 4).map((insight) => {
               const relatedScenarios = data.scenarios.filter((scenario) =>
@@ -206,7 +294,12 @@ export function ExecutiveDecisionSupport({
               );
               return (
                 <article key={insight.id}>
-                  <header><b>{insightLabels[insight.type] ?? insight.type.replaceAll('_', ' ')}</b><strong>{insight.severity} · {insight.status}</strong></header>
+                  <header>
+                    <b>{insightLabels[insight.type] ?? insight.type.replaceAll('_', ' ')}</b>
+                    <strong>
+                      {insight.severity} · {insight.status}
+                    </strong>
+                  </header>
                   <p>{insight.explanation}</p>
                   <small>Evidence rule: {insight.evidence.rule}</small>
                   <small>
@@ -216,52 +309,129 @@ export function ExecutiveDecisionSupport({
                       .map(([label, value]) => `${label.replaceAll(/([A-Z])/g, ' $1').toLowerCase()}: ${String(value)}`)
                       .join(' · ') || 'No numeric evidence recorded'}
                   </small>
-                  <small>Observed {insight.evidence.window.from} to {insight.evidence.window.to} · detected {new Date(insight.detectedAt).toLocaleString()}</small>
+                  <small>
+                    Observed {insight.evidence.window.from} to {insight.evidence.window.to} · detected{' '}
+                    {new Date(insight.detectedAt).toLocaleString()}
+                  </small>
                   {relatedScenarios[0] ? (
-                    <button onClick={() => onOpenRecord('Scenarios', relatedScenarios[0]!.id)}>Open related scenario: {relatedScenarios[0]!.name} <ArrowRight size={14} /></button>
+                    <button onClick={() => onOpenRecord('Scenarios', relatedScenarios[0]!.id)}>
+                      Open related scenario: {relatedScenarios[0]!.name} <ArrowRight size={14} />
+                    </button>
                   ) : (
-                    <button onClick={() => onOpen('Scenarios')}>Open Scenario Planning <ArrowRight size={14} /></button>
+                    <button onClick={() => onOpen('Scenarios')}>
+                      Open Scenario Planning <ArrowRight size={14} />
+                    </button>
                   )}
                 </article>
               );
             })}
-            {!openInsights.length && <div className="role-overview-empty"><CheckCircle2 size={20} /><div><b>No rules currently report an open condition</b><span>Evidence was evaluated for the authorized scope.</span></div></div>}
+            {!openInsights.length && (
+              <div className="role-overview-empty">
+                <CheckCircle2 size={20} />
+                <div>
+                  <b>No rules currently report an open condition</b>
+                  <span>Evidence was evaluated for the authorized scope.</span>
+                </div>
+              </div>
+            )}
           </div>
         </article>
       </section>
 
       <section className="app-panel executive-decision-chain">
-        <header><div><p className="panel-kicker">Governed decision chain</p><h3>Scenario → Workforce Plan → Recruitment Demand</h3></div><span>Human decision required</span></header>
+        <header>
+          <div>
+            <p className="panel-kicker">Governed decision chain</p>
+            <h3>Scenario → Workforce Plan → Recruitment Demand</h3>
+          </div>
+          <span>Human decision required</span>
+        </header>
         <div>
           {data.scenarios.slice(0, 5).map((scenario) => {
             const linkedPlan = data.plans.find((plan) => plan.selectedScenarioId === scenario.id);
-            const linkedDemand = linkedPlan?.recruitmentDemand ?? data.demands.find((demand) => demand.workforcePlanId === linkedPlan?.id) ?? null;
+            const linkedDemand =
+              linkedPlan?.recruitmentDemand ??
+              data.demands.find((demand) => demand.workforcePlanId === linkedPlan?.id) ??
+              null;
             return (
               <article key={scenario.id}>
                 <section>
-                  <GitBranch size={17} /><div><small>Scenario · {scenario.status}</small><b>{scenario.name} v{scenario.version}</b><p>{scenario.department?.name ?? 'Entire organization'} · gap {scenario.result.workforceGap ?? 'not recorded'} · updated {new Date(scenario.updatedAt).toLocaleString()}</p></div>
-                  <button onClick={() => onOpenRecord('Scenarios', scenario.id)}>Review <ArrowRight size={14} /></button>
+                  <GitBranch size={17} />
+                  <div>
+                    <small>Scenario · {scenario.status}</small>
+                    <b>
+                      {scenario.name} v{scenario.version}
+                    </b>
+                    <p>
+                      {scenario.department?.name ?? 'Entire organization'} · gap{' '}
+                      {scenario.result.workforceGap ?? 'not recorded'} · updated{' '}
+                      {new Date(scenario.updatedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <button onClick={() => onOpenRecord('Scenarios', scenario.id)}>
+                    Review <ArrowRight size={14} />
+                  </button>
                 </section>
                 <ArrowRight className="decision-chain-arrow" size={17} />
                 <section className={!linkedPlan ? 'pending' : ''}>
-                  <ClipboardCheck size={17} /><div><small>Workforce Plan{linkedPlan ? ` · ${linkedPlan.status}` : ''}</small><b>{linkedPlan?.name ?? 'No linked plan'}</b><p>{linkedPlan ? `${linkedPlan.department?.name ?? 'Entire organization'} · gap ${linkedPlan.workforceGap} · updated ${new Date(linkedPlan.updatedAt).toLocaleString()}` : 'Create a governed plan when this scenario is ready.'}</p></div>
-                  <button onClick={() => linkedPlan ? onOpenRecord('Workforce Plans', linkedPlan.id) : onOpen('Workforce Plans')}>{linkedPlan ? 'Review' : 'Open plans'} <ArrowRight size={14} /></button>
+                  <ClipboardCheck size={17} />
+                  <div>
+                    <small>Workforce Plan{linkedPlan ? ` · ${linkedPlan.status}` : ''}</small>
+                    <b>{linkedPlan?.name ?? 'No linked plan'}</b>
+                    <p>
+                      {linkedPlan
+                        ? `${linkedPlan.department?.name ?? 'Entire organization'} · gap ${linkedPlan.workforceGap} · updated ${new Date(linkedPlan.updatedAt).toLocaleString()}`
+                        : 'Create a governed plan when this scenario is ready.'}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() =>
+                      linkedPlan ? onOpenRecord('Workforce Plans', linkedPlan.id) : onOpen('Workforce Plans')
+                    }
+                  >
+                    {linkedPlan ? 'Review' : 'Open plans'} <ArrowRight size={14} />
+                  </button>
                 </section>
                 <ArrowRight className="decision-chain-arrow" size={17} />
                 <section className={!linkedDemand ? 'pending' : ''}>
-                  <BriefcaseBusiness size={17} /><div><small>Recruitment Demand{linkedDemand ? ` · ${linkedDemand.status}` : ''}</small><b>{linkedDemand ? `${linkedDemand.requiredHeadcount} required` : 'No linked demand'}</b><p>{linkedDemand ? `HR linked ${new Date(linkedDemand.createdAt).toLocaleString()}` : linkedPlan?.status === 'APPROVED' && linkedPlan.workforceGap > 0 ? 'Approved positive gap awaits HR action.' : 'Requires an approved positive workforce gap.'}</p></div>
-                  {linkedPlan && <button onClick={() => onOpenRecord('Workforce Plans', linkedPlan.id)}>View link <ArrowRight size={14} /></button>}
+                  <BriefcaseBusiness size={17} />
+                  <div>
+                    <small>Recruitment Demand{linkedDemand ? ` · ${linkedDemand.status}` : ''}</small>
+                    <b>{linkedDemand ? `${linkedDemand.requiredHeadcount} required` : 'No linked demand'}</b>
+                    <p>
+                      {linkedDemand
+                        ? `HR linked ${new Date(linkedDemand.createdAt).toLocaleString()}`
+                        : linkedPlan?.status === 'APPROVED' && linkedPlan.workforceGap > 0
+                          ? 'Approved positive gap awaits HR action.'
+                          : 'Requires an approved positive workforce gap.'}
+                    </p>
+                  </div>
+                  {linkedPlan && (
+                    <button onClick={() => onOpenRecord('Workforce Plans', linkedPlan.id)}>
+                      View link <ArrowRight size={14} />
+                    </button>
+                  )}
                 </section>
               </article>
             );
           })}
-          {!data.scenarios.length && <div className="role-overview-empty"><Activity size={20} /><div><b>No persisted scenarios in this scope</b><span>Open Scenario Planning to create a governed option from recorded workforce data.</span></div></div>}
+          {!data.scenarios.length && (
+            <div className="role-overview-empty">
+              <Activity size={20} />
+              <div>
+                <b>No persisted scenarios in this scope</b>
+                <span>Open Scenario Planning to create a governed option from recorded workforce data.</span>
+              </div>
+            </div>
+          )}
         </div>
         <section className="executive-plan-register">
           <h4>Submitted and approved workforce plans</h4>
           {decisionPlans.slice(0, 5).map((plan) => (
             <button key={plan.id} onClick={() => onOpenRecord('Workforce Plans', plan.id)}>
-              <span><ClipboardCheck size={16} /></span>
+              <span>
+                <ClipboardCheck size={16} />
+              </span>
               <div>
                 <b>{plan.name}</b>
                 <small>
@@ -269,8 +439,14 @@ export function ExecutiveDecisionSupport({
                   {new Date(plan.updatedAt).toLocaleString()}
                 </small>
                 <small>
-                  Related scenario: {plan.selectedScenario ? `${plan.selectedScenario.name} v${plan.selectedScenario.version}` : 'Direct workforce-history baseline'} · Recruitment demand:{' '}
-                  {plan.recruitmentDemand ? `${plan.recruitmentDemand.status}, ${plan.recruitmentDemand.requiredHeadcount} required` : 'Not linked'}
+                  Related scenario:{' '}
+                  {plan.selectedScenario
+                    ? `${plan.selectedScenario.name} v${plan.selectedScenario.version}`
+                    : 'Direct workforce-history baseline'}{' '}
+                  · Recruitment demand:{' '}
+                  {plan.recruitmentDemand
+                    ? `${plan.recruitmentDemand.status}, ${plan.recruitmentDemand.requiredHeadcount} required`
+                    : 'Not linked'}
                 </small>
               </div>
               <ArrowRight size={15} />
@@ -278,7 +454,10 @@ export function ExecutiveDecisionSupport({
           ))}
           {!decisionPlans.length && <p>No submitted or approved workforce plans are recorded in this scope.</p>}
         </section>
-        <footer>These records support review and accountable human decisions. CitiSphere does not recommend or execute employment actions.</footer>
+        <footer>
+          These records support review and accountable human decisions. CitiSphere does not recommend or execute
+          employment actions.
+        </footer>
       </section>
     </div>
   );

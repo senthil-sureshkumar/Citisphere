@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
@@ -46,7 +41,13 @@ export class EngagementService {
         })
       : [];
     const responded = new Set(responses.map((response) => response.pulseId));
-    return pulses.map((pulse) => ({ ...pulse, responded: responded.has(pulse.id) }));
+    const canViewAnalytics = auth.roles.some((assignment) => ['HR', 'EXECUTIVE'].includes(assignment.role));
+    return pulses.map((pulse) => {
+      const responseState = { responded: responded.has(pulse.id) };
+      if (canViewAnalytics) return { ...pulse, ...responseState };
+      const { _count: _responseCount, ...employeePulse } = pulse;
+      return { ...employeePulse, ...responseState };
+    });
   }
 
   async create(auth: AuthContext, input: CreatePulseDto) {

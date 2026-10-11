@@ -255,7 +255,7 @@ Platform secrets must contain production-strength random values and must never b
 
 Local development routes messages to Mailpit. Production requires a transactional SMTP provider and verified sender domain.
 
-Email-supported workflows include invitations, password resets, sign-in codes and security notices. The worker claims messages from the durable outbox, retries temporary failures with backoff and records the final delivery status.
+Email-supported workflows include invitations, password resets, sign-in codes and security notices. In local development, the standalone worker claims messages from the durable PostgreSQL outbox and delivers them to Mailpit. The documented free-production topology instead uses the API's embedded outbox poller. Both modes retry temporary failures with backoff and record final delivery status.
 
 If an expected local email is missing:
 

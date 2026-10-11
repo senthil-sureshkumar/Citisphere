@@ -14,7 +14,8 @@ export function resolveOrganizationalAccess(
   auth: AuthContext,
   allowedRoles: SupportedRole[] = allRoles,
 ): OrganizationalAccess {
-  if (!auth.organizationId || !auth.employeeId) throw new ForbiddenException('Authenticated organization scope is incomplete');
+  if (!auth.organizationId || !auth.employeeId)
+    throw new ForbiddenException('Authenticated organization scope is incomplete');
 
   const assignments = auth.roles.filter((entry) => allowedRoles.includes(entry.role));
   const organizationHr = assignments.find((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
@@ -25,13 +26,17 @@ export function resolveOrganizationalAccess(
     (entry) => entry.role === 'EXECUTIVE' && entry.scope === 'ORGANIZATION',
   );
   if (organizationExecutive)
-    return { kind: 'ORGANIZATION', role: 'EXECUTIVE', organizationId: auth.organizationId, employeeId: auth.employeeId };
+    return {
+      kind: 'ORGANIZATION',
+      role: 'EXECUTIVE',
+      organizationId: auth.organizationId,
+      employeeId: auth.employeeId,
+    };
 
-  const departmentExecutive = assignments.find(
-    (entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT',
-  );
+  const departmentExecutive = assignments.find((entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT');
   if (departmentExecutive) {
-    if (!departmentExecutive.departmentId) throw new ForbiddenException('Department scope requires an assigned department');
+    if (!departmentExecutive.departmentId)
+      throw new ForbiddenException('Department scope requires an assigned department');
     return {
       kind: 'DEPARTMENT',
       role: 'EXECUTIVE',
@@ -51,8 +56,7 @@ export function resolveOrganizationalAccess(
 export function employeeScopeWhere(auth: AuthContext, allowedRoles: SupportedRole[] = allRoles) {
   const access = resolveOrganizationalAccess(auth, allowedRoles);
   if (access.kind === 'ORGANIZATION') return { organizationId: access.organizationId };
-  if (access.kind === 'DEPARTMENT')
-    return { organizationId: access.organizationId, departmentId: access.departmentId };
+  if (access.kind === 'DEPARTMENT') return { organizationId: access.organizationId, departmentId: access.departmentId };
   return { organizationId: access.organizationId, id: access.employeeId };
 }
 
@@ -67,7 +71,8 @@ export function departmentScopeWhere(auth: AuthContext, allowedRoles: SupportedR
 }
 
 export function requireOrganizationHr(auth: AuthContext) {
-  if (!auth.organizationId || !auth.employeeId) throw new ForbiddenException('Authenticated organization scope is incomplete');
+  if (!auth.organizationId || !auth.employeeId)
+    throw new ForbiddenException('Authenticated organization scope is incomplete');
   if (!hasOrganizationHrAccess(auth)) throw new ForbiddenException('Organization HR access is required');
   return {
     kind: 'ORGANIZATION' as const,

@@ -32,10 +32,7 @@ describe('PeopleService authorization', () => {
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          AND: [
-            { organizationId: 'org-a', departmentId: 'department-a' },
-            { id: 'department-b-employee' },
-          ],
+          AND: [{ organizationId: 'org-a', departmentId: 'department-a' }, { id: 'department-b-employee' }],
         },
       }),
     );

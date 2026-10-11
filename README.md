@@ -96,7 +96,7 @@ The local Compose worker is intentionally pinned to Mailpit on port 1025 and wai
 
 To test connected hiring, sign in as HR, open **Recruitment**, move a candidate to **Offer**, and choose **Hire**. CitiSphere creates the employee record and onboarding plan atomically, then queues the activation email in Mailpit. Reusable playbooks are managed from **Onboarding → Templates** or **Offboarding → Templates**.
 
-For production delivery, copy `.env.example` to `.env`, configure the SMTP credentials supplied by your transactional-email provider, and restart the worker. Never commit real SMTP passwords.
+For production delivery, configure the environment variables documented in `production.env.example` through the hosting provider. The free topology uses `EMAIL_DELIVERY_MODE=embedded`, so the API drains the durable outbox without a separate always-on worker. A standalone worker remains available for topologies that explicitly select worker delivery. Never commit real SMTP passwords.
 
 For a complete local setup, follow [docs/LOCAL_DEVELOPMENT.md](./docs/LOCAL_DEVELOPMENT.md). For staging and production, follow [docs/DEPLOY_ALPHA_STEP_BY_STEP.md](./docs/DEPLOY_ALPHA_STEP_BY_STEP.md). The shorter infrastructure reference remains in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 

@@ -27,7 +27,7 @@ export class RecruitmentController {
   @Get('jobs') jobs(@Req() request: Request) {
     return this.recruitment.jobs(request.auth!);
   }
-  @Get('applications') applications(@Req() request: Request) {
+  @Roles(RoleCode.HR) @Get('applications') applications(@Req() request: Request) {
     return this.recruitment.applications(request.auth!);
   }
   @Roles(RoleCode.HR) @Post('jobs') createJob(@Req() request: Request, @Body() input: CreateJobDto) {

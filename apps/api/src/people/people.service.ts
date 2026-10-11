@@ -230,9 +230,7 @@ export class PeopleService {
             employee: updated,
             previous: employee,
             eventType:
-              updated.status === 'OFFBOARDED' && employee.status !== 'OFFBOARDED'
-                ? 'EMPLOYMENT_END'
-                : 'STATUS_CHANGE',
+              updated.status === 'OFFBOARDED' && employee.status !== 'OFFBOARDED' ? 'EMPLOYMENT_END' : 'STATUS_CHANGE',
             effectiveAt: change.effectiveAt,
             source: 'EMPLOYEE_CHANGE',
             sourceKey: `employee-change:${change.id}:status`,

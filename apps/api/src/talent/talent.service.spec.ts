@@ -54,15 +54,13 @@ describe('TalentService tenant and executive scope', () => {
     const update = jest.fn();
     const service = new TalentService({
       performanceReview: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({
-            id: 'review',
-            organizationId: 'org-a',
-            employeeId: 'employee',
-            status: 'SELF_REVIEW',
-            employee: { managerId: 'manager' },
-          }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'review',
+          organizationId: 'org-a',
+          employeeId: 'employee',
+          status: 'SELF_REVIEW',
+          employee: { managerId: 'manager' },
+        }),
         update,
       },
     } as never);

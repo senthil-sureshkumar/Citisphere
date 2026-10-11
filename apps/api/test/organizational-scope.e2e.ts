@@ -41,6 +41,9 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
   let foreignPlanId: string;
   let approvedDepartmentAPlanId: string;
   let departmentHiringGapInsightId: string;
+  let employeeDocumentId: string;
+  let departmentBEmployeeDocumentId: string;
+  let foreignEmployeeDocumentId: string;
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
@@ -112,7 +115,12 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       },
       include: { employee: true },
     });
-    return { userId: user.id, email: input.email, organizationSlug: input.organizationSlug, employeeId: user.employee!.id };
+    return {
+      userId: user.id,
+      email: input.email,
+      organizationSlug: input.organizationSlug,
+      employeeId: user.employee!.id,
+    };
   }
 
   async function seed() {
@@ -198,6 +206,48 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     ]);
     departmentBEmployeeId = departmentBEmployee.id;
     foreignEmployeeId = foreignEmployee.id;
+
+    const [employeeDocument, departmentBEmployeeDocument, foreignEmployeeDocument] = await Promise.all([
+      prisma.employeeDocument.create({
+        data: {
+          organizationId: org1.id,
+          employeeId: employee.employeeId,
+          category: 'IDENTITY',
+          title: 'Employee private document',
+          fileName: 'employee-private.txt',
+          storageKey: 'e2e/org-one/employee-private.txt',
+          contentType: 'text/plain',
+          sizeBytes: 8,
+        },
+      }),
+      prisma.employeeDocument.create({
+        data: {
+          organizationId: org1.id,
+          employeeId: departmentBEmployee.id,
+          category: 'CONTRACT',
+          title: 'Department B private document',
+          fileName: 'department-b-private.txt',
+          storageKey: 'e2e/org-one/department-b-private.txt',
+          contentType: 'text/plain',
+          sizeBytes: 8,
+        },
+      }),
+      prisma.employeeDocument.create({
+        data: {
+          organizationId: org2.id,
+          employeeId: foreignEmployee.id,
+          category: 'CONTRACT',
+          title: 'Foreign private document',
+          fileName: 'foreign-private.txt',
+          storageKey: 'e2e/org-two/foreign-private.txt',
+          contentType: 'text/plain',
+          sizeBytes: 8,
+        },
+      }),
+    ]);
+    employeeDocumentId = employeeDocument.id;
+    departmentBEmployeeDocumentId = departmentBEmployeeDocument.id;
+    foreignEmployeeDocumentId = foreignEmployeeDocument.id;
 
     await prisma.employeeWorkforceFact.createMany({
       data: [
@@ -527,7 +577,12 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     foreignPlanId = foreignPlan.id;
   }
 
+  const loginCookies = new Map<string, string>();
+
   async function login(principal: Principal) {
+    const existingCookie = loginCookies.get(principal.userId);
+    if (existingCookie) return existingCookie;
+
     const response = await request(server).post('/api/v1/auth/login').send({
       organizationSlug: principal.organizationSlug,
       email: principal.email,
@@ -536,8 +591,185 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     expect(response.status).toBe(201);
     const setCookie = response.headers['set-cookie'] as unknown as string[] | undefined;
     expect(setCookie?.[0]).toBeDefined();
-    return setCookie![0]!.split(';', 1)[0]!;
+    const cookie = setCookie![0]!.split(';', 1)[0]!;
+    loginCookies.set(principal.userId, cookie);
+    return cookie;
   }
+
+  it('protects employee documents from executives and cross-tenant identifiers while preserving self and HR access', async () => {
+    const employeeCookie = await login(employee);
+    const employeeDocuments = await request(server).get('/api/v1/documents').set('Cookie', employeeCookie).expect(200);
+    expect(employeeDocuments.body).toEqual([
+      expect.objectContaining({ id: employeeDocumentId, employeeId: employee.employeeId }),
+    ]);
+    await request(server)
+      .get(`/api/v1/documents/${departmentBEmployeeDocumentId}/download-url`)
+      .set('Cookie', employeeCookie)
+      .expect(404);
+
+    for (const executive of [departmentExecutive, organizationExecutive]) {
+      const executiveCookie = await login(executive);
+      const documents = await request(server).get('/api/v1/documents').set('Cookie', executiveCookie).expect(200);
+      expect(documents.body).toEqual([]);
+      await request(server)
+        .get(`/api/v1/documents/${employeeDocumentId}/download-url`)
+        .set('Cookie', executiveCookie)
+        .expect(404);
+      await request(server)
+        .get(`/api/v1/documents/${departmentBEmployeeDocumentId}/content`)
+        .set('Cookie', executiveCookie)
+        .expect(404);
+    }
+
+    const hrCookie = await login(hr);
+    const hrDocuments = await request(server).get('/api/v1/documents').set('Cookie', hrCookie).expect(200);
+    expect(hrDocuments.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: employeeDocumentId }),
+        expect.objectContaining({ id: departmentBEmployeeDocumentId }),
+      ]),
+    );
+    expect(hrDocuments.body.some((document: { id: string }) => document.id === foreignEmployeeDocumentId)).toBe(false);
+    await request(server)
+      .get(`/api/v1/documents/${departmentBEmployeeDocumentId}/download-url`)
+      .set('Cookie', hrCookie)
+      .expect(200);
+    await request(server)
+      .get(`/api/v1/documents/${foreignEmployeeDocumentId}/download-url`)
+      .set('Cookie', hrCookie)
+      .expect(404);
+  });
+
+  it('keeps candidate application PII restricted to organization HR', async () => {
+    for (const executive of [departmentExecutive, organizationExecutive]) {
+      const executiveCookie = await login(executive);
+      await request(server).get('/api/v1/recruitment/applications').set('Cookie', executiveCookie).expect(403);
+    }
+
+    const hrCookie = await login(hr);
+    await request(server).get('/api/v1/recruitment/applications').set('Cookie', hrCookie).expect(200);
+  });
+
+  it('supports employee leave application and HR decision while denying unauthorized and cross-tenant decisions', async () => {
+    const hrCookie = await login(hr);
+    const employeeCookie = await login(employee);
+    const departmentExecutiveCookie = await login(departmentExecutive);
+    const policy = await request(server)
+      .post('/api/v1/leave/policies')
+      .set('Cookie', hrCookie)
+      .send({ code: 'E2E', name: 'E2E annual leave', annualDays: 12 })
+      .expect(201);
+    const leaveRequest = await request(server)
+      .post('/api/v1/leave/requests')
+      .set('Cookie', employeeCookie)
+      .send({
+        policyId: policy.body.id as string,
+        startDate: '2026-12-07',
+        endDate: '2026-12-08',
+        reason: 'E2E leave workflow',
+      })
+      .expect(201);
+    expect(leaveRequest.body).toMatchObject({
+      organizationId: org1Id,
+      employeeId: employee.employeeId,
+      status: 'PENDING',
+    });
+
+    await request(server)
+      .patch(`/api/v1/leave/requests/${leaveRequest.body.id as string}/decision`)
+      .set('Cookie', departmentExecutiveCookie)
+      .send({ decision: 'APPROVED', note: 'Unauthorized attempt' })
+      .expect(403);
+
+    const foreignPolicy = await prisma.leavePolicy.create({
+      data: { organizationId: org2Id, code: 'E2E', name: 'Foreign leave', annualDays: 10 },
+    });
+    const foreignLeaveRequest = await prisma.leaveRequest.create({
+      data: {
+        organizationId: org2Id,
+        employeeId: foreignEmployeeId,
+        policyId: foreignPolicy.id,
+        startDate: new Date('2026-12-09T00:00:00.000Z'),
+        endDate: new Date('2026-12-09T00:00:00.000Z'),
+        days: 1,
+        reason: 'Cross-tenant sentinel',
+      },
+    });
+    await request(server)
+      .patch(`/api/v1/leave/requests/${foreignLeaveRequest.id}/decision`)
+      .set('Cookie', hrCookie)
+      .send({ decision: 'APPROVED', note: 'Cross-tenant attempt' })
+      .expect(404);
+
+    const approved = await request(server)
+      .patch(`/api/v1/leave/requests/${leaveRequest.body.id as string}/decision`)
+      .set('Cookie', hrCookie)
+      .send({ decision: 'APPROVED', note: 'Approved by HR' })
+      .expect(200);
+    expect(approved.body).toMatchObject({ status: 'APPROVED', reviewerUserId: hr.userId });
+    const balance = await prisma.leaveBalance.findUniqueOrThrow({
+      where: {
+        organizationId_employeeId_policyId_year: {
+          organizationId: org1Id,
+          employeeId: employee.employeeId,
+          policyId: policy.body.id as string,
+          year: 2026,
+        },
+      },
+    });
+    expect(Number(balance.pending)).toBe(0);
+    expect(Number(balance.used)).toBe(2);
+  });
+
+  it('enforces payroll transition order and HR/executive authorization', async () => {
+    const employeeCookie = await login(employee);
+    const hrCookie = await login(hr);
+    const executiveCookie = await login(organizationExecutive);
+    await request(server).get('/api/v1/payroll/runs').set('Cookie', employeeCookie).expect(403);
+
+    const run = await request(server)
+      .post('/api/v1/payroll/runs')
+      .set('Cookie', hrCookie)
+      .send({
+        periodStart: '2026-11-01',
+        periodEnd: '2026-11-30',
+        payDate: '2026-12-01',
+        currency: 'INR',
+        items: [{ employeeId: employee.employeeId, basePay: 50000 }],
+      })
+      .expect(201);
+    await request(server)
+      .patch(`/api/v1/payroll/runs/${run.body.id as string}/status`)
+      .set('Cookie', hrCookie)
+      .send({ status: 'READY' })
+      .expect(400);
+    for (const status of ['VALIDATING', 'READY'] as const) {
+      const response = await request(server)
+        .patch(`/api/v1/payroll/runs/${run.body.id as string}/status`)
+        .set('Cookie', hrCookie)
+        .send({ status })
+        .expect(200);
+      expect(response.body.status).toBe(status);
+    }
+    await request(server)
+      .patch(`/api/v1/payroll/runs/${run.body.id as string}/status`)
+      .set('Cookie', hrCookie)
+      .send({ status: 'APPROVED' })
+      .expect(403);
+    const approved = await request(server)
+      .patch(`/api/v1/payroll/runs/${run.body.id as string}/status`)
+      .set('Cookie', executiveCookie)
+      .send({ status: 'APPROVED' })
+      .expect(200);
+    expect(approved.body).toMatchObject({ status: 'APPROVED', approvedByUserId: organizationExecutive.userId });
+    const paid = await request(server)
+      .patch(`/api/v1/payroll/runs/${run.body.id as string}/status`)
+      .set('Cookie', hrCookie)
+      .send({ status: 'PAID' })
+      .expect(200);
+    expect(paid.body.status).toBe('PAID');
+    expect(paid.body.items).toEqual([expect.objectContaining({ employeeId: employee.employeeId, status: 'PAID' })]);
+  });
 
   it('limits Employee + SELF to the authenticated employee despite manipulated IDs and query parameters', async () => {
     const cookie = await login(employee);
@@ -805,7 +1037,11 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .send({ targetHeadcount: 6 })
       .expect(200);
     expect(updatedPlan.body).toMatchObject({ targetHeadcount: 6, requiredChange: 4, workforceGap: 4 });
-    await request(server).post(`/api/v1/workforce-plans/${plan.body.id}/submit`).set('Cookie', cookie).send({}).expect(201);
+    await request(server)
+      .post(`/api/v1/workforce-plans/${plan.body.id}/submit`)
+      .set('Cookie', cookie)
+      .send({})
+      .expect(201);
     const rejectedPlan = await request(server)
       .post(`/api/v1/workforce-plans/${plan.body.id}/reject`)
       .set('Cookie', cookie)
@@ -817,7 +1053,11 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .set('Cookie', cookie)
       .send({ targetHeadcount: 5 })
       .expect(200);
-    await request(server).post(`/api/v1/workforce-plans/${plan.body.id}/submit`).set('Cookie', cookie).send({}).expect(201);
+    await request(server)
+      .post(`/api/v1/workforce-plans/${plan.body.id}/submit`)
+      .set('Cookie', cookie)
+      .send({})
+      .expect(201);
     const approvedPlan = await request(server)
       .post(`/api/v1/workforce-plans/${plan.body.id}/approve`)
       .set('Cookie', cookie)
@@ -1144,11 +1384,99 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     expect(demandAudit).not.toBeNull();
 
     const executiveCookie = await login(organizationExecutive);
+    const openingInput = {
+      recruitmentDemandId: demand.body.id as string,
+      departmentId: departmentAId,
+      headcount: 3,
+      title: 'Platform Engineers',
+      description: 'Reviewed opening created from approved workforce demand.',
+      location: 'Bengaluru',
+      employmentType: 'Full-time',
+      status: 'DRAFT',
+    };
+    await request(server)
+      .post('/api/v1/recruitment/jobs')
+      .set('Cookie', executiveCookie)
+      .send(openingInput)
+      .expect(403);
+    await request(server)
+      .post('/api/v1/recruitment/jobs')
+      .set('Cookie', cookie)
+      .send({ ...openingInput, recruitmentDemandId: 'foreign-or-missing-demand' })
+      .expect(404);
+    await request(server)
+      .post('/api/v1/recruitment/jobs')
+      .set('Cookie', cookie)
+      .send({ ...openingInput, departmentId: departmentBId })
+      .expect(400);
+    await request(server)
+      .post('/api/v1/recruitment/jobs')
+      .set('Cookie', cookie)
+      .send({ ...openingInput, headcount: 2 })
+      .expect(400);
+    const opening = await request(server)
+      .post('/api/v1/recruitment/jobs')
+      .set('Cookie', cookie)
+      .send(openingInput)
+      .expect(201);
+    expect(opening.body).toMatchObject({
+      organizationId: org1Id,
+      departmentId: departmentAId,
+      recruitmentDemandId: demand.body.id,
+      headcount: 3,
+      title: 'Platform Engineers',
+      status: 'DRAFT',
+      recruitmentDemand: {
+        id: demand.body.id,
+        requiredHeadcount: 3,
+        workforcePlan: { id: approvedDepartmentAPlanId },
+      },
+    });
+    await request(server).post('/api/v1/recruitment/jobs').set('Cookie', cookie).send(openingInput).expect(409);
+
+    const persistedOpening = await prisma.jobOpening.findUniqueOrThrow({
+      where: { recruitmentDemandId: demand.body.id as string },
+    });
+    expect(persistedOpening).toMatchObject({
+      id: opening.body.id,
+      organizationId: org1Id,
+      departmentId: departmentAId,
+      headcount: 3,
+    });
+    expect(await prisma.candidate.count({ where: { organizationId: org1Id } })).toBe(candidateCountBefore);
+    expect(await prisma.employee.count({ where: { organizationId: org1Id } })).toBe(employeeCountBefore);
+    expect(await prisma.jobOpening.count({ where: { organizationId: org1Id } })).toBe(jobOpeningCountBefore + 1);
+    const openingAudit = await prisma.auditLog.findFirst({
+      where: {
+        organizationId: org1Id,
+        resourceType: 'RecruitmentDemand',
+        resourceId: demand.body.id as string,
+        action: 'RECRUITMENT_DEMAND_JOB_OPENING_LINKED',
+      },
+    });
+    expect(openingAudit).not.toBeNull();
+
+    const linkedDemands = await request(server).get('/api/v1/recruitment/demands').set('Cookie', cookie).expect(200);
+    expect(linkedDemands.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: demand.body.id,
+          jobOpening: expect.objectContaining({ id: opening.body.id, headcount: 3, status: 'DRAFT' }),
+        }),
+      ]),
+    );
     const executiveDemands = await request(server)
       .get('/api/v1/recruitment/demands')
       .set('Cookie', executiveCookie)
       .expect(200);
-    expect(executiveDemands.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: demand.body.id })]));
+    expect(executiveDemands.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: demand.body.id,
+          jobOpening: expect.objectContaining({ id: opening.body.id, headcount: 3 }),
+        }),
+      ]),
+    );
     const departmentCookie = await login(departmentExecutive);
     const departmentDemands = await request(server)
       .get('/api/v1/recruitment/demands')
@@ -1157,5 +1485,139 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     expect(departmentDemands.body).toEqual([
       expect.objectContaining({ id: demand.body.id, departmentId: departmentAId }),
     ]);
+
+    const application = await request(server)
+      .post('/api/v1/recruitment/applications')
+      .set('Cookie', cookie)
+      .send({
+        jobOpeningId: opening.body.id as string,
+        firstName: 'Release',
+        lastName: 'Candidate',
+        email: 'release-candidate@scope-one.test',
+        phone: '+91-9000000000',
+        source: 'E2E release verification',
+        note: 'Consequential recruitment workflow coverage',
+      })
+      .expect(201);
+    expect(application.body.candidate).toMatchObject({
+      organizationId: org1Id,
+      email: 'release-candidate@scope-one.test',
+      phone: '+91-9000000000',
+      source: 'E2E release verification',
+    });
+    for (const stage of ['SCREENING', 'INTERVIEW', 'OFFER'] as const) {
+      const response = await request(server)
+        .patch(`/api/v1/recruitment/applications/${application.body.id as string}/stage`)
+        .set('Cookie', cookie)
+        .send({ stage, note: `Moved to ${stage}` })
+        .expect(200);
+      expect(response.body.stage).toBe(stage);
+    }
+    const conversion = await request(server)
+      .post(`/api/v1/recruitment/applications/${application.body.id as string}/convert`)
+      .set('Cookie', cookie)
+      .send({
+        employeeNumber: 'ONE-RELEASE-HIRE',
+        startDate: '2026-12-14',
+        departmentId: departmentAId,
+        jobTitle: 'Platform Engineer',
+      })
+      .expect(201);
+    expect(conversion.body.employee).toMatchObject({
+      organizationId: org1Id,
+      employeeNumber: 'ONE-RELEASE-HIRE',
+      departmentId: departmentAId,
+      status: 'PREBOARDING',
+    });
+    const persistedApplication = await prisma.jobApplication.findUniqueOrThrow({
+      where: { id: application.body.id as string },
+    });
+    expect(persistedApplication).toMatchObject({
+      organizationId: org1Id,
+      stage: 'HIRED',
+      employeeId: conversion.body.employee.id,
+    });
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          organizationId: org1Id,
+          resourceType: 'JobApplication',
+          resourceId: application.body.id as string,
+        },
+      }),
+    ).toBeGreaterThanOrEqual(5);
+  });
+
+  it.each([
+    ['Employee', 'employee'],
+    ['HR', 'hr'],
+    ['Department Executive', 'departmentExecutive'],
+    ['Organization Executive', 'organizationExecutive'],
+  ] as const)('%s can check in and check out only their own employee identity', async (_label, principalKey) => {
+    const principal = { employee, hr, departmentExecutive, organizationExecutive }[principalKey];
+    const cookie = await login(principal);
+
+    const initialAttendance = await request(server).get('/api/v1/attendance/today').set('Cookie', cookie).expect(200);
+    expect(initialAttendance.body === null || Object.keys(initialAttendance.body).length === 0).toBe(true);
+    await request(server)
+      .post('/api/v1/attendance/check-in')
+      .set('Cookie', cookie)
+      .send({ employeeId: departmentBEmployeeId })
+      .expect(400);
+
+    const checkedIn = await request(server)
+      .post('/api/v1/attendance/check-in')
+      .set('Cookie', cookie)
+      .send({})
+      .expect(201);
+    expect(checkedIn.body).toMatchObject({ organizationId: org1Id, employeeId: principal.employeeId });
+    expect(checkedIn.body.checkOutAt).toBeNull();
+
+    await request(server).post('/api/v1/attendance/check-in').set('Cookie', cookie).send({}).expect(400);
+
+    const localDateParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(checkedIn.body.checkInAt as string));
+    const localDatePart = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(localDateParts.find((part) => part.type === type)?.value);
+    const expectedWorkDate = new Date(
+      Date.UTC(localDatePart('year'), localDatePart('month') - 1, localDatePart('day')),
+    );
+    expect(checkedIn.body.workDate).toBe(expectedWorkDate.toISOString());
+
+    const persistedCheckIn = await prisma.attendanceEntry.findUniqueOrThrow({
+      where: {
+        organizationId_employeeId_workDate: {
+          organizationId: org1Id,
+          employeeId: principal.employeeId,
+          workDate: expectedWorkDate,
+        },
+      },
+    });
+    expect(persistedCheckIn.employeeId).toBe(principal.employeeId);
+    expect(persistedCheckIn.checkOutAt).toBeNull();
+
+    const refreshed = await request(server).get('/api/v1/attendance/today').set('Cookie', cookie).expect(200);
+    expect(refreshed.body).toMatchObject({ id: persistedCheckIn.id, employeeId: principal.employeeId });
+
+    const checkedOut = await request(server)
+      .post('/api/v1/attendance/check-out')
+      .set('Cookie', cookie)
+      .send({})
+      .expect(201);
+    expect(checkedOut.body).toMatchObject({ id: persistedCheckIn.id, status: 'COMPLETED' });
+    expect(checkedOut.body.checkOutAt).toEqual(expect.any(String));
+
+    const persistedCheckOut = await prisma.attendanceEntry.findUniqueOrThrow({ where: { id: persistedCheckIn.id } });
+    expect(persistedCheckOut.employeeId).toBe(principal.employeeId);
+    expect(persistedCheckOut.checkOutAt).not.toBeNull();
+    expect(
+      await prisma.attendanceEntry.count({
+        where: { organizationId: org1Id, employeeId: departmentBEmployeeId, workDate: persistedCheckIn.workDate },
+      }),
+    ).toBe(0);
   });
 });

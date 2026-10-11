@@ -3,52 +3,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
-  Activity,
   ArrowUpRight,
   Award,
-  BadgeDollarSign,
   Bell,
-  BriefcaseBusiness,
   Building2,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
   CircleHelp,
   Clock3,
-  FileBarChart,
   Files,
-  History,
   GraduationCap,
-  Headphones,
-  HeartPulse,
-  Laptop,
   LayoutDashboard,
-  LogOut,
   Mail,
   Menu,
   MessageSquare,
   Plane,
   RefreshCw,
   Search,
-  Settings2,
   ShieldAlert,
-  SlidersHorizontal,
-  Sparkles,
   Target,
-  UserCircle,
-  UserMinus,
   UserPlus,
-  UserSearch,
   Users,
   WalletCards,
-  Workflow,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import { ApiDashboard, ApiSession, apiGet, apiRequest } from './api';
-import { PearlDateInput } from './pearl-controls';
 import { routeForView, viewFromRoute } from './feature-registry';
-import { RoleOverview, StrategicPreviewPage } from './role-overview';
+import { RoleOverview } from './role-overview';
+import { WorkspaceSidebar } from './workspace-sidebar';
+import { RecruitmentDemandPage, WorkspaceSectionTabs } from './workspace-sections';
 
 const workflowLoading = () => (
   <div className="connected-empty">
@@ -68,1555 +52,72 @@ const WorkforcePlanningPage = dynamic(
   { loading: workflowLoading },
 );
 
-type RoleName = 'Employee' | 'HR' | 'Executive';
-type Feature = {
-  summary: string;
-  stats: [string, string, string][];
-  flows: string[];
-  capabilities: string[];
-  records: string[];
-};
-type NavGroup = { label: string; items: string[] };
-type DemoEvent = { view: string; title: string; status: string; time: string };
-type DrawerItem = { title: string; kind: 'action' | 'capability' | 'record'; view: string };
-type Profile = {
-  name: string;
-  initials: string;
-  position: string;
-  scope: string;
-  title: string;
-  subtitle: string;
-  metrics: [string, string, string][];
-  actions: string[];
-};
-type DashboardPanel = 'actions' | 'metrics' | 'analytics' | 'lifecycle' | 'lenses' | 'modules';
+import {
+  type Profile,
+  executivePersonas,
+  icons,
+  navGroups,
+  personalNavigation,
+  roleProfiles,
+  searchItemsFor,
+} from './workspace-catalog';
+import type { RoleName } from './workspace-role';
 
-const roleProfiles: Record<RoleName, Profile> = {
-  Employee: {
-    name: 'Olivia Carter',
-    initials: 'OC',
-    position: 'Product Designer',
-    scope: 'Employee • Personal access',
-    title: 'My Workspace',
-    subtitle: 'Your work, growth, pay and wellbeing in one private space.',
-    metrics: [
-      ['Goal progress', '72%', '+8%'],
-      ['Leave balance', '14 days', 'Available'],
-      ['Learning', '18h', '+3h'],
-      ['Review readiness', '4 of 5', 'On track'],
-    ],
-    actions: [
-      'Complete quarterly reflection',
-      'Submit September leave request',
-      'Continue accessibility learning path',
-    ],
-  },
-  HR: {
-    name: 'Maya Bennett',
-    initials: 'MB',
-    position: 'Director of People',
-    scope: 'HR • Organization access',
-    title: 'People Operations Center',
-    subtitle: 'Operate the complete employee lifecycle and turn people signals into action.',
-    metrics: [
-      ['Active workforce', '1,248', '+4.2%'],
-      ['Open positions', '38', '8 urgent'],
-      ['Payroll readiness', '96%', 'On track'],
-      ['Engagement index', '74', '+3 pts'],
-    ],
-    actions: ['12 performance reviews are due', '6 onboarding cases need documents', 'Payroll inputs close tomorrow'],
-  },
-  Executive: {
-    name: 'Elena Brooks',
-    initials: 'EB',
-    position: 'Chief Executive Officer',
-    scope: 'CEO • Whole-organization access',
-    title: 'Strategic Workforce Briefing',
-    subtitle: 'Enterprise workforce health, cost, talent and risk across the organization.',
-    metrics: [
-      ['Headcount', '1,248', '+4.2%'],
-      ['Workforce cost', '₹18.4Cr', '72% budget'],
-      ['Critical talent risk', 'Medium', '-4 cases'],
-      ['Productivity index', '78', '+5 pts'],
-    ],
-    actions: ['Approve Q3 workforce plan', 'Review Engineering workload risk', 'Open succession coverage briefing'],
-  },
-};
-
-const executivePersonas: Record<string, Profile> = {
-  CEO: roleProfiles.Executive,
-  CFO: {
-    name: 'David Miller',
-    initials: 'DM',
-    position: 'Chief Financial Officer',
-    scope: 'CFO • Whole-organization financial access',
-    title: 'Workforce Financial Briefing',
-    subtitle: 'Northstar workforce cost, compensation, hiring investment and plan variance in one view.',
-    metrics: [
-      ['Workforce cost', '₹18.4Cr', '72% budget'],
-      ['Payroll trend', '₹1.53Cr', 'This month'],
-      ['Hiring investment', '₹86L', 'On plan'],
-      ['Cost forecast', '₹24.7Cr', 'FY 2026'],
-    ],
-    actions: ['Review Q4 workforce-cost forecast', 'Approve compensation scenario', 'Compare department plan variance'],
-  },
-  CTO: {
-    name: 'Marcus Reed',
-    initials: 'MR',
-    position: 'Chief Technology Officer',
-    scope: 'CTO • Whole-organization technology access',
-    title: 'Technology Workforce Briefing',
-    subtitle: 'Technical capacity, critical skills, engineering hiring and delivery risk across Northstar Labs.',
-    metrics: [
-      ['Technology workforce', '518', '42% of org'],
-      ['Critical skill coverage', '81%', '+5 pts'],
-      ['Engineering vacancies', '18', '5 urgent'],
-      ['Delivery capacity', '76', '+4 pts'],
-    ],
-    actions: ['Review AI skills coverage', 'Approve platform hiring plan', 'Open technology succession map'],
-  },
-  'Department Head': {
-    name: 'Aaron Patel',
-    initials: 'AP',
-    position: 'Head of Engineering',
-    scope: 'Department Head • Engineering employees only',
-    title: 'Engineering Workforce Briefing',
-    subtitle: 'Employees, delivery, talent and hiring inside your permitted Engineering department.',
-    metrics: [
-      ['Engineering people', '286', '+4.8%'],
-      ['Goal delivery', '78%', '+6 pts'],
-      ['Open roles', '12', '4 urgent'],
-      ['Workload index', '71', 'Needs attention'],
-    ],
-    actions: ['Review team workload concentration', 'Approve 3 Engineering roles', 'Open department talent review'],
-  },
-};
-
-const navGroups: Record<RoleName, NavGroup[]> = {
+const personalSecondaryRoutes: Record<RoleName, string[]> = {
   Employee: [
-    {
-      label: 'My workspace',
-      items: ['Home', 'My Profile', 'Attendance', 'Leave', 'Goals', 'Performance', 'Payroll', 'Documents', 'Requests'],
-    },
-    {
-      label: 'Additional tools',
-      items: ['My Work', 'Security', 'Learning', 'Pay & Benefits', 'My Expenses', 'My Assets', 'Policies'],
-    },
+    'Security',
+    'Goals',
+    'Performance',
+    'Learning',
+    'Documents',
+    'Requests',
+    'Policies',
+    'My Expenses',
+    'My Assets',
   ],
   HR: [
-    {
-      label: 'My workspace',
-      items: [
-        'My Space',
-        'My Profile',
-        'Security',
-        'My Work',
-        'My Attendance',
-        'My Leave',
-        'My Goals',
-        'My Performance',
-        'My Learning',
-        'My Payroll',
-        'My Pay & Benefits',
-        'My Expenses',
-        'My Assets',
-        'My Documents',
-        'My Requests',
-      ],
-    },
-    { label: 'Overview', items: ['Overview'] },
-    { label: 'People', items: ['People', 'Attendance & Leave'] },
-    { label: 'Talent', items: ['Recruitment', 'Onboarding', 'Offboarding', 'Performance', 'Engagement', 'Learning'] },
-    {
-      label: 'Operations',
-      items: ['Payroll & Compensation', 'Assets & Expenses', 'Documents', 'HR Operations', 'Employee Relations'],
-    },
-    { label: 'Intelligence', items: ['Workforce', 'Workload', 'Scenarios', 'Workforce Plans', 'Reports'] },
-    {
-      label: 'Administration',
-      items: ['Organization Structure', 'Policies & Compliance', 'Company Access', 'Audit Logs', 'Settings'],
-    },
-  ],
-  Executive: [
-    {
-      label: 'My workspace',
-      items: [
-        'My Space',
-        'My Profile',
-        'Security',
-        'My Work',
-        'My Attendance',
-        'My Leave',
-        'My Goals',
-        'My Performance',
-        'My Learning',
-        'My Payroll',
-        'My Pay & Benefits',
-        'My Expenses',
-        'My Assets',
-        'My Documents',
-        'My Requests',
-      ],
-    },
-    {
-      label: 'Executive workspace',
-      items: ['Overview', 'Workforce', 'Departments', 'Insights', 'Scenarios', 'Workforce Plans', 'Reports'],
-    },
-    {
-      label: 'Additional live modules',
-      items: [
-        'My Team',
-        'Talent',
-        'Performance',
-        'Experience',
-        'Workload',
-        'Payroll & Compensation',
-        'Compensation',
-        'Hiring',
-        'Audit Logs',
-        'Settings',
-      ],
-    },
-  ],
-};
-
-const personalNavigation = {
-  Employee: ['Home', 'My Profile', 'Attendance', 'Leave', 'Goals', 'Performance', 'Payroll', 'Documents', 'Requests'],
-  Shared: [
-    'My Space',
-    'My Profile',
+    'Security',
     'My Attendance',
     'My Leave',
     'My Goals',
     'My Performance',
+    'My Learning',
     'My Payroll',
     'My Documents',
     'My Requests',
+    'My Expenses',
+    'My Assets',
   ],
-};
-
-const roleNavigation: Record<'HR' | 'Executive', string[]> = {
-  HR: ['Overview', 'People', 'Talent', 'Operations', 'Intelligence', 'Scenarios', 'Workforce Plans', 'Administration'],
   Executive: [
-    'Overview',
-    'Workforce',
-    'Departments',
-    'Insights',
-    'Scenarios',
-    'Workforce Plans',
-    'Reports',
-    'Payroll & Compensation',
+    'Security',
+    'My Attendance',
+    'My Leave',
+    'My Goals',
+    'My Performance',
+    'My Learning',
+    'My Payroll',
+    'My Documents',
+    'My Requests',
+    'My Expenses',
+    'My Assets',
   ],
 };
 
-function hubFor(role: RoleName, view: string) {
-  const personal = role === 'Employee';
-  if (view === 'Time & Leave')
-    return {
-      summary: 'Attendance, schedules, leave balances and time-away requests in one place.',
-      items: personal ? ['Attendance', 'Leave'] : ['My Attendance', 'My Leave'],
-    };
-  if (view === 'Growth')
-    return {
-      summary: 'Goals, feedback, performance conversations and learning connected to your development.',
-      items: personal ? ['Goals', 'Performance', 'Learning'] : ['My Goals', 'My Performance', 'My Learning'],
-    };
-  if (view === 'Services')
-    return {
-      summary: 'Documents, requests, expenses and assigned assets without searching across the platform.',
-      items: personal
-        ? ['Documents', 'Requests', 'My Expenses', 'My Assets']
-        : ['My Documents', 'My Requests', 'My Expenses', 'My Assets'],
-    };
-  if (role === 'HR' && view === 'People')
-    return {
-      summary: 'Maintain employee records and resolve attendance or leave work that needs operational attention.',
-      items: ['People', 'Attendance & Leave'],
-    };
-  if (role === 'HR' && view === 'Talent')
-    return {
-      summary: 'Move people from hiring and onboarding through performance, learning, engagement and transition.',
-      items: ['Recruitment', 'Onboarding', 'Performance', 'Learning', 'Engagement', 'Offboarding'],
-    };
-  if (role === 'HR' && view === 'Operations')
-    return {
-      summary: 'Run payroll and workplace services from one operational queue.',
-      items: ['Payroll & Compensation', 'Assets & Expenses', 'Documents', 'HR Operations', 'Employee Relations'],
-    };
-  if (role === 'HR' && view === 'Intelligence')
-    return {
-      summary: 'Understand the current workforce using governed records and exportable reports.',
-      items: ['Workforce', 'Workload', 'Reports'],
-    };
-  if (role === 'HR' && view === 'Administration')
-    return {
-      summary: 'Manage organization structure, policy, access, audit history and configuration.',
-      items: ['Organization Structure', 'Policies & Compliance', 'Company Access', 'Audit Logs', 'Settings'],
-    };
-  return null;
-}
-
-const icons: Record<string, LucideIcon> = {
-  Home: LayoutDashboard,
-  Overview: LayoutDashboard,
-  'My Profile': UserCircle,
-  People: Users,
-  Recruitment: UserSearch,
-  Onboarding: UserPlus,
-  Attendance: Clock3,
-  'Attendance & Leave': Clock3,
-  Leave: Plane,
-  Goals: Target,
-  Performance: Award,
-  Learning: GraduationCap,
-  'Pay & Benefits': WalletCards,
-  Payroll: WalletCards,
-  'Payroll & Compensation': BadgeDollarSign,
-  Documents: Files,
-  Requests: MessageSquare,
-  Engagement: HeartPulse,
-  'Workforce Planning': Workflow,
-  Offboarding: UserMinus,
-  'HR Operations': Headphones,
-  Reports: FileBarChart,
-  'My Space': UserCircle,
-  'My Attendance': Clock3,
-  'My Leave': Plane,
-  'My Goals': Target,
-  'My Performance': Award,
-  'My Learning': GraduationCap,
-  'My Pay & Benefits': WalletCards,
-  'My Payroll': WalletCards,
-  'My Documents': Files,
-  'My Requests': MessageSquare,
-  'My Team': Users,
-  Workforce: Users,
-  Departments: Building2,
-  Talent: Sparkles,
-  Compensation: WalletCards,
-  Hiring: BriefcaseBusiness,
-  Experience: HeartPulse,
-  'Scenario Planning': SlidersHorizontal,
-  'Risk & Forecasting': ShieldAlert,
-  'Employee Relations': MessageSquare,
-  'Policies & Compliance': ShieldAlert,
-  Policies: ShieldAlert,
-  'Organization Structure': Building2,
-  Workload: Activity,
-  'Audit Logs': History,
-  Settings: Settings2,
-  'Company Access': UserPlus,
-  'My Expenses': WalletCards,
-  'My Assets': Laptop,
-  'Assets & Expenses': Laptop,
-  Security: ShieldAlert,
-  Notifications: Bell,
-  'Help center': CircleHelp,
-  'My Work': Workflow,
-  'Time & Leave': Clock3,
-  Growth: Target,
-  Services: MessageSquare,
-  'Time & Pay': Clock3,
-  Operations: Workflow,
-  Planning: SlidersHorizontal,
-  Intelligence: Activity,
-  Administration: Settings2,
-  Insights: Activity,
-  Scenarios: SlidersHorizontal,
-  'Workforce Plans': Workflow,
-};
-
-const hrFeatures: Record<string, Feature> = {
-  People: {
-    summary: 'The trusted employee system of record for every person, position and reporting relationship.',
-    stats: [
-      ['Employees', '1,248', '97.8% complete'],
-      ['Departments', '24', '6 regions'],
-      ['Documents expiring', '18', 'This month'],
-    ],
-    flows: ['Add employee', 'Change job or manager', 'Open organization chart'],
-    capabilities: [
-      'Employee profiles and employment history',
-      'Jobs, departments, locations and reporting lines',
-      'Skills, qualifications and emergency contacts',
-      'Contracts, documents and employee status changes',
-    ],
-    records: [
-      'Maya Bennett • Director of People • Active',
-      'Aaron Patel • Head of Engineering • Active',
-      'Jonas Lee • Customer Success Lead • Away',
-    ],
-  },
-  Recruitment: {
-    summary: 'Move approved roles from requisition to accepted offer with one visible hiring pipeline.',
-    stats: [
-      ['Open positions', '38', '8 urgent'],
-      ['Candidates', '146', '62 active'],
-      ['Time to hire', '31 days', '-4 days'],
-    ],
-    flows: ['Create requisition', 'Add candidate', 'Schedule interview'],
-    capabilities: [
-      'Job requisitions and approval routing',
-      'Candidate pipeline and interview scheduling',
-      'Scorecards, feedback and offer management',
-      'Source, time-to-hire and cost-to-hire analytics',
-    ],
-    records: [
-      'Senior Backend Engineer • 18 candidates • Interview',
-      'People Partner • 9 candidates • Screening',
-      'Regional Sales Lead • Offer awaiting approval',
-    ],
-  },
-  Onboarding: {
-    summary: 'Coordinate every document, account, device and conversation before a new hire starts.',
-    stats: [
-      ['Joining this month', '12', '4 this week'],
-      ['Tasks complete', '87%', '+6 pts'],
-      ['At risk', '2', 'Need documents'],
-    ],
-    flows: ['Start onboarding', 'Assign checklist', 'Request equipment'],
-    capabilities: [
-      'Document collection and verification',
-      'IT, equipment and account provisioning',
-      'Manager and buddy checklists',
-      'Orientation, probation goals and progress tracking',
-    ],
-    records: [
-      'Leah Wilson • Starts Aug 28 • 86%',
-      'Rohan Patel • Starts Sep 02 • 64%',
-      'Emma Taylor • Starts Sep 04 • 92%',
-    ],
-  },
-  'Attendance & Leave': {
-    summary: 'Manage attendance, schedules, holidays, leave and flexible work with clear policy controls.',
-    stats: [
-      ['Present today', '1,176', '94.2%'],
-      ['Leave requests', '8', '3 pending'],
-      ['Attendance alerts', '6', 'Review'],
-    ],
-    flows: ['Review leave', 'Manage shifts', 'Open attendance exceptions'],
-    capabilities: [
-      'Attendance and working-hour monitoring',
-      'Shifts, schedules and holiday calendars',
-      'Leave, work-from-home and overtime workflows',
-      'Late arrival, absence and anomaly alerts',
-    ],
-    records: [
-      'Annual leave • 4 requests • 2 pending',
-      'Remote work • 3 requests • 1 pending',
-      'Attendance exceptions • 6 cases • Review',
-    ],
-  },
-  'Payroll & Compensation': {
-    summary: 'Prepare accurate payroll inputs and manage compensation structures with transparent controls.',
-    stats: [
-      ['Payroll readiness', '96%', 'Closes tomorrow'],
-      ['Monthly payroll', '₹1.53Cr', 'Within plan'],
-      ['Pay equity gap', '2.8%', '-0.6 pts'],
-    ],
-    flows: ['Validate payroll', 'Start compensation cycle', 'Review pay equity'],
-    capabilities: [
-      'Salary structures, grades and bands',
-      'Allowances, deductions, bonuses and incentives',
-      'Payroll approvals, payslips and tax documents',
-      'Compensation cycles and pay-equity analytics',
-    ],
-    records: [
-      'August payroll • 96% validated',
-      'Annual compensation review • Planning',
-      'India tax declarations • 284 pending',
-    ],
-  },
-  Performance: {
-    summary: 'Run goals, reviews, feedback and calibration as one continuous performance process.',
-    stats: [
-      ['Cycle completion', '76%', '24 overdue'],
-      ['Goals on track', '68%', '+6 pts'],
-      ['Calibration', 'Sep 12', '42 leaders'],
-    ],
-    flows: ['Create review cycle', 'Open calibration', 'Start improvement plan'],
-    capabilities: [
-      'Company, team and individual goals',
-      'Self, manager, peer and 360° reviews',
-      'Calibration and development conversations',
-      'Promotion recommendations and improvement plans',
-    ],
-    records: [
-      'Quarterly performance cycle • 76%',
-      'Manager calibration • Scheduled',
-      'Executive talent review • Draft',
-    ],
-  },
-  Learning: {
-    summary: 'Build critical capabilities through learning paths, certifications and skill-gap planning.',
-    stats: [
-      ['Active learners', '816', '65.4%'],
-      ['Completion', '82%', '+5 pts'],
-      ['Expiring certificates', '14', 'This month'],
-    ],
-    flows: ['Create learning path', 'Assign training', 'Review skills gap'],
-    capabilities: [
-      'Course catalogue and learning assignments',
-      'Certifications and mandatory compliance',
-      'Skills assessments and learning paths',
-      'Leadership programs and training budgets',
-    ],
-    records: [
-      'Data privacy essentials • 92% complete',
-      'Manager foundations • 84 enrolled',
-      'Cloud certification • 14 renewals due',
-    ],
-  },
-  Engagement: {
-    summary: 'Listen continuously and connect employee sentiment to responsible, practical action.',
-    stats: [
-      ['Engagement index', '68', '-2 pts'],
-      ['Survey response', '84%', '+7 pts'],
-      ['Wellbeing risk', 'Medium', '3 teams'],
-    ],
-    flows: ['Launch pulse', 'Review anonymous feedback', 'Create action plan'],
-    capabilities: [
-      'Engagement and pulse surveys',
-      'Anonymous feedback and recognition',
-      'Wellbeing and workload-risk signals',
-      'Department comparisons and recommended actions',
-    ],
-    records: [
-      'Quarterly pulse • 84% response',
-      'Engineering workload • Attention',
-      'Recognition program • 426 recognitions',
-    ],
-  },
-  'Workforce Planning': {
-    summary: 'Model headcount, skills, capacity and cost before committing the organization to a plan.',
-    stats: [
-      ['Planned headcount', '1,320', 'Q4'],
-      ['Open capacity', '72', '5.5%'],
-      ['Plan variance', '$420K', 'Within range'],
-    ],
-    flows: ['Create scenario', 'Review demand plan', 'Submit workforce plan'],
-    capabilities: [
-      'Headcount and workforce-cost planning',
-      'Demand, capacity and skill forecasting',
-      'Scenario comparison and approval',
-      'Position control and budget alignment',
-    ],
-    records: ['Q4 base plan • 1,320 people', 'Growth scenario • +72 roles', 'Efficiency scenario • $620K saved'],
-  },
-  Offboarding: {
-    summary: 'Protect people and company data through a complete, respectful exit workflow.',
-    stats: [
-      ['Open exits', '9', '4 this week'],
-      ['Tasks complete', '89%', '+4 pts'],
-      ['Assets pending', '3', 'Needs action'],
-    ],
-    flows: ['Start offboarding', 'Schedule exit interview', 'Review final settlement'],
-    capabilities: [
-      'Resignation and notice-period tracking',
-      'Knowledge transfer and equipment recovery',
-      'Account deactivation and final settlement',
-      'Exit interviews and attrition analysis',
-    ],
-    records: [
-      'Jonas Lee • Last day Sep 06 • 72%',
-      'Priya Shah • Last day Sep 12 • 88%',
-      'Owen Taylor • Internal transfer • 94%',
-    ],
-  },
-  'HR Operations': {
-    summary: 'A single operational queue for requests, policies, documents, access and compliance.',
-    stats: [
-      ['Open requests', '126', '34 urgent'],
-      ['SLA met', '92%', '+3 pts'],
-      ['Audit exceptions', '4', 'Low risk'],
-    ],
-    flows: ['Open request inbox', 'Generate HR letter', 'Review access'],
-    capabilities: [
-      'HR service requests and SLA routing',
-      'Policies, letters and document templates',
-      'Permissions, consent and audit history',
-      'Compliance, retention and integration controls',
-    ],
-    records: [
-      'Employment letter • 18 requests',
-      'Access change • 4 approvals',
-      'Policy acknowledgement • 92% complete',
-    ],
-  },
-  'Employee Relations': {
-    summary: 'Manage sensitive workplace concerns consistently, privately and with a complete case history.',
-    stats: [
-      ['Open cases', '18', '4 high priority'],
-      ['Within SLA', '94%', '+2 pts'],
-      ['Mediation plans', '6', 'Active'],
-    ],
-    flows: ['Create confidential case', 'Review case queue', 'Schedule mediation'],
-    capabilities: [
-      'Confidential employee-relations case management',
-      'Grievance, investigation and mediation workflows',
-      'Restricted notes, evidence and outcome tracking',
-      'Trend reporting with identity protection',
-    ],
-    records: [
-      'Workplace concern • Confidential • In review',
-      'Manager mediation • Scheduled',
-      'Accommodation request • Action plan open',
-    ],
-  },
-  'Policies & Compliance': {
-    summary: 'Keep policies, acknowledgements, audits and regulatory obligations current across every region.',
-    stats: [
-      ['Policy coverage', '97%', '3 updates due'],
-      ['Acknowledgements', '92%', '426 pending'],
-      ['Audit actions', '14', '4 overdue'],
-    ],
-    flows: ['Publish policy update', 'Open compliance calendar', 'Review acknowledgements'],
-    capabilities: [
-      'Policy authoring, versions and approvals',
-      'Employee acknowledgement campaigns',
-      'Regional compliance obligations and evidence',
-      'Retention, privacy and audit-control monitoring',
-    ],
-    records: [
-      'Flexible work policy • 92% acknowledged',
-      'India labour filing • Due Sep 12',
-      'Privacy retention review • 4 actions',
-    ],
-  },
-  'Organization Structure': {
-    summary: 'Manage departments, teams, positions, reporting managers and the full organization hierarchy.',
-    stats: [
-      ['Departments', '12', '4 locations'],
-      ['Teams', '46', 'All assigned'],
-      ['Manager gaps', '3', 'Needs review'],
-    ],
-    flows: ['Open organization chart', 'Create department', 'Assign reporting manager'],
-    capabilities: [
-      'Department and team management',
-      'Organization hierarchy and reporting lines',
-      'Position and employee-status management',
-      'Reporting manager structure and span of control',
-    ],
-    records: [
-      'Product • 164 employees • 12 teams',
-      'Engineering • 286 employees • 18 teams',
-      'Operations • 218 employees • 9 teams',
-    ],
-  },
-  Reports: {
-    summary: 'Create trustworthy operational and strategic reports with privacy-aware access.',
-    stats: [
-      ['Saved reports', '48', '12 shared'],
-      ['Scheduled exports', '16', 'All healthy'],
-      ['Data freshness', '10 min', 'Current'],
-    ],
-    flows: ['Build custom report', 'Schedule export', 'Open audit log'],
-    capabilities: [
-      'Workforce and lifecycle reporting',
-      'Compliance and audit reports',
-      'Custom report builder, filters and scheduled delivery',
-      'Aggregated privacy-aware executive views',
-    ],
-    records: [
-      'Monthly workforce pack • Scheduled',
-      'Payroll reconciliation • Finance only',
-      'Attrition analysis • HR leadership',
-    ],
-  },
-};
-
-const employeeFeatures: Record<string, Feature> = {
-  'My Profile': {
-    summary: 'Review and maintain your personal, employment and skills information.',
-    stats: [
-      ['Profile complete', '94%', '2 items left'],
-      ['Skills verified', '12', '3 new'],
-      ['Documents', '18', 'All valid'],
-    ],
-    flows: ['Edit details', 'Add skill', 'Download profile'],
-    capabilities: [
-      'Personal and emergency details',
-      'Job, manager and organization information',
-      'Skills, experience and career interests',
-      'Employment history and privacy controls',
-    ],
-    records: [
-      'Contact details • Complete',
-      'Skills profile • 3 awaiting verification',
-      'Career interests • Updated last month',
-    ],
-  },
-  Attendance: {
-    summary: 'See your working time, attendance history and any exceptions.',
-    stats: [
-      ['Hours this week', '32h', 'On track'],
-      ['Present days', '18', 'This month'],
-      ['Exceptions', '0', 'All clear'],
-    ],
-    flows: ['Clock in', 'View timesheet', 'Report correction'],
-    capabilities: [
-      'Daily attendance and working hours',
-      'Shift and schedule visibility',
-      'Timesheets and correction requests',
-      'Attendance history and exceptions',
-    ],
-    records: ['Today • 8h 06m • Complete', 'Yesterday • 7h 52m • Complete', 'Friday • Remote • Approved'],
-  },
-  Leave: {
-    summary: 'Plan time away with clear balances, policies and approval status.',
-    stats: [
-      ['Annual leave', '14 days', 'Available'],
-      ['Sick leave', '8 days', 'Available'],
-      ['Pending', '1', 'Manager review'],
-    ],
-    flows: ['Request leave', 'View calendar', 'Read policy'],
-    capabilities: [
-      'Leave balances and policy rules',
-      'Leave and work-from-home requests',
-      'Team calendar and holiday list',
-      'Approval history and cancellations',
-    ],
-    records: [
-      'Aug 29–30 • Annual leave • Pending',
-      'Jul 12 • Sick leave • Approved',
-      'Jun 03 • Remote work • Approved',
-    ],
-  },
-  Goals: {
-    summary: 'Connect your goals to team priorities and keep progress visible.',
-    stats: [
-      ['Active goals', '4', '3 on track'],
-      ['Progress', '72%', '+8 pts'],
-      ['Due soon', '1', 'Sep 05'],
-    ],
-    flows: ['Update progress', 'Create goal', 'Request feedback'],
-    capabilities: [
-      'Personal and aligned team goals',
-      'Progress, milestones and evidence',
-      'Check-ins and manager comments',
-      'Goal history and completion',
-    ],
-    records: ['Launch design system • 82%', 'Improve accessibility score • 70%', 'Mentor two designers • 64%'],
-  },
-  Performance: {
-    summary: 'Prepare reviews, exchange feedback and turn conversations into development.',
-    stats: [
-      ['Review readiness', '4 of 5', 'On track'],
-      ['Feedback received', '8', 'This cycle'],
-      ['Check-in', 'Sep 02', 'Upcoming'],
-    ],
-    flows: ['Continue self-review', 'Request feedback', 'Open development plan'],
-    capabilities: [
-      'Self-review and manager review',
-      'Peer feedback and recognition',
-      'One-to-one conversation records',
-      'Development goals and review history',
-    ],
-    records: ['Quarterly reflection • Draft', 'Manager check-in • Sep 02', 'Peer feedback • 2 new responses'],
-  },
-  Learning: {
-    summary: 'Grow your skills through courses, learning paths and certifications.',
-    stats: [
-      ['Learning hours', '18h', '+3h'],
-      ['Courses active', '3', '1 due soon'],
-      ['Certificates', '6', 'All valid'],
-    ],
-    flows: ['Continue course', 'Browse catalogue', 'Add certificate'],
-    capabilities: [
-      'Personal learning paths',
-      'Assigned and optional courses',
-      'Certification records and expiry alerts',
-      'Skill recommendations and career learning',
-    ],
-    records: [
-      'Accessible product design • 74%',
-      'Data privacy essentials • Complete',
-      'Leadership foundations • Recommended',
-    ],
-  },
-  'Pay & Benefits': {
-    summary: 'Access your pay, tax and benefits information securely.',
-    stats: [
-      ['Latest net pay', '₹1,84,000', 'Aug payroll'],
-      ['Benefits active', '6', 'All enrolled'],
-      ['Documents', '12', 'Available'],
-    ],
-    flows: ['View payslip', 'Manage benefits', 'Open tax documents'],
-    capabilities: [
-      'Payslips and salary history',
-      'Tax documents and declarations',
-      'Benefits enrolment and coverage',
-      'Compensation letters and privacy',
-    ],
-    records: ['August payslip • Available', 'Health coverage • Active', 'Tax declaration • Submitted'],
-  },
-  Documents: {
-    summary: 'Keep employment letters, policies and personal HR documents together.',
-    stats: [
-      ['Documents', '18', 'All current'],
-      ['Signatures due', '1', 'Sep 01'],
-      ['Policy updates', '2', 'Unread'],
-    ],
-    flows: ['Upload document', 'Request letter', 'Review policies'],
-    capabilities: [
-      'Employment and compensation letters',
-      'Personal document storage',
-      'Policy acknowledgement',
-      'Secure downloads and expiry reminders',
-    ],
-    records: ['Employment agreement • Signed', 'Remote work policy • Read', 'Benefits update • Signature due'],
-  },
-  Requests: {
-    summary: 'Ask HR for help and follow every request through resolution.',
-    stats: [
-      ['Open requests', '2', 'Within SLA'],
-      ['Resolved', '14', 'This year'],
-      ['Average response', '6h', 'Healthy'],
-    ],
-    flows: ['Create request', 'Browse request types', 'Contact HR'],
-    capabilities: [
-      'HR help desk and case tracking',
-      'Employment letter requests',
-      'Payroll and benefits questions',
-      'Confidential request routing',
-    ],
-    records: ['Benefits clarification • In progress', 'Employment letter • Ready', 'Payroll correction • Resolved'],
-  },
-};
-
-const personalViewMap: Record<string, string> = {
-  'My Profile': 'My Profile',
-  'My Attendance': 'Attendance',
-  'My Leave': 'Leave',
-  'My Goals': 'Goals',
-  'My Performance': 'Performance',
-  'My Learning': 'Learning',
-  'My Pay & Benefits': 'Pay & Benefits',
-  'My Documents': 'Documents',
-  'My Requests': 'Requests',
-};
-
-const sharedFeatures: Record<string, Feature> = {
-  'My Team': {
-    summary: 'Lead your direct team with clear availability, goals, growth conversations and decisions.',
-    stats: [
-      ['Direct reports', '8', '2 locations'],
-      ['Goals on track', '81%', '+6 pts'],
-      ['Approvals', '4', 'Need attention'],
-    ],
-    flows: ['Open team roster', 'Review approvals', 'Schedule team check-in'],
-    capabilities: [
-      'Team roster, availability and working status',
-      'Goal progress and check-in preparation',
-      'Leave, expense and position approvals',
-      'Growth, mobility and succession conversations',
-    ],
-    records: [
-      'Leadership team • 8 people • 2 away',
-      'Quarterly goals • 81% on track',
-      'Manager check-ins • 3 due this week',
-    ],
-  },
-  Workload: {
-    summary: 'Track team capacity, workload distribution and high-risk indicators with department comparisons.',
-    stats: [
-      ['Workload index', '71', '+2 pts'],
-      ['High workload', '4 teams', 'Down 2'],
-      ['Balanced teams', '82%', '+6 pts'],
-    ],
-    flows: ['Open workload dashboard', 'Compare departments', 'Create workload action'],
-    capabilities: [
-      'Low, moderate and high workload indicators',
-      'Workload dashboard and period trends',
-      'Department and team comparisons',
-      'High-workload alerts and action tracking',
-    ],
-    records: ['Engineering • High • Action open', 'Product • Moderate • Improving', 'Operations • Low • Stable'],
-  },
-  'Audit Logs': {
-    summary: 'Review a traceable history of access, configuration changes, approvals and sensitive workforce actions.',
-    stats: [
-      ['Events today', '284', 'All monitored'],
-      ['Flagged events', '3', 'Review'],
-      ['History', '12 months', 'Professional'],
-    ],
-    flows: ['Filter audit events', 'Review flagged access', 'Export audit history'],
-    capabilities: [
-      'User and role activity history',
-      'Sensitive record access monitoring',
-      'Configuration and approval audit trail',
-      'Filterable exports with extended enterprise retention',
-    ],
-    records: [
-      'Role scope updated • Maya Bennett • 10:42',
-      'Payroll export • Finance approval • 09:18',
-      'Employee record viewed • Authorized • 08:56',
-    ],
-  },
-  Settings: {
-    summary: 'Configure company preferences, organization design, permissions, policies and integration readiness.',
-    stats: [
-      ['Configuration', '94%', '2 items left'],
-      ['Active roles', '6', 'Verified'],
-      ['Connectors', '3', 'Ready'],
-    ],
-    flows: [
-      'Edit company settings',
-      'Manage role permissions',
-      'Open integration center',
-      'Request assisted onboarding',
-    ],
-    capabilities: [
-      'Company profile and custom organization setup',
-      'Role-based access and scope settings',
-      'Leave, attendance and notification rules',
-      'Enterprise integrations and data preferences',
-      'Priority support and assisted platform onboarding',
-    ],
-    records: [
-      'Fiscal year • April–March',
-      'Default leave policy • India Standard',
-      'Integration center • 3 connectors ready',
-      'Assisted onboarding • Available on Enterprise',
-    ],
-  },
-};
-
-const executiveFeatures: Record<string, Feature> = {
-  Workforce: {
-    summary: 'Enterprise headcount, capacity and workforce health across regions and business units.',
-    stats: [
-      ['Headcount', '1,248', '+3.6%'],
-      ['Capacity index', '74', '+3 pts'],
-      ['Attrition', '11.8%', '-1.2 pts'],
-    ],
-    flows: ['Open workforce map', 'Compare regions', 'Review movement'],
-    capabilities: [
-      'Headcount, movement and span of control',
-      'Workforce health and capacity',
-      'Regional and business-unit comparison',
-      'Aggregated demographics and representation',
-    ],
-    records: [
-      'Engineering • 386 people • +6.2%',
-      'Product • 234 people • +4.1%',
-      'Customer Success • 186 people • -0.4%',
-    ],
-  },
-  Departments: {
-    summary: 'Compare departments and drill into the people within your permitted organizational scope.',
-    stats: [
-      ['Departments', '24', '6 regions'],
-      ['On plan', '19', '79%'],
-      ['Need attention', '5', 'Review'],
-    ],
-    flows: ['Compare departments', 'Open department roster', 'Review scorecard'],
-    capabilities: [
-      'Department scorecards and trends',
-      'Headcount, goals and performance summaries',
-      'Authorized employee detail access',
-      'Department hiring, skills and workload',
-    ],
-    records: [
-      'Engineering • Attention • Workload 69',
-      'Product • Healthy • Performance 76',
-      'Operations • Attention • Capacity 64',
-    ],
-  },
-  Talent: {
-    summary: 'Protect critical capability through succession, mobility and leadership-pipeline visibility.',
-    stats: [
-      ['Critical roles', '128', '84% covered'],
-      ['Ready successors', '76', '+9'],
-      ['Mobility matches', '426', 'This quarter'],
-    ],
-    flows: ['Open succession plan', 'Review critical talent', 'Explore mobility'],
-    capabilities: [
-      'Critical role and talent mapping',
-      'Succession readiness and coverage',
-      'Leadership pipeline and mobility',
-      'Skills concentration and capability gaps',
-    ],
-    records: [
-      'VP Engineering • 2 ready successors',
-      'Regional GM APAC • Coverage gap',
-      'Data leadership • 18 internal matches',
-    ],
-  },
-  Performance: {
-    summary: 'Organization performance, goal delivery and leadership effectiveness without review-level noise.',
-    stats: [
-      ['Performance index', '74', '+3 pts'],
-      ['Goals on track', '68%', '+6 pts'],
-      ['Review completion', '76%', '24 overdue'],
-    ],
-    flows: ['Open performance map', 'Review goal delivery', 'View calibration summary'],
-    capabilities: [
-      'Enterprise and department goal delivery',
-      'Performance distribution and trends',
-      'Leadership and manager effectiveness',
-      'Aggregated calibration outcomes',
-    ],
-    records: [
-      'Product • Index 76 • Improving',
-      'Engineering • Index 72 • Stable',
-      'Customer Success • Index 75 • Improving',
-    ],
-  },
-  Compensation: {
-    summary: 'Workforce cost, compensation distribution and budget alignment at the appropriate access level.',
-    stats: [
-      ['Workforce cost', '₹18.4Cr', '72% budget'],
-      ['Pay growth', '4.2%', 'Within plan'],
-      ['Equity gap', '2.8%', '-0.6 pts'],
-    ],
-    flows: ['Review cost plan', 'Compare departments', 'Open equity briefing'],
-    capabilities: [
-      'Total workforce and payroll trends',
-      'Compensation distribution and pay equity',
-      'Budget versus actual headcount cost',
-      'Restricted individual detail by permission',
-    ],
-    records: ['Engineering • ₹5.4Cr • 73% plan', 'Product • ₹3.2Cr • 70% plan', 'Operations • ₹2.6Cr • 76% plan'],
-  },
-  Hiring: {
-    summary: 'Strategic hiring demand, pipeline health, investment and delivery against the workforce plan.',
-    stats: [
-      ['Open roles', '38', '8 urgent'],
-      ['Hiring plan', '71%', 'On track'],
-      ['Cost per hire', '$6.8K', '-8%'],
-    ],
-    flows: ['Review hiring plan', 'Open priority roles', 'Compare sources'],
-    capabilities: [
-      'Hiring plan and requisition demand',
-      'Pipeline health and forecast',
-      'Time-to-hire and cost-to-hire',
-      'Critical role and regional delivery',
-    ],
-    records: ['Engineering • 18 roles • 74% plan', 'Sales • 9 roles • 68% plan', 'Product • 6 roles • 82% plan'],
-  },
-  Experience: {
-    summary: 'A privacy-aware view of engagement, wellbeing, belonging and the moments shaping employee experience.',
-    stats: [
-      ['Experience index', '71', '+2 pts'],
-      ['Pulse response', '84%', '+7 pts'],
-      ['Teams at risk', '3', 'Action plans open'],
-    ],
-    flows: ['Open experience map', 'Review action plans', 'Compare moments that matter'],
-    capabilities: [
-      'Engagement and employee-experience trends',
-      'Wellbeing and sustainable-work signals',
-      'Belonging and representation indicators',
-      'Aggregated action-plan progress',
-    ],
-    records: [
-      'Product experience • 78 • Improving',
-      'Engineering workload • Attention',
-      'Manager experience • 74 • Stable',
-    ],
-  },
-  'Scenario Planning': {
-    summary: 'Compare headcount, cost, skills and capacity choices before committing the organization to a plan.',
-    stats: [
-      ['Active scenarios', '4', '2 shared'],
-      ['Base headcount', '1,320', 'Q4 plan'],
-      ['Decision window', '12 days', 'Board review'],
-    ],
-    flows: ['Create scenario', 'Compare scenarios', 'Submit preferred plan'],
-    capabilities: [
-      'Headcount and workforce-cost modelling',
-      'Hiring, attrition and capacity assumptions',
-      'Side-by-side scenario comparison',
-      'Approval notes and decision history',
-    ],
-    records: ['Base plan • 1,320 people • $24.7M', 'Growth plan • +72 roles • +$840K', 'Efficiency plan • $620K saved'],
-  },
-  'Risk & Forecasting': {
-    summary: 'Forward-looking people, cost and capability signals connected to recommended executive action.',
-    stats: [
-      ['Overall risk', 'Medium', 'Improving'],
-      ['Forecast accuracy', '91%', '+4 pts'],
-      ['Critical alerts', '6', '2 new'],
-    ],
-    flows: ['Open risk register', 'Compare scenarios', 'Review recommendations'],
-    capabilities: [
-      'Attrition and critical-talent risk',
-      'Workforce cost and capacity forecast',
-      'Skills and leadership concentration',
-      'Scenario modelling and action tracking',
-    ],
-    records: [
-      'Engineering workload • High • Mitigation open',
-      'APAC leadership coverage • Medium',
-      'Q4 workforce cost • Low • Within range',
-    ],
-  },
-  Reports: {
-    summary: 'Board-ready workforce briefings with controlled drill-down and traceable definitions.',
-    stats: [
-      ['Briefings', '12', '4 scheduled'],
-      ['Board metrics', '28', 'Current'],
-      ['Freshness', '10 min', 'Live'],
-    ],
-    flows: ['Open board pack', 'Create briefing', 'Schedule delivery'],
-    capabilities: [
-      'Executive workforce scorecards',
-      'Board and investor-ready summaries',
-      'Department and regional drill-down',
-      'Scheduled delivery and audit trail',
-    ],
-    records: ['Monthly workforce briefing • Ready', 'Q3 talent outlook • Draft', 'Workforce cost forecast • Scheduled'],
-  },
-};
-
-function Brand() {
-  return (
-    <span className="brand">
-      <i className="brand-mark" aria-hidden="true" />
-      <b>
-        Citi<span>Sphere</span>
-      </b>
-    </span>
-  );
-}
-
-function featureFor(role: RoleName, view: string, persona = '') {
-  if (personalViewMap[view]) return employeeFeatures[personalViewMap[view]];
-  if (sharedFeatures[view]) return sharedFeatures[view];
-  if (role === 'HR') return hrFeatures[view];
-  if (role === 'Employee') return employeeFeatures[view];
-  const base = executiveFeatures[view];
-  if (persona === 'CFO' && base) {
-    const finance: Record<string, Partial<Feature>> = {
-      Workforce: {
-        summary: 'Whole-organization workforce cost, headcount efficiency and plan variance for financial decisions.',
-      },
-      Compensation: {
-        summary: 'Enterprise compensation spend, equity, market position and budget exposure for CFO approval.',
-      },
-      Hiring: {
-        summary:
-          'Hiring investment, vacancy cost and recruiting return against Northstar Labs’ approved financial plan.',
-      },
-      'Scenario Planning': {
-        summary: 'Model headcount, compensation and hiring choices against revenue and operating-cost scenarios.',
-      },
-      Reports: { summary: 'Board-ready workforce financial packs with governed metrics and traceable assumptions.' },
-    };
-    return { ...base, ...finance[view] } as Feature;
-  }
-  if (persona === 'CTO' && base) {
-    const technology: Record<string, Partial<Feature>> = {
-      Workforce: {
-        summary: 'Whole-organization technical capacity, engineering distribution and critical capability coverage.',
-      },
-      Talent: {
-        summary: 'Technology succession, internal mobility and scarce-skill concentration across Northstar Labs.',
-      },
-      Hiring: { summary: 'Engineering and product hiring demand, pipeline health and priority technical roles.' },
-      Performance: { summary: 'Aggregated technology delivery, goal momentum and leadership effectiveness.' },
-      'Risk & Forecasting': {
-        summary: 'Forward-looking platform capacity, skills concentration and technology workforce risks.',
-      },
-    };
-    return { ...base, ...technology[view] } as Feature;
-  }
-  if (persona !== 'Department Head' || !base) return base;
-  const scoped: Record<string, Partial<Feature>> = {
-    Workforce: {
-      summary: 'Engineering headcount, capacity and workforce health inside your permitted department.',
-      stats: [
-        ['Engineering people', '286', '+4.8%'],
-        ['Capacity index', '71', 'Needs attention'],
-        ['Attrition', '8.4%', '-0.8 pts'],
-      ],
-      flows: ['Open Engineering roster', 'Review team movement', 'Compare Engineering teams'],
-      records: [
-        'Engineering • 286 people • +4.8%',
-        'Platform Engineering • 96 people • 73 capacity',
-        'Quality Engineering • 54 people • 69 capacity',
-      ],
-    },
-    Departments: {
-      summary: 'Review Engineering teams and authorized employee details inside your department only.',
-      stats: [
-        ['Engineering teams', '6', '3 locations'],
-        ['On plan', '5', '83%'],
-        ['Need attention', '1', 'Review'],
-      ],
-      flows: ['Compare Engineering teams', 'Open Engineering roster', 'Review department scorecard'],
-      records: [
-        'Platform Engineering • Attention • Workload 74',
-        'Product Engineering • Healthy • Performance 78',
-        'Quality Engineering • Healthy • Capacity 81',
-      ],
-    },
-    Talent: {
-      summary: 'Protect Engineering capability through department succession, mobility and skills visibility.',
-      stats: [
-        ['Critical engineering roles', '18', '83% covered'],
-        ['Ready successors', '9', '+2'],
-        ['Internal matches', '26', 'This quarter'],
-      ],
-      flows: ['Open Engineering succession', 'Review critical engineering talent', 'Explore department mobility'],
-      records: [
-        'Platform Engineering lead • 2 ready successors',
-        'Quality Engineering lead • Coverage gap',
-        'Cloud architecture • 11 internal matches',
-      ],
-    },
-    Performance: {
-      summary: 'Engineering goal delivery and team performance, summarized without private review-level detail.',
-      records: [
-        'Engineering • Goal delivery 78%',
-        'Platform Engineering • 6 reviews due',
-        'Quality Engineering • Performance 81',
-      ],
-    },
-    Compensation: {
-      summary: 'Aggregated Engineering compensation, budget and equity signals within your authorized scope.',
-      stats: [
-        ['Engineering cost', '₹4.8Cr', '74% budget'],
-        ['Pay position', '101%', 'To market'],
-        ['Equity actions', '2', 'Department scope'],
-      ],
-      flows: ['Review Engineering compensation', 'Compare Engineering teams', 'Open department actions'],
-      records: [
-        'Engineering compensation • 74% budget',
-        'Platform Engineering • 2 equity actions',
-        'Engineering bonus pool • On plan',
-      ],
-    },
-    Hiring: {
-      summary: 'Engineering hiring demand and pipeline delivery against the approved department plan.',
-      stats: [
-        ['Engineering roles', '12', '4 urgent'],
-        ['Hiring plan', '76%', 'On track'],
-        ['Time to hire', '36 days', '-3 days'],
-      ],
-      flows: ['Review Engineering hiring plan', 'Open priority engineering roles', 'Compare engineering sources'],
-      records: [
-        'Engineering • 12 roles • 76% plan',
-        'Cloud Engineering • 9 candidates',
-        'Platform Engineering • 3 offers',
-      ],
-    },
-    'Risk & Forecasting': {
-      summary: 'Engineering workforce, capability and delivery risks connected to department action.',
-      stats: [
-        ['Department risk', 'Medium', 'Improving'],
-        ['Forecast accuracy', '90%', '+3 pts'],
-        ['Critical alerts', '2', '1 new'],
-      ],
-      flows: ['Open Engineering risk register', 'Compare department scenarios', 'Review department actions'],
-      records: [
-        'Platform Engineering workload • High • Mitigation open',
-        'Cloud skills coverage • Medium',
-        'Engineering Q4 cost • Low • Within range',
-      ],
-    },
-    Reports: {
-      summary: 'Engineering workforce briefings with controlled department drill-down and traceable definitions.',
-      stats: [
-        ['Department briefings', '6', '2 scheduled'],
-        ['Department metrics', '18', 'Current'],
-        ['Freshness', '10 min', 'Current'],
-      ],
-      flows: ['Open Engineering pack', 'Create department briefing', 'Schedule department delivery'],
-      records: [
-        'Engineering workforce briefing • Ready',
-        'Engineering talent outlook • Draft',
-        'Engineering cost forecast • Scheduled',
-      ],
-    },
-  };
-  return { ...base, ...scoped[view] } as Feature;
-}
-
-function searchItemsFor(role: RoleName, persona = '', lens: 'personal' | 'role' = 'role') {
-  const groups =
-    role === 'Employee'
-      ? navGroups[role]
-      : navGroups[role].filter((group, index) => (lens === 'personal' ? index === 0 : index > 0));
-  const pages = groups.flatMap((group) => group.items);
-  return pages.map((view) => {
-    const feature = featureFor(role, view, persona);
-    return { title: view, subtitle: feature?.summary || roleProfiles[role].subtitle, type: 'Page', target: view };
-  });
-}
-
-function workflowFor(item: DrawerItem) {
-  const text = `${item.title} ${item.view}`.toLowerCase();
-  if (
-    text.includes('payroll') ||
-    text.includes('payslip') ||
-    text.includes('finance sign-off') ||
-    text.includes('variable pay')
-  )
-    return {
-      label: 'Payroll control',
-      summary: 'Review the current pay-run checks before routing this item to Finance or holding it for correction.',
-      field: 'Payroll decision',
-      options: ['Validated — ready for Finance', 'Return for correction', 'Place payroll item on hold'],
-      primary: 'Save payroll decision',
-      date: 'Effective pay date',
-    };
-  if (text.includes('leave') || text.includes('remote work') || text.includes('attendance exception'))
-    return {
-      label: 'Leave approval',
-      summary: 'Review the request, available balance and policy eligibility before recording a decision.',
-      field: 'Decision',
-      options: ['Approve request', 'Request changes', 'Decline request'],
-      primary: 'Record decision',
-      date: 'Decision date',
-    };
-  if (
-    text.includes('candidate') ||
-    text.includes('interview') ||
-    text.includes('requisition') ||
-    item.view === 'Recruitment'
-  )
-    return {
-      label: 'Hiring workflow',
-      summary: 'Move the candidate or requisition to its next hiring stage and keep the recruiting team aligned.',
-      field: 'Next stage',
-      options: ['Screening', 'Interview', 'Offer', 'Hired', 'On hold'],
-      primary: 'Update hiring stage',
-      date: 'Next activity',
-    };
-  if (text.includes('onboarding') || text.includes('equipment') || text.includes('checklist'))
-    return {
-      label: 'Onboarding checklist',
-      summary: 'Update the new hire checklist and flag anything that could delay a confident first day.',
-      field: 'Checklist outcome',
-      options: ['Task completed', 'Waiting on employee', 'Waiting on IT', 'Escalate blocker'],
-      primary: 'Update checklist',
-      date: 'Target completion',
-    };
-  if (text.includes('report') || text.includes('briefing') || text.includes('analytics') || text.includes('export'))
-    return {
-      label: 'Report setup',
-      summary: 'Choose how this role-aware report should be prepared. Restricted fields remain excluded automatically.',
-      field: 'Output',
-      options: ['Open interactive report', 'Export PDF', 'Export CSV', 'Schedule delivery'],
-      primary: 'Prepare report',
-      date: 'Delivery date',
-    };
-  if (text.includes('course') || text.includes('learning') || text.includes('certificate') || text.includes('skill'))
-    return {
-      label: 'Learning progress',
-      summary: 'Resume the selected learning item, record progress and keep the employee skill profile current.',
-      field: 'Learning action',
-      options: ['Resume from 74%', 'Mark current lesson complete', 'Add certificate', 'Save for later'],
-      primary: 'Save learning progress',
-      date: 'Target completion',
-    };
-  if (text.includes('goal') || text.includes('reflection') || text.includes('milestone'))
-    return {
-      label: 'Goal update',
-      summary: 'Update progress against the selected outcome and capture context for the next manager conversation.',
-      field: 'Progress update',
-      options: ['On track', 'At risk', 'Blocked', 'Completed'],
-      primary: 'Update goal',
-      date: 'Next check-in',
-    };
-  if (
-    text.includes('review') ||
-    text.includes('feedback') ||
-    text.includes('calibration') ||
-    text.includes('performance')
-  )
-    return {
-      label: 'Performance workflow',
-      summary: 'Advance this review or feedback item with a clear next step and a private, auditable note.',
-      field: 'Review step',
-      options: ['Continue self-review', 'Request feedback', 'Submit for manager review', 'Complete review'],
-      primary: 'Save review progress',
-      date: 'Review date',
-    };
-  if (
-    text.includes('attendance') ||
-    text.includes('clock') ||
-    text.includes('timesheet') ||
-    text.includes('working status')
-  )
-    return {
-      label: 'Time and attendance',
-      summary: 'Record the correct work status or resolve an attendance item using the assigned schedule and policy.',
-      field: 'Attendance action',
-      options: ['Clock in now', 'Clock out now', 'Submit correction', 'Mark reviewed'],
-      primary: 'Save attendance update',
-      date: 'Work date',
-    };
-  if (text.includes('document') || text.includes('policy') || text.includes('signature') || text.includes('contract'))
-    return {
-      label: 'Document workflow',
-      summary: 'Review, acknowledge or route this document while keeping access and version history intact.',
-      field: 'Document action',
-      options: ['Open document', 'Acknowledge policy', 'Request signature', 'Upload new version'],
-      primary: 'Save document action',
-      date: 'Due date',
-    };
-  if (text.includes('request') || text.includes('ask hr') || text.includes('support'))
-    return {
-      label: 'Employee request',
-      summary: 'Create or progress a request with the right People Operations category and service expectation.',
-      field: 'Request action',
-      options: ['Create HR request', 'Add information', 'Escalate to specialist', 'Resolve request'],
-      primary: 'Save request',
-      date: 'Expected response',
-    };
-  if (text.includes('benefit') || text.includes('tax') || text.includes('pay'))
-    return {
-      label: 'Pay and benefits',
-      summary:
-        'Open or update this private pay and benefits task. Personal financial records remain visible only to the employee.',
-      field: 'Personal action',
-      options: ['Open latest payslip', 'Review benefits election', 'Update tax declaration', 'Request pay support'],
-      primary: 'Continue securely',
-      date: 'Effective date',
-    };
-  if (text.includes('scenario') || text.includes('forecast') || text.includes('workforce plan'))
-    return {
-      label: 'Planning scenario',
-      summary: 'Compare the workforce impact of this scenario before saving it for leadership review.',
-      field: 'Scenario decision',
-      options: ['Model current plan', 'Compare growth scenario', 'Compare efficiency scenario', 'Submit for approval'],
-      primary: 'Save scenario',
-      date: 'Planning horizon',
-    };
-  if (text.includes('offboarding') || text.includes('exit'))
-    return {
-      label: 'Offboarding case',
-      summary: 'Coordinate access, documents, equipment and knowledge transfer for a compliant employee exit.',
-      field: 'Case action',
-      options: ['Start offboarding', 'Complete handover task', 'Confirm access removal', 'Close case'],
-      primary: 'Update offboarding case',
-      date: 'Last working day',
-    };
-  if (text.includes('employee relation') || text.includes('confidential case'))
-    return {
-      label: 'Employee relations case',
-      summary: 'Progress this restricted case using confidential notes and the assigned People partner.',
-      field: 'Case status',
-      options: ['Triage case', 'Begin investigation', 'Awaiting information', 'Resolve case'],
-      primary: 'Save confidential update',
-      date: 'Next review',
-    };
-  if (item.kind === 'record')
-    return {
-      label: 'Record details',
-      summary: 'Review this role-permitted record and add a follow-up without changing unrelated workforce data.',
-      field: 'Record action',
-      options: ['Open full record', 'Add follow-up', 'Request correction', 'Mark reviewed'],
-      primary: 'Save record action',
-      date: 'Follow-up date',
-    };
-  return {
-    label: item.kind === 'capability' ? 'Workspace tool' : 'Action workflow',
-    summary: `Complete this ${item.view} task with a clear outcome and an auditable note.`,
-    field: 'Outcome',
-    options: ['Ready to proceed', 'In progress', 'Completed', 'Needs review'],
-    primary: 'Save outcome',
-    date: 'Due date',
-  };
-}
-
-function ActionDrawer({
-  item,
-  owner,
-  onClose,
-  onSave,
-  onReset,
-}: {
-  item: DrawerItem;
-  owner: string;
-  onClose: () => void;
-  onSave: (status: string, note: string) => void;
-  onReset: () => void;
-}) {
-  const workflow = workflowFor(item);
-  const [status, setStatus] = useState(workflow.options[0]);
-  const [note, setNote] = useState('');
-  return (
-    <div
-      className="drawer-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <aside className="action-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-        <header>
-          <div>
-            <p className="panel-kicker">
-              {workflow.label} · {item.view}
-            </p>
-            <h2 id="drawer-title">{item.title}</h2>
-          </div>
-          <button aria-label="Close" onClick={onClose}>
-            <X size={21} />
-          </button>
-        </header>
-        <div className="drawer-summary">
-          <span>
-            <Sparkles size={20} />
-          </span>
-          <div>
-            <b>Connected workflow</b>
-            <p>{workflow.summary}</p>
-          </div>
-        </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            onSave(status, note);
-          }}
-        >
-          <label>
-            {workflow.field}
-            <select value={status} onChange={(event) => setStatus(event.target.value)}>
-              {workflow.options.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          </label>
-          <div className="drawer-field-row">
-            <label>
-              Responsible person
-              <input value={owner} readOnly />
-            </label>
-            <label>
-              {workflow.date}
-              <PearlDateInput defaultValue="2026-09-05" ariaLabel={`Choose ${workflow.date.toLowerCase()}`} />
-            </label>
-          </div>
-          <label>
-            Decision note
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="Add context for the activity trail"
-            />
-          </label>
-          <button className="button" type="submit">
-            {workflow.primary}
-          </button>
-        </form>
-        <footer>
-          <span>Demo changes stay on this device and appear in recent activity.</span>
-          <button type="button" onClick={onReset}>
-            Reset this account
-          </button>
-        </footer>
-      </aside>
-    </div>
-  );
-}
+const hrSecondaryRoutes = [
+  'Recruitment',
+  'Onboarding',
+  'Attendance & Leave',
+  'Assets & Expenses',
+  'Payroll & Compensation',
+  'HR Operations',
+  'Employee Relations',
+  'Policies & Compliance',
+  'Engagement',
+  'Offboarding',
+];
 
 function SearchDialog({
   role,
-  persona,
   lens,
   query,
   setQuery,
@@ -1624,14 +125,13 @@ function SearchDialog({
   onChoose,
 }: {
   role: RoleName;
-  persona: string;
   lens: 'personal' | 'role';
   query: string;
   setQuery: (value: string) => void;
   onClose: () => void;
   onChoose: (item: { title: string; type: string; target: string }) => void;
 }) {
-  const items = useMemo(() => searchItemsFor(role, persona, lens), [role, persona, lens]);
+  const items = useMemo(() => searchItemsFor(role, lens), [role, lens]);
   const [selected, setSelected] = useState(0);
   const normalized = query.trim().toLowerCase();
   const results = (
@@ -1692,14 +192,8 @@ function SearchDialog({
                 onMouseEnter={() => setSelected(index)}
                 onClick={() => onChoose(item)}
               >
-                <span className={item.type.toLowerCase()}>
-                  {item.type === 'Page' ? (
-                    <LayoutDashboard size={17} />
-                  ) : item.type === 'Record' ? (
-                    <Files size={17} />
-                  ) : (
-                    <Sparkles size={17} />
-                  )}
+                <span className="page">
+                  <LayoutDashboard size={17} />
                 </span>
                 <div>
                   <b>{item.title}</b>
@@ -1733,308 +227,6 @@ function SearchDialog({
   );
 }
 
-function workspaceToolCopy(item: string) {
-  const value = item.toLowerCase();
-  if (value.includes('directory') || value.includes('profile'))
-    return 'Find governed employee records and review the information permitted by your role.';
-  if (value.includes('attendance') || value.includes('time'))
-    return 'Review working-time records, exceptions and the current operational status.';
-  if (value.includes('leave') || value.includes('holiday'))
-    return 'Manage balances, requests, policies and team availability in one workflow.';
-  if (value.includes('payroll') || value.includes('compensation') || value.includes('benefit'))
-    return 'Review private pay inputs, readiness checks and employee benefit records securely.';
-  if (value.includes('recruit') || value.includes('candidate') || value.includes('hiring'))
-    return 'Move approved roles and candidates through a consistent, accountable hiring process.';
-  if (value.includes('onboard') || value.includes('lifecycle'))
-    return 'Coordinate owners, tasks and due dates across important employee transitions.';
-  if (value.includes('goal') || value.includes('performance') || value.includes('review'))
-    return 'Connect goals, feedback and review progress without losing the employee context.';
-  if (value.includes('learning') || value.includes('skill'))
-    return 'Track development activity, capability progress and relevant learning records.';
-  if (value.includes('report') || value.includes('analytic') || value.includes('insight'))
-    return 'Open role-aware reporting with restricted fields removed automatically.';
-  if (value.includes('document') || value.includes('policy') || value.includes('compliance'))
-    return 'Maintain controlled documents, policy versions and acknowledgement history.';
-  if (value.includes('asset') || value.includes('expense') || value.includes('request'))
-    return 'Complete the operational request with clear ownership and an auditable outcome.';
-  return 'Open this connected tool and continue the workflow within your assigned access scope.';
-}
-
-function intentRoute(role: RoleName, title: string, currentView: string) {
-  const value = `${title} ${currentView}`.toLowerCase();
-  if (value.includes('attendance') || value.includes('shift') || value.includes('working hour'))
-    return role === 'Employee' ? 'Attendance' : 'Attendance & Leave';
-  if (value.includes('leave') || value.includes('holiday') || value.includes('time away'))
-    return role === 'Employee' ? 'Leave' : 'Attendance & Leave';
-  if (value.includes('payroll') || value.includes('payslip') || value.includes('pay exception'))
-    return role === 'Employee' ? 'Payroll' : 'Payroll & Compensation';
-  if (value.includes('benefit') || value.includes('tax document'))
-    return role === 'Employee' ? 'Payroll' : 'Payroll & Compensation';
-  if (value.includes('candidate') || value.includes('recruit') || value.includes('interview'))
-    return role === 'Executive' ? 'Hiring' : 'Recruitment';
-  if (value.includes('hiring')) return role === 'Executive' ? 'Hiring' : 'Recruitment';
-  if (value.includes('onboard')) return 'Onboarding';
-  if (value.includes('offboard') || value.includes('exit')) return 'Offboarding';
-  if (value.includes('employee') || value.includes('people directory') || value.includes('people record'))
-    return 'People';
-  if (value.includes('department') || value.includes('team structure') || value.includes('organization structure'))
-    return role === 'Executive' ? 'Departments' : 'Organization Structure';
-  if (value.includes('goal')) return role === 'Employee' ? 'Goals' : role === 'HR' ? 'Performance' : 'Talent';
-  if (value.includes('performance') || value.includes('review') || value.includes('feedback'))
-    return role === 'Executive' ? 'Talent' : 'Performance';
-  if (value.includes('learning') || value.includes('skill') || value.includes('course'))
-    return role === 'Executive' ? 'Talent' : 'Learning';
-  if (value.includes('engagement') || value.includes('experience') || value.includes('pulse'))
-    return role === 'Executive' ? 'Experience' : 'Engagement';
-  if (value.includes('workload') || value.includes('capacity') || value.includes('coverage')) return 'Workload';
-  if (value.includes('asset')) return role === 'Employee' ? 'My Assets' : 'Assets & Expenses';
-  if (value.includes('expense')) return role === 'Employee' ? 'My Expenses' : 'Assets & Expenses';
-  if (value.includes('request') || value.includes('employee relation'))
-    return role === 'Employee' ? 'Requests' : 'Employee Relations';
-  if (value.includes('document')) return role === 'Employee' ? 'Documents' : 'Policies & Compliance';
-  if (value.includes('policy') || value.includes('compliance'))
-    return role === 'Employee' ? 'Policies' : 'Policies & Compliance';
-  if (value.includes('audit')) return 'Audit Logs';
-  if (value.includes('invite') || value.includes('access') || value.includes('import'))
-    return role === 'HR' ? 'Company Access' : currentView;
-  if (value.includes('setting') || value.includes('configuration')) return 'Settings';
-  if (value.includes('scenario') || value.includes('forecast') || value.includes('workforce plan'))
-    return role === 'Executive' ? 'Scenario Planning' : 'Workforce Planning';
-  if (value.includes('risk')) return 'Risk & Forecasting';
-  if (
-    value.includes('report') ||
-    value.includes('analysis') ||
-    value.includes('analytics') ||
-    value.includes('briefing') ||
-    value.includes('export')
-  )
-    return 'Reports';
-  if (value.includes('workforce')) return 'Workforce';
-  return currentView;
-}
-
-function NavigationHub({
-  role,
-  persona,
-  view,
-  open,
-}: {
-  role: RoleName;
-  persona: string;
-  view: string;
-  open: (target: string) => void;
-}) {
-  const hub = hubFor(role, view);
-  const [selected, setSelected] = useState(hub?.items[0] || '');
-  if (!hub) return null;
-  const feature = featureFor(role, selected, persona);
-  const Icon = icons[selected] || Sparkles;
-  return (
-    <section className="page-surface navigation-hub">
-      <div className="navigation-hub-intro">
-        <div>
-          <p className="panel-kicker">Connected workspace</p>
-          <h2>{view}</h2>
-          <p>{hub.summary}</p>
-        </div>
-      </div>
-      <div className="navigation-tabs" role="tablist" aria-label={`${view} modules`}>
-        {hub.items.map((item) => (
-          <button
-            key={item}
-            role="tab"
-            aria-selected={selected === item}
-            className={selected === item ? 'active' : ''}
-            onClick={() => setSelected(item)}
-          >
-            {item.replace(/^My /, '')}
-          </button>
-        ))}
-      </div>
-      {feature && (
-        <div className="navigation-tab-panel" role="tabpanel">
-          <header>
-            <span>
-              <Icon size={21} />
-            </span>
-            <div>
-              <h3>{selected.replace(/^My /, '')}</h3>
-              <p>{feature.summary}</p>
-            </div>
-            <div className="navigation-command-bar">
-              <button className="primary" onClick={() => open(intentRoute(role, feature.flows[0], selected))}>
-                {feature.flows[0]}
-              </button>
-              {feature.flows.slice(1, 3).map((flow) => (
-                <button key={flow} onClick={() => open(intentRoute(role, flow, selected))}>
-                  {flow}
-                </button>
-              ))}
-              {feature.flows.length > 3 && (
-                <details>
-                  <summary>More</summary>
-                  <div>
-                    {feature.flows.slice(3).map((flow) => (
-                      <button key={flow} onClick={() => open(intentRoute(role, flow, selected))}>
-                        {flow}
-                      </button>
-                    ))}
-                  </div>
-                </details>
-              )}
-              <button
-                className="workspace-link"
-                onClick={() => open(selected)}
-                aria-label={`Open ${selected} workspace`}
-              >
-                <ArrowUpRight size={16} />
-              </button>
-            </div>
-          </header>
-          <section className="workspace-tools">
-            <div className="workspace-tools-heading">
-              <div>
-                <p className="panel-kicker">Workspace tools</p>
-                <h3>What you can do here</h3>
-              </div>
-              <span>{feature.capabilities.length} available</span>
-            </div>
-            <div>
-              {feature.capabilities.map((item) => {
-                const ToolIcon = icons[item] || CheckCircle2;
-                return (
-                  <button key={item} onClick={() => open(intentRoute(role, item, selected))}>
-                    <span>
-                      <ToolIcon size={18} />
-                    </span>
-                    <div>
-                      <b>{item}</b>
-                      <small>{workspaceToolCopy(item)}</small>
-                    </div>
-                    <em>Open</em>
-                    <ChevronRight size={16} />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function ModulePage({
-  role,
-  persona,
-  view,
-  open,
-  activity,
-  preview,
-}: {
-  role: RoleName;
-  persona?: string;
-  view: string;
-  open: (target: string) => void;
-  activity: DemoEvent[];
-  preview: boolean;
-}) {
-  const feature = featureFor(role, view, persona);
-  if (!feature) return null;
-  return (
-    <section className="page-surface feature-page">
-      {preview && (
-        <div className="preview-module-notice" role="status">
-          <ShieldAlert size={17} />
-          <div>
-            <b>Preview module</b>
-            <span>
-              This area uses clearly marked sample records until its production API is connected. Actions are saved only
-              on this device.
-            </span>
-          </div>
-        </div>
-      )}
-      <div className="page-title">
-        <div>
-          <p className="panel-kicker">{role} workspace</p>
-          <h2>{view}</h2>
-          <p>{feature.summary}</p>
-        </div>
-        <div className="page-command-bar">
-          <button className="button small" onClick={() => open(intentRoute(role, feature.flows[0], view))}>
-            {feature.flows[0]} <ArrowUpRight size={15} />
-          </button>
-          {feature.flows.slice(1, 3).map((flow) => (
-            <button key={flow} onClick={() => open(intentRoute(role, flow, view))}>
-              {flow}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="feature-stats">
-        {feature.stats.map(([label, value, delta], index) => (
-          <article key={label}>
-            <span className={['blue', 'green', 'orange'][index]}>
-              {index === 0 ? <Activity size={18} /> : index === 1 ? <CheckCircle2 size={18} /> : <Sparkles size={18} />}
-            </span>
-            <small>{label}</small>
-            <strong>{value}</strong>
-            <em>{delta}</em>
-          </article>
-        ))}
-      </div>
-      <div className="module-workbench">
-        <section className="workspace-tools">
-          <div className="workspace-tools-heading">
-            <div>
-              <p className="panel-kicker">Workspace tools</p>
-              <h3>What you can do here</h3>
-            </div>
-            <span>{feature.capabilities.length} available</span>
-          </div>
-          <div>
-            {feature.capabilities.map((item) => {
-              const ToolIcon = icons[item] || CheckCircle2;
-              return (
-                <button key={item} onClick={() => open(intentRoute(role, item, view))}>
-                  <span>
-                    <ToolIcon size={18} />
-                  </span>
-                  <div>
-                    <b>{item}</b>
-                    <small>{workspaceToolCopy(item)}</small>
-                  </div>
-                  <em>Open</em>
-                  <ChevronRight size={16} />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-        <aside className="module-activity">
-          <div>
-            <p className="panel-kicker">Recent activity</p>
-            <h3>Latest in {view}</h3>
-          </div>
-          {[
-            ...activity.filter((event) => event.view === view).map((event) => `${event.title} • ${event.status}`),
-            ...feature.records,
-          ]
-            .slice(0, 5)
-            .map((record) => (
-              <button key={record} onClick={() => open(intentRoute(role, record, view))}>
-                <span>{record.split(' ')[0].slice(0, 2)}</span>
-                <b>{record}</b>
-                <ChevronRight size={15} />
-              </button>
-            ))}
-        </aside>
-      </div>
-    </section>
-  );
-}
-
 function PersonalSpace({
   role,
   profile,
@@ -2043,19 +235,19 @@ function PersonalSpace({
 }: {
   role: RoleName;
   profile: Profile;
-  apiDashboard: ApiDashboard | null;
+  apiDashboard: ApiDashboard;
   open: (view: string) => void;
 }) {
   const routes = {
     profile: 'My Profile',
-    attendance: role === 'Employee' ? 'Attendance' : 'My Attendance',
-    leave: role === 'Employee' ? 'Leave' : 'My Leave',
-    goals: role === 'Employee' ? 'Goals' : 'My Goals',
-    performance: role === 'Employee' ? 'Performance' : 'My Performance',
-    learning: role === 'Employee' ? 'Learning' : 'My Learning',
-    pay: role === 'Employee' ? 'Pay & Benefits' : 'My Pay & Benefits',
-    documents: role === 'Employee' ? 'Documents' : 'My Documents',
-    requests: role === 'Employee' ? 'Requests' : 'My Requests',
+    attendance: 'Attendance',
+    leave: 'Leave',
+    goals: 'Goals & Performance',
+    performance: 'Goals & Performance',
+    learning: 'Analytics & Learning',
+    pay: 'Payroll & Documents',
+    documents: 'Payroll & Documents',
+    requests: 'Requests & Activity',
   };
   const personal = apiDashboard?.personal;
   const responsibility = apiDashboard?.responsibility;
@@ -2086,18 +278,14 @@ function PersonalSpace({
           'Development',
         ],
       ]
-    : [
-        ['09:30', 'Design operations check-in', 'Team'],
-        ['11:00', 'Quarterly goal review', 'Development'],
-        ['14:30', 'Benefits enrollment reminder', 'Personal'],
-      ];
+    : [];
   const roleArea =
     role === 'HR'
       ? {
           eyebrow: 'My people responsibilities',
           title: 'People Operations at a glance',
           copy: 'Move from your private employee record into the workforce areas you are responsible for.',
-          route: 'People',
+          route: 'HR Overview',
           action: 'Open HR Workspace',
           metrics: [
             ['People in scope', String(responsibility?.people ?? '—')],
@@ -2112,7 +300,7 @@ function PersonalSpace({
             copy: profile.position.includes('Engineering')
               ? 'Review Engineering people, capability and delivery signals within your permitted scope.'
               : 'Review organization-wide workforce decisions through your assigned executive perspective.',
-            route: 'Overview',
+            route: 'Executive Overview',
             action: 'Open Executive Workspace',
             metrics: [
               ['People in scope', String(responsibility?.people ?? '—')],
@@ -2214,6 +402,13 @@ function PersonalSpace({
               <ChevronRight size={16} />
             </button>
           ))}
+          {!agenda.length && (
+            <div className="connected-empty">
+              <CalendarDays size={22} />
+              <b>No personal activity available</b>
+              <span>Your current dashboard has no attendance, leave or goal activity to summarize.</span>
+            </div>
+          )}
         </section>
         <aside className="app-panel personal-quick">
           <div className="app-heading">
@@ -2271,597 +466,7 @@ function PersonalSpace({
   );
 }
 
-const dashboardPanelLabels: Record<DashboardPanel, string> = {
-  actions: 'Priority actions',
-  metrics: 'Current snapshot',
-  analytics: 'Decision intelligence',
-  lifecycle: 'Employee lifecycle',
-  lenses: 'Executive perspectives',
-  modules: 'Workspace shortcuts',
-};
-
-function DashboardCustomizer({
-  role,
-  hidden,
-  onToggle,
-  onReset,
-  onClose,
-}: {
-  role: RoleName;
-  hidden: DashboardPanel[];
-  onToggle: (panel: DashboardPanel) => void;
-  onReset: () => void;
-  onClose: () => void;
-}) {
-  const available = [
-    'actions',
-    'metrics',
-    'analytics',
-    role === 'HR' ? 'lifecycle' : role === 'Executive' ? 'lenses' : null,
-    'modules',
-  ].filter(Boolean) as DashboardPanel[];
-  return (
-    <div
-      className="customize-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <aside className="dashboard-customizer" role="dialog" aria-modal="true" aria-labelledby="customize-title">
-        <header>
-          <div>
-            <p className="panel-kicker">Personalize this view</p>
-            <h2 id="customize-title">Customize dashboard</h2>
-            <p>Choose which sections appear. This preference stays on this device.</p>
-          </div>
-          <button aria-label="Close customization" onClick={onClose}>
-            <X size={19} />
-          </button>
-        </header>
-        <div>
-          {available.map((panel) => (
-            <label key={panel}>
-              <span>
-                <b>{dashboardPanelLabels[panel]}</b>
-                <small>{hidden.includes(panel) ? 'Hidden from dashboard' : 'Visible on dashboard'}</small>
-              </span>
-              <input type="checkbox" checked={!hidden.includes(panel)} onChange={() => onToggle(panel)} />
-              <i />
-            </label>
-          ))}
-        </div>
-        <footer>
-          <button onClick={onReset}>Restore defaults</button>
-          <button className="button small" onClick={onClose}>
-            Done
-          </button>
-        </footer>
-      </aside>
-    </div>
-  );
-}
-
-function Overview({
-  role,
-  persona,
-  profile,
-  apiDashboard,
-  act,
-  open,
-  hidden,
-}: {
-  role: RoleName;
-  persona: string;
-  profile: Profile;
-  apiDashboard: ApiDashboard | null;
-  act: (title: string, kind: 'action' | 'capability' | 'record', view?: string) => void;
-  open: (view: string) => void;
-  hidden: DashboardPanel[];
-}) {
-  const [demoRevision, setDemoRevision] = useState(0);
-  useEffect(() => {
-    function sync() {
-      setDemoRevision((value) => value + 1);
-    }
-    window.addEventListener('citisphere-demo-change', sync);
-    return () => window.removeEventListener('citisphere-demo-change', sync);
-  }, []);
-  const live = useMemo(() => {
-    if (apiDashboard?.metrics) {
-      const m = apiDashboard.metrics;
-      const actions = apiDashboard.actions?.length ? apiDashboard.actions : profile.actions;
-      if (role === 'Employee')
-        return {
-          metrics: [
-            ['Goal progress', `${Math.round(Number(m.goalProgress ?? 0))}%`, `${m.activeGoals ?? 0} active goals`],
-            ['Leave balance', `${m.availableLeave ?? 0} days`, `${m.pendingRequests ?? 0} pending`],
-            ['Learning', `${Math.round(Number(m.learningProgress ?? 0))}%`, 'Course progress'],
-            ['Attendance', String(m.attendanceStatus ?? 'Not started').replaceAll('_', ' '), 'Today'],
-          ] as Profile['metrics'],
-          actions,
-          joining: 0,
-          pendingLeave: Number(m.pendingRequests ?? 0),
-        };
-      if (role === 'HR')
-        return {
-          metrics: [
-            ['Active workforce', String(m.activeEmployees ?? 0), 'Live database'],
-            ['Open positions', String(m.openRequisitions ?? 0), 'Current'],
-            ['Pending leave', String(m.pendingLeave ?? 0), 'Needs review'],
-            ['Onboarding', String(m.onboarding ?? 0), 'Open tasks'],
-          ] as Profile['metrics'],
-          actions,
-          joining: Number(m.onboarding ?? 0),
-          pendingLeave: Number(m.pendingLeave ?? 0),
-        };
-      if (role === 'Executive')
-        return {
-          metrics: [
-            ['Headcount', String(m.headcount ?? 0), 'Live database'],
-            ['Open roles', String(m.openRoles ?? 0), 'Hiring plan'],
-            ['Pending decisions', String(m.pendingApprovals ?? 0), 'Needs review'],
-            ['Lifecycle tasks', String(m.lifecycleTasks ?? 0), 'Current scope'],
-          ] as Profile['metrics'],
-          actions,
-          joining: 0,
-          pendingLeave: Number(m.pendingApprovals ?? 0),
-        };
-    }
-    if (demoRevision < 0 || role !== 'HR' || typeof window === 'undefined')
-      return { metrics: profile.metrics, actions: profile.actions, joining: 12, pendingLeave: 3 };
-    try {
-      const payroll = JSON.parse(window.localStorage.getItem('citisphere-connected-payroll') || 'null') || [
-        { done: true },
-        { done: true },
-        { done: false },
-        { done: false },
-        { done: false },
-      ];
-      const leave = JSON.parse(window.localStorage.getItem('citisphere-connected-leave') || 'null') || [
-        { status: 'Pending' },
-        { status: 'Pending' },
-        { status: 'Pending' },
-      ];
-      const onboarding =
-        JSON.parse(window.localStorage.getItem('citisphere-connected-onboarding') || 'null') ||
-        Array.from({ length: 4 });
-      const readiness = 92 + payroll.filter((item: { done: boolean }) => item.done).length * 2;
-      const pendingLeave = leave.filter((item: { status: string }) => item.status === 'Pending').length;
-      return {
-        metrics: [
-          profile.metrics[0],
-          profile.metrics[1],
-          ['Payroll readiness', `${readiness}%`, readiness === 100 ? 'Ready for Finance' : 'On track'],
-          profile.metrics[3],
-        ] as Profile['metrics'],
-        actions: [
-          `${pendingLeave} leave requests need review`,
-          profile.actions[0],
-          readiness === 100 ? 'Payroll is ready for Finance' : 'Payroll inputs close tomorrow',
-        ],
-        joining: 8 + onboarding.length,
-        pendingLeave,
-      };
-    } catch {
-      return { metrics: profile.metrics, actions: profile.actions, joining: 12, pendingLeave: 3 };
-    }
-  }, [role, profile, demoRevision, apiDashboard]);
-  const responsibility = apiDashboard?.responsibility;
-  const attendanceRate = responsibility?.people
-    ? Math.round((responsibility.attendanceRecordedToday / responsibility.people) * 100)
-    : 0;
-  const absentToday = responsibility
-    ? Math.max(0, responsibility.people - responsibility.attendanceRecordedToday - responsibility.onLeaveToday)
-    : 0;
-  const hiringStages = responsibility
-    ? [responsibility.applications, responsibility.screening, responsibility.interviews, responsibility.offers]
-    : [0, 0, 0, 0];
-  const hiringMaximum = Math.max(1, ...hiringStages);
-  return (
-    <>
-      {!hidden.includes('actions') && (
-        <section className="action-strip app-panel">
-          <div className="app-heading">
-            <div>
-              <p className="panel-kicker">Needs your attention</p>
-              <h2>
-                Priority actions <span>{live.actions.length}</span>
-              </h2>
-            </div>
-            <button onClick={() => act('Priority action center', 'capability')}>
-              View all <ChevronRight size={15} />
-            </button>
-          </div>
-          <div>
-            {live.actions.map((action, index) => (
-              <button key={action} onClick={() => act(action, 'action')}>
-                <span className={index === 1 ? 'green' : 'orange'}>
-                  {index === 0 ? (
-                    <ShieldAlert size={20} />
-                  ) : index === 1 ? (
-                    <CheckCircle2 size={20} />
-                  ) : (
-                    <Clock3 size={20} />
-                  )}
-                </span>
-                <div>
-                  <b>{action}</b>
-                  <small>{['Due today', 'Updated 1 hour ago', 'Due this week'][index]}</small>
-                </div>
-                <ChevronRight size={17} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {!hidden.includes('metrics') && (
-        <section className="metric-board app-panel">
-          <div className="app-heading">
-            <div>
-              <p className="panel-kicker">Current position</p>
-              <h2>
-                {role === 'Employee'
-                  ? 'My snapshot'
-                  : role === 'HR'
-                    ? 'People operations snapshot'
-                    : persona === 'Department Head'
-                      ? 'Engineering workforce snapshot'
-                      : 'Enterprise workforce snapshot'}
-              </h2>
-            </div>
-          </div>
-          <div>
-            {live.metrics.map(([label, value, delta], index) => (
-              <button key={label} onClick={() => act(`${label} details`, 'record')}>
-                <small>{label}</small>
-                <strong>{value}</strong>
-                <em className={delta.startsWith('-') ? 'orange' : ''}>{delta}</em>
-                <span className={index === 2 ? 'orange' : index === 3 ? 'blue' : 'green'}>
-                  <Activity size={19} />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {role === 'Executive' && !hidden.includes('analytics') && (
-        <section className="decision-analytics decision-story app-panel">
-          <div className="app-heading">
-            <div>
-              <p className="panel-kicker">Decision intelligence</p>
-              <h2>One signal. One clear decision.</h2>
-            </div>
-            <span className="decision-freshness">Updated from connected records</span>
-          </div>
-          <div className="decision-story-layout">
-            <article className="decision-signal">
-              <span>
-                <Activity size={20} />
-              </span>
-              <p className="panel-kicker">Signal</p>
-              <h3>
-                {responsibility?.openRoles
-                  ? `${responsibility.openRoles} open roles need workforce attention`
-                  : 'No open-role pressure detected'}
-              </h3>
-              <p>
-                {responsibility?.openRoles
-                  ? 'Compare current hiring demand with available people and lifecycle workload before committing the next plan.'
-                  : 'The connected workforce records do not currently show unresolved hiring demand.'}
-              </p>
-              <div>
-                <small>Impact</small>
-                <b>
-                  {responsibility?.pendingApprovals
-                    ? `${responsibility.pendingApprovals} people decisions are still awaiting review.`
-                    : 'No pending leave decisions in your scope.'}
-                </b>
-              </div>
-            </article>
-            <article className="decision-trend">
-              <header>
-                <div>
-                  <small>Current workforce snapshot</small>
-                  <b>Live scoped records</b>
-                </div>
-                <em>{responsibility?.people ?? 0} people in scope</em>
-              </header>
-              <div aria-label="Current workforce snapshot">
-                {[
-                  ['People', responsibility?.people ?? 0],
-                  ['Roles', responsibility?.openRoles ?? 0],
-                  ['Approvals', responsibility?.pendingApprovals ?? 0],
-                  ['Tasks', responsibility?.lifecycleTasks ?? 0],
-                ].map(([label, value], index, array) => {
-                  const max = Math.max(1, ...array.map((entry) => Number(entry[1])));
-                  return (
-                    <i
-                      key={String(label)}
-                      className={index === 0 ? 'active' : ''}
-                      style={{ height: `${Math.max(8, (Number(value) / max) * 100)}%` }}
-                    >
-                      <span>{label}</span>
-                    </i>
-                  );
-                })}
-              </div>
-              <footer>
-                <span>Source: workforce, hiring and lifecycle records</span>
-                <button onClick={() => open('Reports')}>
-                  View analysis <ArrowUpRight size={14} />
-                </button>
-              </footer>
-            </article>
-            <aside className="decision-queue">
-              <p className="panel-kicker">Recommended decisions</p>
-              <button onClick={() => open('Planning')}>
-                <span>01</span>
-                <div>
-                  <b>Review capacity plan</b>
-                  <small>Compare demand with available workforce</small>
-                </div>
-                <ChevronRight size={16} />
-              </button>
-              <button onClick={() => open('Talent')}>
-                <span>02</span>
-                <div>
-                  <b>Prioritise critical roles</b>
-                  <small>Focus hiring effort on delivery constraints</small>
-                </div>
-                <ChevronRight size={16} />
-              </button>
-              <button onClick={() => open('Workforce')}>
-                <span>03</span>
-                <div>
-                  <b>Check team coverage</b>
-                  <small>Review current workload and availability</small>
-                </div>
-                <ChevronRight size={16} />
-              </button>
-            </aside>
-          </div>
-          <footer className="decision-scope">
-            <span>Scope: {profile.scope}</span>
-            <span>Explanation uses aggregated workforce data</span>
-          </footer>
-        </section>
-      )}
-      {role === 'HR' && !hidden.includes('lifecycle') && (
-        <section className="lifecycle-panel app-panel">
-          <div className="app-heading">
-            <div>
-              <p className="panel-kicker">Employee lifecycle</p>
-              <h2>From candidate to alumni</h2>
-            </div>
-            <button onClick={() => open('People')}>
-              Open people records <ChevronRight size={15} />
-            </button>
-          </div>
-          <div>
-            {(responsibility
-              ? [
-                  ['Recruitment', `${responsibility.openRoles} open roles`, 'blue'],
-                  ['Onboarding', `${responsibility.onboardingPlans} active plans`, 'green'],
-                  ['Active workforce', `${responsibility.people} people`, 'green'],
-                  ['Growth', `${responsibility.openReviews} open reviews`, 'orange'],
-                  ['Offboarding', `${responsibility.offboardingPlans} active plans`, 'orange'],
-                ]
-              : [
-                  ['Recruitment', '38 roles', 'blue'],
-                  ['Onboarding', `${live.joining} joining`, 'green'],
-                  ['Active workforce', '1,248 people', 'green'],
-                  ['Growth', '76% reviews', 'orange'],
-                  ['Offboarding', '9 exits', 'orange'],
-                ]
-            ).map(([name, value, tone]) => (
-              <button
-                key={name}
-                onClick={() => open(name === 'Active workforce' ? 'People' : name === 'Growth' ? 'Performance' : name)}
-              >
-                <span className={tone} />
-                <b>{name}</b>
-                <small>{value}</small>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      {role === 'HR' && (
-        <section className="hr-overview-operations">
-          <article className="app-panel attendance-overview">
-            <div className="app-heading">
-              <div>
-                <p className="panel-kicker">Time and availability</p>
-                <h2>Attendance & leave</h2>
-              </div>
-              <button onClick={() => open('Attendance & Leave')}>
-                View report <ChevronRight size={15} />
-              </button>
-            </div>
-            <div className="attendance-overview-body">
-              <div>
-                <strong>{attendanceRate}%</strong>
-                <span>Attendance recorded today</span>
-                <em>Current scoped workforce</em>
-              </div>
-              <div className="attendance-mini-chart" aria-label="Today's attendance distribution">
-                {[
-                  [responsibility?.attendanceRecordedToday ?? 0, 'Present'],
-                  [responsibility?.onLeaveToday ?? 0, 'Leave'],
-                  [absentToday, 'No record'],
-                ].map(([value, label]) => (
-                  <i
-                    key={String(label)}
-                    style={{
-                      height: `${Math.max(8, (Number(value) / Math.max(1, responsibility?.people ?? 1)) * 100)}%`,
-                    }}
-                  >
-                    <span>{label}</span>
-                  </i>
-                ))}
-              </div>
-              <ul>
-                <li>
-                  <i className="blue" />
-                  Recorded <b>{responsibility?.attendanceRecordedToday ?? 0}</b>
-                </li>
-                <li>
-                  <i className="green" />
-                  On leave <b>{responsibility?.onLeaveToday ?? 0}</b>
-                </li>
-                <li>
-                  <i className="orange" />
-                  No record <b>{absentToday}</b>
-                </li>
-              </ul>
-            </div>
-          </article>
-          <article className="app-panel recruitment-overview">
-            <div className="app-heading">
-              <div>
-                <p className="panel-kicker">Hiring delivery</p>
-                <h2>Recruitment & onboarding</h2>
-              </div>
-              <button onClick={() => open('Talent')}>
-                View all <ChevronRight size={15} />
-              </button>
-            </div>
-            <div className="pipeline-summary">
-              {[
-                ['Applications', hiringStages[0]],
-                ['Screening', hiringStages[1]],
-                ['Interviews', hiringStages[2]],
-                ['Offers', hiringStages[3]],
-              ].map(([label, value]) => (
-                <span key={String(label)}>
-                  <b>{value}</b>
-                  {label}
-                </span>
-              ))}
-            </div>
-            <div className="pipeline-track live">
-              {hiringStages.map((value, index) => (
-                <i key={index} style={{ opacity: 0.2 + (0.8 * Number(value)) / hiringMaximum }} />
-              ))}
-            </div>
-            <div className="onboarding-summary live-summary-card">
-              <header>
-                <b>Lifecycle workload</b>
-                <small>Connected plans and tasks</small>
-              </header>
-              <button onClick={() => open('Onboarding')}>
-                <span>ON</span>
-                <div>
-                  <b>{responsibility?.onboardingPlans ?? 0} active onboarding plans</b>
-                  <small>Open the workflow for employee-level progress</small>
-                </div>
-                <strong>{responsibility?.lifecycleTasks ?? 0} tasks</strong>
-              </button>
-              <button onClick={() => open('Offboarding')}>
-                <span>OF</span>
-                <div>
-                  <b>{responsibility?.offboardingPlans ?? 0} active offboarding plans</b>
-                  <small>Review exits, ownership and due dates</small>
-                </div>
-                <strong>Open</strong>
-              </button>
-            </div>
-          </article>
-        </section>
-      )}
-      {role === 'Executive' && (
-        <section className="executive-briefing">
-          <article className="app-panel">
-            <div className="app-heading">
-              <div>
-                <p className="panel-kicker">Department health</p>
-                <h2>Workforce comparison</h2>
-              </div>
-              <button onClick={() => open('Workforce')}>
-                View workforce <ChevronRight size={15} />
-              </button>
-            </div>
-            <div className="executive-list">
-              <button onClick={() => open('Workforce')}>
-                <span>Engineering</span>
-                <b>74</b>
-                <em>Stable</em>
-              </button>
-              <button onClick={() => open('Workforce')}>
-                <span>Product</span>
-                <b>81</b>
-                <em>Healthy</em>
-              </button>
-              <button onClick={() => open('Workforce')}>
-                <span>Operations</span>
-                <b>68</b>
-                <em className="attention">Attention</em>
-              </button>
-            </div>
-          </article>
-          <article className="app-panel">
-            <div className="app-heading">
-              <div>
-                <p className="panel-kicker">Leadership focus</p>
-                <h2>Risks and decisions</h2>
-              </div>
-              <button onClick={() => open('Planning')}>
-                Open planning <ChevronRight size={15} />
-              </button>
-            </div>
-            <div className="executive-decisions">
-              <button onClick={() => open('Planning')}>
-                <ShieldAlert size={18} />
-                <span>
-                  <b>Engineering workload</b>
-                  <small>Mitigation plan needs review</small>
-                </span>
-                <em>High</em>
-              </button>
-              <button onClick={() => open('Talent')}>
-                <Users size={18} />
-                <span>
-                  <b>Succession coverage</b>
-                  <small>Two critical roles need successors</small>
-                </span>
-                <em>Medium</em>
-              </button>
-              <button onClick={() => open('Planning')}>
-                <BadgeDollarSign size={18} />
-                <span>
-                  <b>Workforce plan</b>
-                  <small>Quarterly scenario awaiting decision</small>
-                </span>
-                <em>Due</em>
-              </button>
-            </div>
-          </article>
-        </section>
-      )}
-    </>
-  );
-}
-
-function SupportPage({
-  view,
-  role,
-  persona,
-  act,
-  read,
-  onRead,
-  onMarkAll,
-}: {
-  view: string;
-  role: RoleName;
-  persona: string;
-  act: (title: string, kind: 'action' | 'capability' | 'record', view?: string) => void;
-  read: number[];
-  onRead: (id: number) => void;
-  onMarkAll: () => void;
-}) {
-  const [filter, setFilter] = useState('All');
+function SupportPage({ role, persona }: { role: RoleName; persona: string }) {
   const [helpQuery, setHelpQuery] = useState('');
   const [selectedGuide, setSelectedGuide] = useState('Getting started');
   const [supportOpen, setSupportOpen] = useState(false);
@@ -2872,7 +477,7 @@ function SupportPage({
       steps: [
         'Choose the workspace module you need from the left navigation.',
         'Use global search or press / to find pages and permitted records.',
-        'Complete a workflow and review the saved change in recent activity.',
+        'Complete a workflow and confirm the resulting status in its API-backed activity or history view.',
       ],
     },
     {
@@ -2899,7 +504,7 @@ function SupportPage({
       steps: [
         'Sensitive pay and wellbeing information stays restricted by role.',
         'Executive analytics use aggregated signals instead of private review detail.',
-        'Saved demo actions remain on this device and can be reset from a workflow panel.',
+        'Workforce insights show scoped evidence and do not make employment decisions automatically.',
       ],
     },
     {
@@ -2913,11 +518,11 @@ function SupportPage({
     },
     {
       title: 'Reports and exports',
-      copy: 'Prepare role-aware reports and sample files.',
+      copy: 'Prepare role-aware reports and scoped exports.',
       steps: [
         'Open Reports or choose an export action from a connected module.',
         'Select the permitted fields, output type and delivery date.',
-        'Save the workflow to add an auditable entry to recent activity.',
+        'Confirm exported values match the selected scope and date range.',
       ],
     },
     {
@@ -2934,174 +539,11 @@ function SupportPage({
       copy: 'Resolve common workspace issues quickly.',
       steps: [
         'Use Refresh in the workspace header to reload the current view.',
-        'If sample changes become confusing, reset the current demo account.',
+        'If data appears stale, refresh the workspace and confirm the current organizational scope.',
         'Contact support with the page, task and expected result if the issue continues.',
       ],
     },
   ];
-  const standard = [
-    {
-      id: 0,
-      title: 'Payroll inputs close tomorrow',
-      copy: '24 exceptions and 18 variable-pay approvals remain.',
-      time: '10 minutes ago',
-      tone: 'orange',
-      category: 'Payroll',
-    },
-    {
-      id: 1,
-      title: 'Your workforce briefing is ready',
-      copy: 'The August briefing includes six updated signals.',
-      time: '35 minutes ago',
-      tone: 'blue',
-      category: 'People',
-    },
-    {
-      id: 2,
-      title: 'Three requests need approval',
-      copy: 'Leave, equipment and position-control decisions are waiting.',
-      time: 'Today',
-      tone: 'green',
-      category: 'Approvals',
-    },
-    {
-      id: 3,
-      title: 'A new policy requires acknowledgement',
-      copy: 'Review the updated flexible-work and privacy policy.',
-      time: 'Yesterday',
-      tone: 'blue',
-      category: 'System',
-    },
-  ];
-  const departmentHead = [
-    {
-      id: 0,
-      title: 'Engineering workload action is due',
-      copy: 'Two Engineering teams remain above the healthy workload threshold.',
-      time: '10 minutes ago',
-      tone: 'orange',
-      category: 'People',
-    },
-    {
-      id: 1,
-      title: 'Your Engineering briefing is ready',
-      copy: 'The August department pack includes six updated workforce signals.',
-      time: '35 minutes ago',
-      tone: 'blue',
-      category: 'People',
-    },
-    {
-      id: 2,
-      title: 'Six Engineering roles need approval',
-      copy: 'Approved department positions are ready for your decision.',
-      time: 'Today',
-      tone: 'green',
-      category: 'Approvals',
-    },
-    {
-      id: 3,
-      title: 'A new policy requires acknowledgement',
-      copy: 'Review the updated flexible-work and privacy policy.',
-      time: 'Yesterday',
-      tone: 'blue',
-      category: 'System',
-    },
-  ];
-  const employee = [
-    {
-      id: 0,
-      title: 'Your leave request is pending',
-      copy: 'Noah Williams will review your August leave request.',
-      time: '10 minutes ago',
-      tone: 'orange',
-      category: 'Approvals',
-    },
-    {
-      id: 1,
-      title: 'New learning recommendation',
-      copy: 'Accessibility leadership was added to your learning plan.',
-      time: '35 minutes ago',
-      tone: 'blue',
-      category: 'People',
-    },
-    {
-      id: 2,
-      title: 'August payslip is available',
-      copy: 'Your latest private pay document is ready.',
-      time: 'Today',
-      tone: 'green',
-      category: 'Payroll',
-    },
-    {
-      id: 3,
-      title: 'A new policy requires acknowledgement',
-      copy: 'Review the updated flexible-work and privacy policy.',
-      time: 'Yesterday',
-      tone: 'blue',
-      category: 'System',
-    },
-  ];
-  const notifications =
-    role === 'Employee' ? employee : role === 'Executive' && persona === 'Department Head' ? departmentHead : standard;
-  const visible = filter === 'All' ? notifications : notifications.filter((item) => item.category === filter);
-  if (view === 'Notifications')
-    return (
-      <section className="page-surface narrow-page notification-center">
-        <div className="page-title">
-          <div>
-            <p className="panel-kicker">Activity center</p>
-            <h2>Updates that need you</h2>
-            <p>Important workflow activity across your permitted workspace.</p>
-          </div>
-          <button disabled={read.length === notifications.length} onClick={onMarkAll}>
-            Mark all as read
-          </button>
-        </div>
-        <div className="notification-filters" aria-label="Notification categories">
-          {['All', 'Approvals', 'Payroll', 'People', 'System'].map((category) => (
-            <button
-              key={category}
-              className={filter === category ? 'active' : ''}
-              aria-pressed={filter === category}
-              onClick={() => setFilter(category)}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-        <div className="notification-list">
-          {visible.length ? (
-            visible.map((item) => (
-              <button
-                key={item.id}
-                className={!read.includes(item.id) ? 'unread' : ''}
-                onClick={() => {
-                  onRead(item.id);
-                  act(item.title, 'record', view);
-                }}
-              >
-                <span className={item.tone}>
-                  <Bell size={18} />
-                </span>
-                <div>
-                  <b>{item.title}</b>
-                  <p>{item.copy}</p>
-                  <small>{item.time}</small>
-                </div>
-                {!read.includes(item.id) && <i aria-label="Unread" />}
-                <ChevronRight size={16} />
-              </button>
-            ))
-          ) : (
-            <div className="notification-empty">
-              <CheckCircle2 size={22} />
-              <b>No {filter.toLowerCase()} notifications</b>
-              <span>You are clear in this category.</span>
-            </div>
-          )}
-        </div>
-      </section>
-    );
   const filteredGuides = guides.filter((guide) =>
     `${guide.title} ${guide.copy} ${guide.steps.join(' ')}`.toLowerCase().includes(helpQuery.trim().toLowerCase()),
   );
@@ -3112,13 +554,10 @@ function SupportPage({
         <div>
           <p className="panel-kicker">Help center</p>
           <h2>How can we help?</h2>
-          <p>Search practical guidance, follow a walkthrough or contact the CitiSphere support team.</p>
+          <p>Search practical guidance, follow a walkthrough or review the available support channel.</p>
         </div>
-        <button
-          className="button small"
-          onClick={() => setSupportOpen(true)}
-        >
-          Contact support
+        <button className="button small" onClick={() => setSupportOpen(true)}>
+          Support information
         </button>
       </div>
       <div className="help-hero">
@@ -3183,7 +622,7 @@ function SupportPage({
           <header>
             <div>
               <p className="panel-kicker">CitiSphere support</p>
-              <h3 id="support-title">Contact the support team</h3>
+              <h3 id="support-title">Support information</h3>
             </div>
             <button aria-label="Close support form" onClick={() => setSupportOpen(false)}>
               <X size={18} />
@@ -3654,7 +1093,7 @@ export default function AccessibleWorkspace({
 }: {
   initialRole: string;
   initialPersona?: string;
-  apiSession: ApiSession | null;
+  apiSession: ApiSession;
   onHome: () => void;
 }) {
   const role = (['Employee', 'HR', 'Executive'].includes(initialRole) ? initialRole : 'HR') as RoleName;
@@ -3662,83 +1101,51 @@ export default function AccessibleWorkspace({
     () => (role === 'Executive' ? executivePersonas[initialPersona] || executivePersonas.CEO : roleProfiles[role]),
     [role, initialPersona],
   );
-  const [branding, setBranding] = useState({ name: 'Northstar Labs', primaryColor: '#287B68' });
+  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#287B68' });
   const [liveIdentity, setLiveIdentity] = useState<{ firstName: string; lastName: string; jobTitle: string } | null>(
     null,
   );
-  const profile = useMemo(
-    () =>
-      liveIdentity
-        ? {
-            ...baseProfile,
-            name: `${liveIdentity.firstName} ${liveIdentity.lastName}`,
-            initials: `${liveIdentity.firstName[0] ?? ''}${liveIdentity.lastName[0] ?? ''}`,
-            position: liveIdentity.jobTitle,
-          }
-        : baseProfile,
-    [baseProfile, liveIdentity],
-  );
-  const activeAssignment = apiSession?.user.assignments.find((assignment) => assignment.role === role.toUpperCase());
+  const profile: Profile = useMemo(() => {
+    const sessionDisplayName = apiSession.user.email.split('@')[0] || 'Signed-in user';
+    const name = liveIdentity ? `${liveIdentity.firstName} ${liveIdentity.lastName}` : sessionDisplayName;
+    return {
+      ...baseProfile,
+      name,
+      initials: liveIdentity
+        ? `${liveIdentity.firstName[0] ?? ''}${liveIdentity.lastName[0] ?? ''}`
+        : sessionDisplayName.slice(0, 2).toUpperCase(),
+      position: liveIdentity?.jobTitle || baseProfile.position,
+    };
+  }, [apiSession.user.email, baseProfile, liveIdentity]);
+  const activeAssignment = apiSession.user.assignments.find((assignment) => assignment.role === role.toUpperCase());
   const scopeLabel =
     role === 'Employee' || activeAssignment?.scope === 'SELF'
       ? 'Personal records'
       : activeAssignment?.scope === 'DEPARTMENT'
         ? 'Your authorized department'
         : 'Entire organization';
-  const defaultView = role === 'Employee' ? 'Home' : 'Overview';
-  const storageKey = `citisphere-demo-${role}-${role === 'Executive' ? initialPersona : profile.name}`;
+  const defaultView = role === 'Employee' ? 'Home' : role === 'HR' ? 'HR Overview' : 'Executive Overview';
   const [active, setActive] = useState(defaultView);
-  const [decisionTarget, setDecisionTarget] = useState<{ view: 'Scenarios' | 'Workforce Plans'; id: string } | null>(null);
+  const [decisionTarget, setDecisionTarget] = useState<
+    | { view: 'Scenarios'; id?: string }
+    | { view: 'Workforce Plans'; id?: string; scenarioId?: string }
+    | { view: 'Recruitment Demand'; id?: string }
+    | null
+  >(null);
   const [restrictedView, setRestrictedView] = useState('');
   const [workspaceLens, setWorkspaceLens] = useState<'personal' | 'role'>(role === 'Employee' ? 'personal' : 'role');
   const [menu, setMenu] = useState(false);
   const [notice, setNotice] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [drawer, setDrawer] = useState<DrawerItem | null>(null);
-  const [activity, setActivity] = useState<DemoEvent[]>([]);
   const [isMobile, setIsMobile] = useState(false);
-  const [customizeOpen, setCustomizeOpen] = useState(false);
-  const [hiddenDashboard, setHiddenDashboard] = useState<DashboardPanel[]>([]);
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
-  const notificationKey = `${storageKey}-read-notifications`;
-  const [readNotifications, setReadNotifications] = useState<number[]>([]);
   const [apiDashboard, setApiDashboard] = useState<ApiDashboard | null>(null);
   const [apiUnread, setApiUnread] = useState<number | null>(null);
-  const [apiState, setApiState] = useState<'demo' | 'loading' | 'connected' | 'failed'>(
-    apiSession ? 'loading' : 'demo',
-  );
+  const [apiState, setApiState] = useState<'loading' | 'connected' | 'failed'>('loading');
   const apiConnected = apiState === 'connected';
-  const unreadCount = apiUnread ?? Math.max(0, 4 - readNotifications.length);
-  const dashboardKey = `${storageKey}-dashboard-panels`;
-  useEffect(() => {
-    const load = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(storageKey);
-        setActivity(saved ? JSON.parse(saved) : []);
-      } catch {}
-    }, 0);
-    return () => window.clearTimeout(load);
-  }, [storageKey]);
-  useEffect(() => {
-    const load = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(notificationKey);
-        setReadNotifications(saved ? JSON.parse(saved) : []);
-      } catch {}
-    }, 0);
-    return () => window.clearTimeout(load);
-  }, [notificationKey]);
-  useEffect(() => {
-    const load = window.setTimeout(() => {
-      try {
-        const saved = window.localStorage.getItem(dashboardKey);
-        setHiddenDashboard(saved ? JSON.parse(saved) : []);
-      } catch {}
-    }, 0);
-    return () => window.clearTimeout(load);
-  }, [dashboardKey]);
+  const unreadCount = apiUnread ?? 0;
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1080px)');
     function sync() {
@@ -3749,10 +1156,6 @@ export default function AccessibleWorkspace({
     return () => media.removeEventListener('change', sync);
   }, []);
   useEffect(() => {
-    if (!apiSession) {
-      setApiState('demo');
-      return;
-    }
     let active = true;
     setApiState('loading');
     Promise.all([
@@ -3790,8 +1193,6 @@ export default function AccessibleWorkspace({
       }
       if (event.key === 'Escape') {
         setSearchOpen(false);
-        setDrawer(null);
-        setCustomizeOpen(false);
         setMenu(false);
       }
     }
@@ -3799,14 +1200,19 @@ export default function AccessibleWorkspace({
     return () => window.removeEventListener('keydown', shortcuts);
   }, []);
   const personalPrimary = role === 'Employee' ? personalNavigation.Employee : personalNavigation.Shared;
-  const rolePrimary = role === 'Employee' ? personalNavigation.Employee : roleNavigation[role];
-  const personalRoutes = useMemo(() => navGroups[role][0].items.concat(personalPrimary), [role, personalPrimary]);
+  const roleGroups = useMemo(() => (role === 'Employee' ? [navGroups.Employee[0]] : navGroups[role].slice(1)), [role]);
+  const rolePrimary = useMemo(() => roleGroups.flatMap((group) => group.items), [roleGroups]);
+  const personalRoutes = useMemo(
+    () => navGroups[role][0].items.concat(personalPrimary, personalSecondaryRoutes[role]),
+    [role, personalPrimary],
+  );
   useEffect(() => {
+    const secondaryRoutes = [...personalSecondaryRoutes[role], ...(role === 'HR' ? hrSecondaryRoutes : [])];
     const valid = Array.from(
       new Set(
         navGroups[role]
           .flatMap((group) => group.items)
-          .concat(personalPrimary, rolePrimary, ['Notifications', 'Help center']),
+          .concat(personalPrimary, rolePrimary, secondaryRoutes, ['Notifications', 'Help center']),
       ),
     );
     function sync() {
@@ -3842,135 +1248,59 @@ export default function AccessibleWorkspace({
     setNotice(text);
     window.setTimeout(() => setNotice(''), 1500);
   }
-  function open(view: string, recordId?: string) {
-    setDecisionTarget(
-      recordId && (view === 'Scenarios' || view === 'Workforce Plans') ? { view, id: recordId } : null,
-    );
+  function open(view: string, recordId?: string, sourceScenarioId?: string) {
+    const nextDecisionTarget =
+      view === 'Scenarios'
+        ? { view: 'Scenarios' as const, id: recordId }
+        : view === 'Workforce Plans'
+          ? { view: 'Workforce Plans' as const, id: recordId, scenarioId: sourceScenarioId }
+          : view === 'Recruitment Demand'
+            ? { view: 'Recruitment Demand' as const, id: recordId }
+            : null;
+    const canonicalView =
+      role === 'HR' && ['Scenarios', 'Workforce Plans', 'Recruitment Demand'].includes(view) ? 'Planning' : view;
+    setDecisionTarget(nextDecisionTarget);
     setRestrictedView('');
-    if (role !== 'Employee' && !['Notifications', 'Help center'].includes(view))
-      setWorkspaceLens(personalRoutes.includes(view) ? 'personal' : 'role');
-    setActive(view);
+    if (role !== 'Employee' && !['Notifications', 'Help center'].includes(canonicalView))
+      setWorkspaceLens(personalRoutes.includes(canonicalView) ? 'personal' : 'role');
+    setActive(canonicalView);
     setMenu(false);
     const personaPath = role === 'Executive' ? `/${encodeURIComponent(initialPersona)}` : '';
-    window.history.pushState({ view }, '', `#workspace/${role.toLowerCase()}${personaPath}/${routeForView(view)}`);
+    window.history.pushState(
+      { view: canonicalView },
+      '',
+      `#workspace/${role.toLowerCase()}${personaPath}/${routeForView(canonicalView)}`,
+    );
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  function downloadSample(title: string, view: string) {
-    const rows = [
-      ['CitiSphere sample export', view],
-      ['Requested item', title],
-      ['Generated', new Date().toLocaleString()],
-      ['Access scope', profile.scope],
-      ['Data classification', 'Demo data only'],
-    ];
-    const content = rows
-      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
-      .join('\n');
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `citisphere-${view.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    notify('Sample file downloaded');
-  }
-  function act(title: string, kind: 'action' | 'capability' | 'record', view = active) {
-    const text = title.toLowerCase();
-    if (text.includes('download') || text.includes('export')) {
-      downloadSample(title, view);
-      return;
-    }
-    const resolved = intentRoute(role, title, view);
-    const destination =
-      kind === 'record' && resolved === view
-        ? role === 'Employee'
-          ? 'My Profile'
-          : role === 'HR'
-            ? 'People'
-            : 'Workforce'
-        : resolved;
-    open(destination);
-    notify(`${destination} opened`);
-  }
-  function saveChange(status: string, note: string) {
-    if (!drawer) return;
-    const event = {
-      view: drawer.view,
-      title: drawer.title,
-      status: note ? `${status} · ${note}` : status,
-      time: 'Just now',
-    };
-    const next = [event, ...activity].slice(0, 20);
-    setActivity(next);
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-    } catch {}
-    setDrawer(null);
-    notify(`${drawer.title}: ${status}`);
-  }
-  function resetDemo() {
-    setActivity([]);
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {}
-    setDrawer(null);
-    notify('Demo data reset for this account');
-  }
-  function updateRead(next: number[]) {
-    setReadNotifications(next);
-    try {
-      window.localStorage.setItem(notificationKey, JSON.stringify(next));
-    } catch {}
-  }
-  function toggleDashboard(panel: DashboardPanel) {
-    setHiddenDashboard((current) => {
-      const next = current.includes(panel) ? current.filter((item) => item !== panel) : [...current, panel];
-      try {
-        window.localStorage.setItem(dashboardKey, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  }
-  function resetDashboard() {
-    setHiddenDashboard([]);
-    try {
-      window.localStorage.removeItem(dashboardKey);
-    } catch {}
-    notify('Dashboard layout restored');
-  }
   async function refreshWorkspace() {
-    if (apiSession) {
-      setApiState('loading');
-      try {
-        const dashboard = await apiGet<ApiDashboard>(
-          `/dashboard?workspace=${role.toUpperCase()}`,
-          apiSession.accessToken,
-        );
-        setApiDashboard(dashboard);
-        setApiState('connected');
-        notify('Live workspace data refreshed');
-        return;
-      } catch {
-        setApiState('failed');
-        return;
-      }
+    setApiState('loading');
+    try {
+      const dashboard = await apiGet<ApiDashboard>(
+        `/dashboard?workspace=${role.toUpperCase()}`,
+        apiSession.accessToken,
+      );
+      setApiDashboard(dashboard);
+      setApiState('connected');
+      notify('Live workspace data refreshed');
+    } catch {
+      setApiState('failed');
     }
-    notify('Sample workspace refreshed');
   }
   async function leaveWorkspace() {
-    if (apiSession) {
-      try {
-        await apiRequest('/auth/logout', { method: 'POST' }, apiSession.accessToken);
-      } catch {
-      } finally {
-        onHome();
-      }
-    } else onHome();
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' }, apiSession.accessToken);
+    } catch {
+    } finally {
+      onHome();
+    }
   }
   const isOverview = active === defaultView;
   const liveViews = [
     'My Work',
     'My Profile',
+    'My Analytics',
+    'Analytics',
     'Security',
     'My Attendance',
     'Attendance',
@@ -4011,6 +1341,7 @@ export default function AccessibleWorkspace({
     'Experience',
     'My Team',
     'Workforce',
+    'Workforce Intelligence',
     'Insights',
     'Workload',
     'Workforce Planning',
@@ -4021,9 +1352,210 @@ export default function AccessibleWorkspace({
     'Scenario Planning',
     'Risk & Forecasting',
   ];
-  const primaryItems = workspaceLens === 'personal' ? personalPrimary : rolePrimary;
-  const primaryActive = (item: string) => active === item || Boolean(hubFor(role, item)?.items.includes(active));
-  if (apiSession && apiState === 'failed')
+  const personalView = (view: string) => (role === 'Employee' ? view : `My ${view}`);
+  function renderConsolidatedView() {
+    if (active === 'Goals & Performance')
+      return (
+        <WorkspaceSectionTabs
+          label="Goals and performance"
+          tabs={[
+            {
+              id: 'goals',
+              label: 'Goals',
+              content: <LiveWorkflowPage view={personalView('Goals')} role={role} onOpen={open} />,
+            },
+            {
+              id: 'performance',
+              label: 'Performance',
+              content: <LiveWorkflowPage view={personalView('Performance')} role={role} onOpen={open} />,
+            },
+          ]}
+        />
+      );
+    if (active === 'Analytics & Learning')
+      return (
+        <WorkspaceSectionTabs
+          label="Analytics and learning"
+          tabs={[
+            {
+              id: 'analytics',
+              label: 'Analytics',
+              content: <LiveWorkflowPage view={personalView('Analytics')} role={role} onOpen={open} />,
+            },
+            {
+              id: 'learning',
+              label: 'Learning',
+              content: <LiveWorkflowPage view={personalView('Learning')} role={role} onOpen={open} />,
+            },
+          ]}
+        />
+      );
+    if (active === 'Payroll & Documents')
+      return (
+        <WorkspaceSectionTabs
+          label="Payroll and documents"
+          tabs={[
+            {
+              id: 'payroll',
+              label: 'Payroll',
+              content: <LiveWorkflowPage view={personalView('Payroll')} role={role} onOpen={open} />,
+            },
+            {
+              id: 'documents',
+              label: 'Documents',
+              content: <LiveWorkflowPage view={personalView('Documents')} role={role} onOpen={open} />,
+            },
+          ]}
+        />
+      );
+    if (active === 'Requests & Activity')
+      return (
+        <WorkspaceSectionTabs
+          label="Requests and activity"
+          tabs={[
+            {
+              id: 'requests',
+              label: 'Requests',
+              content: <LiveWorkflowPage view={personalView('Requests')} role={role} onOpen={open} />,
+            },
+            {
+              id: 'activity',
+              label: 'Notifications & Activity',
+              content: <LiveWorkflowPage view="Notifications" role={role} onOpen={open} />,
+            },
+            {
+              id: 'engagement',
+              label: 'Engagement',
+              content: <LiveWorkflowPage view="Engagement Participation" role={role} onOpen={open} />,
+            },
+          ]}
+        />
+      );
+    if (role === 'HR' && active === 'Talent')
+      return (
+        <WorkspaceSectionTabs
+          label="Talent"
+          tabs={['Recruitment', 'Onboarding', 'Performance', 'Learning', 'Engagement', 'Offboarding'].map((view) => ({
+            id: routeForView(view),
+            label: view,
+            content: <LiveWorkflowPage view={view} role={role} onOpen={open} />,
+          }))}
+        />
+      );
+    if (role === 'HR' && active === 'Operations')
+      return (
+        <WorkspaceSectionTabs
+          label="Operations"
+          tabs={[
+            ['payroll', 'Payroll', 'Payroll & Compensation'],
+            ['documents', 'Documents', 'Documents'],
+            ['email', 'Email Delivery', 'HR Operations'],
+            ['relations', 'Employee Relations', 'Employee Relations'],
+            ['benefits', 'Benefits', 'Benefits'],
+            ['assets', 'Assets & Expenses', 'Assets & Expenses'],
+          ].map(([id, label, view]) => ({
+            id,
+            label,
+            content: <LiveWorkflowPage view={view} role={role} onOpen={open} />,
+          }))}
+        />
+      );
+    if (role === 'HR' && active === 'Insights & Reports')
+      return (
+        <WorkspaceSectionTabs
+          label="Insights and reports"
+          tabs={[
+            {
+              id: 'insights',
+              label: 'Insights',
+              content: <LiveWorkflowPage view="Insights" role={role} onOpen={open} />,
+            },
+            { id: 'reports', label: 'Reports', content: <LiveWorkflowPage view="Reports" role={role} onOpen={open} /> },
+          ]}
+        />
+      );
+    if (role === 'HR' && active === 'Planning')
+      return (
+        <WorkspaceSectionTabs
+          key={`planning-${decisionTarget?.view ?? 'default'}-${decisionTarget?.id ?? ''}-${
+            decisionTarget?.view === 'Workforce Plans' ? (decisionTarget.scenarioId ?? '') : ''
+          }`}
+          label="Planning"
+          initialTab={
+            decisionTarget?.view === 'Scenarios'
+              ? 'scenarios'
+              : decisionTarget?.view === 'Workforce Plans'
+                ? 'plans'
+                : decisionTarget?.view === 'Recruitment Demand'
+                  ? 'demand'
+                  : undefined
+          }
+          tabs={[
+            {
+              id: 'scenarios',
+              label: 'Scenario Planning',
+              content: (
+                <ScenarioPlanningPage
+                  initialScenarioId={decisionTarget?.view === 'Scenarios' ? decisionTarget.id : undefined}
+                  onCreatePlan={(scenarioId) => open('Workforce Plans', undefined, scenarioId)}
+                />
+              ),
+            },
+            {
+              id: 'plans',
+              label: 'Workforce Plans',
+              content: (
+                <WorkforcePlanningPage
+                  canCreateRecruitmentDemand
+                  initialPlanId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.id : undefined}
+                  initialScenarioId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.scenarioId : undefined}
+                  onOpenDemand={(demandId) => open('Recruitment Demand', demandId)}
+                />
+              ),
+            },
+            {
+              id: 'demand',
+              label: 'Recruitment Demand',
+              content: <RecruitmentDemandPage canCreateJobOpening />,
+            },
+          ]}
+        />
+      );
+    if (role === 'HR' && active === 'Administration')
+      return (
+        <WorkspaceSectionTabs
+          label="Administration"
+          tabs={[
+            {
+              id: 'organization',
+              label: 'Organization Structure',
+              content: <LiveWorkflowPage view="Organization Structure" role={role} onOpen={open} />,
+            },
+            {
+              id: 'policies',
+              label: 'Policies & Compliance',
+              content: <LiveWorkflowPage view="Policies & Compliance" role={role} onOpen={open} />,
+            },
+            { id: 'access', label: 'Company Access', content: <CompanyAccessPage session={apiSession} /> },
+            {
+              id: 'audit',
+              label: 'Audit Logs',
+              content: <LiveWorkflowPage view="Audit Logs" role={role} onOpen={open} />,
+            },
+            {
+              id: 'settings',
+              label: 'Settings',
+              content: <LiveWorkflowPage view="Settings" role={role} onOpen={open} />,
+            },
+          ]}
+        />
+      );
+    if (active === 'Recruitment Demand') return <RecruitmentDemandPage />;
+    return null;
+  }
+  const consolidatedView = renderConsolidatedView();
+  const primaryGroups = workspaceLens === 'personal' ? [{ label: 'My Workspace', items: personalPrimary }] : roleGroups;
+  if (apiState === 'failed')
     return (
       <main className="workspace-connection-error">
         <section>
@@ -4033,8 +1565,8 @@ export default function AccessibleWorkspace({
           <p className="panel-kicker">Secure connection required</p>
           <h1>Your workspace could not be loaded</h1>
           <p>
-            CitiSphere did not substitute demo records for your company data. Check the API connection and try again, or
-            sign out safely.
+            CitiSphere did not substitute local or sample records for your company data. Check the API connection and
+            try again, or sign out safely.
           </p>
           <div>
             <button className="button" onClick={() => void refreshWorkspace()}>
@@ -4067,120 +1599,34 @@ export default function AccessibleWorkspace({
           }}
         />
       )}
-      <aside
-        ref={navigation}
-        className={`workspace-nav ${menu ? 'open' : ''}`}
-        aria-label="Workspace navigation"
-        inert={isMobile && !menu ? true : undefined}
-      >
-        <div className="workspace-logo">
-          <Brand />
-          <button
-            aria-label="Close navigation"
-            onClick={() => {
-              setMenu(false);
-              menuButton.current?.focus();
-            }}
-          >
-            <X size={22} />
-          </button>
-        </div>
-        <div className="role-identity">
-          <span>{profile.initials}</span>
-          <div>
-            <small>{branding.name}</small>
-            <b>{role}</b>
-            <em>{profile.position}</em>
-          </div>
-        </div>
-        <div className="workspace-switcher" aria-label="Workspace perspective">
-          <small>Workspace</small>
-          <div>
-            <button
-              className={workspaceLens === 'personal' ? 'active' : ''}
-              onClick={() => {
-                setWorkspaceLens('personal');
-                open(role === 'Employee' ? 'Home' : 'My Space');
-              }}
-            >
-              <UserCircle size={16} />
-              <span>My Workspace</span>
-            </button>
-            {role !== 'Employee' && (
-              <button
-                className={workspaceLens === 'role' ? 'active' : ''}
-                onClick={() => {
-                  setWorkspaceLens('role');
-                  open('Overview');
-                }}
-              >
-                <BriefcaseBusiness size={16} />
-                <span>{role === 'HR' ? 'HR Workspace' : 'Executive Workspace'}</span>
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="role-nav primary-role-nav" key={workspaceLens}>
-          <small className="nav-kicker">{workspaceLens === 'personal' ? 'My Workspace' : `${role} Workspace`}</small>
-          <nav>
-            {primaryItems.map((item) => {
-              const Icon = icons[item] || Sparkles;
-              const selected = primaryActive(item);
-              return (
-                <button
-                  key={item}
-                  className={selected ? 'active' : ''}
-                  aria-current={selected ? 'page' : undefined}
-                  onClick={() => open(item)}
-                >
-                  <span>
-                    <Icon size={18} />
-                  </span>
-                  {item}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-        <div className="support-nav">
-          <nav>
-            <button
-              className={active === 'Notifications' ? 'active' : ''}
-              aria-current={active === 'Notifications' ? 'page' : undefined}
-              onClick={() => open('Notifications')}
-            >
-              <span>
-                <Bell size={18} />
-              </span>
-              Notifications{unreadCount > 0 && <b>{unreadCount}</b>}
-            </button>
-            <button
-              className={active === 'Help center' ? 'active' : ''}
-              aria-current={active === 'Help center' ? 'page' : undefined}
-              onClick={() => open('Help center')}
-            >
-              <span>
-                <CircleHelp size={18} />
-              </span>
-              Help center
-            </button>
-          </nav>
-        </div>
-        <div className="workspace-user">
-          <span>{profile.initials}</span>
-          <div>
-            <b>{profile.name}</b>
-            <small>{profile.position}</small>
-          </div>
-          <button aria-label={apiSession ? 'Sign out' : 'Return to homepage'} onClick={leaveWorkspace}>
-            <LogOut size={18} />
-          </button>
-        </div>
-      </aside>
-      <section
-        className="workspace-main"
-        inert={(isMobile && menu) || searchOpen || !!drawer || customizeOpen ? true : undefined}
-      >
+      <WorkspaceSidebar
+        role={role}
+        profile={profile}
+        branding={branding}
+        workspaceLens={workspaceLens}
+        groups={primaryGroups}
+        active={active}
+        unreadCount={unreadCount}
+        menuOpen={menu}
+        isMobile={isMobile}
+        navigationRef={navigation}
+        icons={icons}
+        onClose={() => {
+          setMenu(false);
+          menuButton.current?.focus();
+        }}
+        onOpen={open}
+        onPersonalWorkspace={() => {
+          setWorkspaceLens('personal');
+          open('Home');
+        }}
+        onRoleWorkspace={() => {
+          setWorkspaceLens('role');
+          open(role === 'HR' ? 'HR Overview' : 'Executive Overview');
+        }}
+        onLeave={() => void leaveWorkspace()}
+      />
+      <section className="workspace-main" inert={(isMobile && menu) || searchOpen ? true : undefined}>
         <header className={`workspace-header polished-header ${isOverview ? 'overview-header' : 'compact-header'}`}>
           <div className="header-primary">
             <button ref={menuButton} className="mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}>
@@ -4190,18 +1636,18 @@ export default function AccessibleWorkspace({
               <p className="workspace-breadcrumb">
                 {branding.name} <span>/</span> {role} <span>/</span> {active}
               </p>
-              <h1>{isOverview ? profile.title : active === 'My Space' ? 'My Employee Space' : active}</h1>
+              <h1>{isOverview ? profile.title : active}</h1>
               <p>
                 {isOverview
                   ? profile.subtitle
-                  : active === 'My Space'
+                  : workspaceLens === 'personal'
                     ? 'Everything about your own workday, growth and employment.'
                     : scopeLabel}
               </p>
               <div className="workspace-context">
                 <i className={apiConnected ? 'connected' : ''} />
                 <b>{branding.name}</b>
-                <span>{active === 'My Space' || active.startsWith('My ') ? 'Personal records' : scopeLabel}</span>
+                <span>{workspaceLens === 'personal' ? 'Personal records' : scopeLabel}</span>
               </div>
             </div>
             <div className="header-quick-actions">
@@ -4214,7 +1660,7 @@ export default function AccessibleWorkspace({
               <button
                 className="notification-button"
                 aria-label="Open notifications"
-                onClick={() => open('Notifications')}
+                onClick={() => open('Requests & Activity')}
               >
                 <Bell size={20} />
                 {unreadCount > 0 && <i>{unreadCount}</i>}
@@ -4238,12 +1684,12 @@ export default function AccessibleWorkspace({
               </button>
             </section>
           ) : isOverview && role === 'Employee' ? (
-            apiSession && !apiDashboard ? (
+            !apiDashboard ? (
               workflowLoading()
             ) : (
               <PersonalSpace role={role} profile={profile} apiDashboard={apiDashboard} open={open} />
             )
-          ) : isOverview && apiSession ? (
+          ) : isOverview ? (
             apiDashboard && (role === 'HR' || role === 'Executive') ? (
               <RoleOverview
                 role={role}
@@ -4255,67 +1701,61 @@ export default function AccessibleWorkspace({
             ) : (
               workflowLoading()
             )
-          ) : isOverview ? (
-            <Overview
-              role={role}
-              persona={initialPersona}
-              profile={profile}
-              apiDashboard={apiDashboard}
-              act={act}
-              open={open}
-              hidden={hiddenDashboard}
-            />
-          ) : active === 'My Space' ? (
-            <PersonalSpace role={role} profile={profile} apiDashboard={apiDashboard} open={open} />
+          ) : active === 'Home' ? (
+            apiDashboard ? (
+              <PersonalSpace role={role} profile={profile} apiDashboard={apiDashboard} open={open} />
+            ) : (
+              workflowLoading()
+            )
+          ) : consolidatedView ? (
+            consolidatedView
           ) : active === 'Scenarios' || active === 'Scenario Planning' ? (
-            apiSession ? (
-              <ScenarioPlanningPage initialScenarioId={decisionTarget?.view === 'Scenarios' ? decisionTarget.id : undefined} />
-            ) : <StrategicPreviewPage feature="Scenarios" />
-          ) : active === 'Workforce Plans' || active === 'Workforce Planning' ? (
-            apiSession ? (
-              <WorkforcePlanningPage
-                canCreateRecruitmentDemand={apiSession.user.assignments.some(
-                  (assignment) => assignment.role === 'HR' && assignment.scope === 'ORGANIZATION',
-                )}
-                initialPlanId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.id : undefined}
-              />
-            ) : <StrategicPreviewPage feature="Workforce Plans" />
-          ) : active !== 'People' && hubFor(role, active) ? (
-            <NavigationHub key={active} role={role} persona={initialPersona} view={active} open={open} />
-          ) : active === 'Notifications' && apiSession ? (
-            <LiveWorkflowPage view={active} role={role} onOpen={open} />
-          ) : active === 'Notifications' || active === 'Help center' ? (
-            <SupportPage
-              view={active}
-              role={role}
-              persona={initialPersona}
-              act={act}
-              read={readNotifications}
-              onRead={(id) =>
-                updateRead(readNotifications.includes(id) ? readNotifications : [...readNotifications, id])
-              }
-              onMarkAll={() => updateRead([0, 1, 2, 3])}
+            <ScenarioPlanningPage
+              initialScenarioId={decisionTarget?.view === 'Scenarios' ? decisionTarget.id : undefined}
+              onCreatePlan={(scenarioId) => open('Workforce Plans', undefined, scenarioId)}
             />
-          ) : apiSession && liveViews.includes(active) ? (
+          ) : active === 'Workforce Plans' || active === 'Workforce Planning' ? (
+            <WorkforcePlanningPage
+              canCreateRecruitmentDemand={apiSession.user.assignments.some(
+                (assignment) => assignment.role === 'HR' && assignment.scope === 'ORGANIZATION',
+              )}
+              initialPlanId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.id : undefined}
+              initialScenarioId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.scenarioId : undefined}
+              onOpenDemand={(demandId) => open('Recruitment Demand', demandId)}
+            />
+          ) : active === 'Notifications' ? (
             <LiveWorkflowPage view={active} role={role} onOpen={open} />
-          ) : role === 'HR' && active === 'Company Access' && apiSession ? (
+          ) : active === 'Help center' ? (
+            <SupportPage role={role} persona={initialPersona} />
+          ) : liveViews.includes(active) ? (
+            <LiveWorkflowPage
+              view={
+                workspaceLens === 'personal' && role !== 'Employee' && ['Attendance', 'Leave'].includes(active)
+                  ? `My ${active}`
+                  : active === 'Workforce Intelligence'
+                    ? 'Workforce'
+                    : active
+              }
+              role={role}
+              onOpen={open}
+            />
+          ) : role === 'HR' && active === 'Company Access' ? (
             <CompanyAccessPage session={apiSession} />
           ) : (
-            <ModulePage
-              role={role}
-              persona={initialPersona}
-              view={active}
-              open={open}
-              activity={activity}
-              preview={Boolean(apiSession)}
-            />
+            <section className="page-surface access-restricted">
+              <ShieldAlert size={28} />
+              <h2>Workspace unavailable</h2>
+              <p>This destination is not connected to an authenticated workflow.</p>
+              <button className="button" onClick={() => open(defaultView)}>
+                Return to my dashboard
+              </button>
+            </section>
           )}
         </div>
       </section>
       {searchOpen && (
         <SearchDialog
           role={role}
-          persona={role === 'Executive' ? initialPersona : ''}
           lens={workspaceLens}
           query={query}
           setQuery={setQuery}
@@ -4326,28 +1766,8 @@ export default function AccessibleWorkspace({
           onChoose={(item) => {
             setSearchOpen(false);
             setQuery('');
-            if (item.type === 'Record') act(item.title, 'record', item.target);
-            else open(item.target);
+            open(item.target);
           }}
-        />
-      )}
-      {drawer && (
-        <ActionDrawer
-          key={`${drawer.view}-${drawer.title}`}
-          item={drawer}
-          owner={profile.name}
-          onClose={() => setDrawer(null)}
-          onSave={saveChange}
-          onReset={resetDemo}
-        />
-      )}
-      {customizeOpen && (
-        <DashboardCustomizer
-          role={role}
-          hidden={hiddenDashboard}
-          onToggle={toggleDashboard}
-          onReset={resetDashboard}
-          onClose={() => setCustomizeOpen(false)}
         />
       )}
     </main>

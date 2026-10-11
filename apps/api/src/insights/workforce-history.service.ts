@@ -120,9 +120,7 @@ export class WorkforceHistoryService {
       let headcount = 0;
       let inactive = 0;
       for (const employeeFacts of grouped.values()) {
-        const state = [...employeeFacts]
-          .reverse()
-          .find((fact) => fact.effectiveAt <= through && fact.active !== null);
+        const state = [...employeeFacts].reverse().find((fact) => fact.effectiveAt <= through && fact.active !== null);
         if (!state || (access.kind === 'DEPARTMENT' && state.departmentId !== access.departmentId)) continue;
         if (state.active) headcount += 1;
         else inactive += 1;

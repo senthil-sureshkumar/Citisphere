@@ -1,11 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { resolveOrganizationalAccess, type OrganizationalAccess } from '../auth/organization-scope';
 import type { AuthContext } from '../auth/auth.types';
-import {
-  WorkforcePlanApprovalState,
-  WorkforcePlanStatus,
-  WorkforceScenarioStatus,
-} from '../generated/prisma/enums';
+import { WorkforcePlanApprovalState, WorkforcePlanStatus, WorkforceScenarioStatus } from '../generated/prisma/enums';
 import type { Prisma } from '../generated/prisma/client';
 import { WorkforceHistoryService } from '../insights/workforce-history.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -194,7 +190,15 @@ export class WorkforcePlansService {
         department: { select: { id: true, name: true } },
         owner: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } },
         selectedScenario: { select: { id: true, name: true, version: true } },
-        recruitmentDemand: { select: { id: true, requiredHeadcount: true, status: true, createdAt: true } },
+        recruitmentDemand: {
+          select: {
+            id: true,
+            requiredHeadcount: true,
+            status: true,
+            createdAt: true,
+            jobOpening: { select: { id: true, title: true, headcount: true, status: true } },
+          },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -208,7 +212,15 @@ export class WorkforcePlansService {
         owner: { select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } } },
         selectedScenario: { select: { id: true, name: true, version: true, status: true } },
         decisionBy: { select: { id: true, email: true } },
-        recruitmentDemand: { select: { id: true, requiredHeadcount: true, status: true, createdAt: true } },
+        recruitmentDemand: {
+          select: {
+            id: true,
+            requiredHeadcount: true,
+            status: true,
+            createdAt: true,
+            jobOpening: { select: { id: true, title: true, headcount: true, status: true } },
+          },
+        },
       },
     });
     if (!plan) throw new NotFoundException('Workforce plan not found');
@@ -362,7 +374,11 @@ export class WorkforcePlansService {
     const current = await this.scopedPlan(access, id);
     if (current.status !== WorkforcePlanStatus.DRAFT && current.status !== WorkforcePlanStatus.REJECTED)
       throw new ConflictException('Only DRAFT or REJECTED plans can be updated');
-    if (current.selectedScenarioId && input.targetHeadcount !== undefined && input.targetHeadcount !== current.targetHeadcount)
+    if (
+      current.selectedScenarioId &&
+      input.targetHeadcount !== undefined &&
+      input.targetHeadcount !== current.targetHeadcount
+    )
       throw new BadRequestException('Scenario-derived target headcount cannot be changed on the workforce plan');
     const start = input.planningPeriodStart ?? this.dateKey(current.planningPeriodStart);
     const end = input.planningPeriodEnd ?? this.dateKey(current.planningPeriodEnd);
@@ -505,7 +521,8 @@ export class WorkforcePlansService {
   async archive(auth: AuthContext, id: string, reason?: string) {
     const access = this.access(auth);
     const current = await this.scopedPlan(access, id);
-    if (current.status === WorkforcePlanStatus.ARCHIVED) throw new ConflictException('Workforce plan is already archived');
+    if (current.status === WorkforcePlanStatus.ARCHIVED)
+      throw new ConflictException('Workforce plan is already archived');
     if (current.status === WorkforcePlanStatus.SUBMITTED)
       throw new ConflictException('Submitted workforce plans must be approved or rejected before archiving');
     return this.prisma.$transaction(async (transaction) => {

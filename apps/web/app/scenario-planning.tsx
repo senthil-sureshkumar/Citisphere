@@ -1,16 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ArrowRightLeft,
-  GitBranch,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Target,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { ArrowRightLeft, GitBranch, Plus, RefreshCw, ShieldCheck, Target, Users, type LucideIcon } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
 
 type Assumptions = {
@@ -90,7 +81,13 @@ type Comparison = {
 const today = () => new Date().toISOString().slice(0, 10);
 const numberValue = (data: FormData, field: string) => Number(data.get(field) || 0);
 
-export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?: string }) {
+export function ScenarioPlanningPage({
+  initialScenarioId,
+  onCreatePlan,
+}: {
+  initialScenarioId?: string;
+  onCreatePlan?: (scenarioId: string) => void;
+}) {
   const [options, setOptions] = useState<ScenarioOptions | null>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [selected, setSelected] = useState<Scenario | null>(null);
@@ -117,8 +114,7 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
       ]);
       setOptions(available);
       setScenarios(rows);
-      if (available.scope === 'DEPARTMENT' && available.departments[0])
-        setDepartmentId(available.departments[0].id);
+      if (available.scope === 'DEPARTMENT' && available.departments[0]) setDepartmentId(available.departments[0].id);
       const initial = rows.find((scenario) => scenario.id === initialScenarioId) ?? rows[0];
       if (initial) await selectScenario(initial.id);
       else {
@@ -225,7 +221,10 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
         <div>
           <p className="panel-kicker">Human-led workforce planning</p>
           <h2>Scenario Planning</h2>
-          <p>Compare explicit staffing assumptions with a recorded workforce baseline—without forecasts or automated decisions.</p>
+          <p>
+            Compare explicit staffing assumptions with a recorded workforce baseline—without forecasts or automated
+            decisions.
+          </p>
         </div>
         <span>
           <ShieldCheck size={17} /> {options?.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}
@@ -236,6 +235,15 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
         <div className="connected-empty">
           <span className="live-spinner" />
           <b>Loading governed scenarios</b>
+        </div>
+      ) : !options ? (
+        <div className="connected-empty" role="alert">
+          <ShieldCheck size={22} />
+          <b>Scenario planning could not be loaded</b>
+          <span>Retry to restore the permitted scope, assumptions and saved scenarios.</span>
+          <button type="button" className="button small" onClick={() => void load()}>
+            Try again
+          </button>
         </div>
       ) : (
         <>
@@ -294,7 +302,11 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
             )}
             <label className="wide-field">
               Description
-              <textarea name="description" maxLength={1000} placeholder="Decision being explored and constraints to remember" />
+              <textarea
+                name="description"
+                maxLength={1000}
+                placeholder="Decision being explored and constraints to remember"
+              />
             </label>
             <button className="button small" type="submit">
               <Plus size={16} /> Create scenario
@@ -322,7 +334,9 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
                     <GitBranch size={16} /> v{scenario.version}
                   </span>
                   <b>{scenario.name}</b>
-                  <small>{scenario.department?.name ?? 'Entire organization'} · {scenario.status}</small>
+                  <small>
+                    {scenario.department?.name ?? 'Entire organization'} · {scenario.status}
+                  </small>
                 </button>
               ))}
               {!scenarios.length && <p className="scenario-empty">No scenarios have been created in this scope.</p>}
@@ -332,7 +346,9 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
               <div className="scenario-detail">
                 <header>
                   <div>
-                    <p className="panel-kicker">Version {selected.version} · {selected.status}</p>
+                    <p className="panel-kicker">
+                      Version {selected.version} · {selected.status}
+                    </p>
                     <h3>{selected.name}</h3>
                     <p>{selected.description || 'No additional description recorded.'}</p>
                   </div>
@@ -341,7 +357,9 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
                 <div className="live-summary">
                   {summaryRows.map(([label, value, note, Icon]) => (
                     <article key={String(label)}>
-                      <span className="blue"><Icon size={18} /></span>
+                      <span className="blue">
+                        <Icon size={18} />
+                      </span>
                       <small>{String(label)}</small>
                       <b>{String(value)}</b>
                       <em>{String(note)}</em>
@@ -350,7 +368,9 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
                 </div>
                 <section className="scenario-explanation">
                   <h4>How this result was calculated</h4>
-                  {selected.result.explanation.map((line) => <p key={line}>{line}</p>)}
+                  {selected.result.explanation.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
                   <small>{selected.result.decisionNotice}</small>
                 </section>
                 {comparison && (
@@ -358,35 +378,109 @@ export function ScenarioPlanningPage({ initialScenarioId }: { initialScenarioId?
                     <header>
                       <div>
                         <p className="panel-kicker">Version comparison</p>
-                        <h4>Compared with {comparison.against.name}{comparison.against.version ? ` v${comparison.against.version}` : ''}</h4>
+                        <h4>
+                          Compared with {comparison.against.name}
+                          {comparison.against.version ? ` v${comparison.against.version}` : ''}
+                        </h4>
                       </div>
                     </header>
                     <div>
-                      <span>Headcount <b>{comparison.difference.headcount >= 0 ? '+' : ''}{comparison.difference.headcount}</b></span>
-                      <span>Workforce gap <b>{comparison.difference.workforceGap >= 0 ? '+' : ''}{comparison.difference.workforceGap}</b></span>
-                      <span>Hiring target <b>{comparison.difference.hiringTarget >= 0 ? '+' : ''}{comparison.difference.hiringTarget}</b></span>
-                      <span>Hiring gap <b>{comparison.difference.hiringGap >= 0 ? '+' : ''}{comparison.difference.hiringGap}</b></span>
+                      <span>
+                        Headcount{' '}
+                        <b>
+                          {comparison.difference.headcount >= 0 ? '+' : ''}
+                          {comparison.difference.headcount}
+                        </b>
+                      </span>
+                      <span>
+                        Workforce gap{' '}
+                        <b>
+                          {comparison.difference.workforceGap >= 0 ? '+' : ''}
+                          {comparison.difference.workforceGap}
+                        </b>
+                      </span>
+                      <span>
+                        Hiring target{' '}
+                        <b>
+                          {comparison.difference.hiringTarget >= 0 ? '+' : ''}
+                          {comparison.difference.hiringTarget}
+                        </b>
+                      </span>
+                      <span>
+                        Hiring gap{' '}
+                        <b>
+                          {comparison.difference.hiringGap >= 0 ? '+' : ''}
+                          {comparison.difference.hiringGap}
+                        </b>
+                      </span>
                     </div>
                     <small>{comparison.methodology}</small>
                   </section>
                 )}
-                <form key={selected.id} className="live-form live-form-grid scenario-version-form" onSubmit={createVersion}>
+                {selected.status === 'READY' && onCreatePlan && (
+                  <section className="plan-recruitment-link" aria-label="Scenario planning next step">
+                    <span>
+                      <Target size={18} />
+                    </span>
+                    <div>
+                      <small>Scenario → Workforce Plan</small>
+                      <b>Ready to turn this option into a governed plan</b>
+                      <p>The scenario remains unchanged; the plan stores its own auditable baseline and target.</p>
+                    </div>
+                    <button className="button small" type="button" onClick={() => onCreatePlan(selected.id)}>
+                      Create workforce plan
+                    </button>
+                  </section>
+                )}
+                <form
+                  key={selected.id}
+                  className="live-form live-form-grid scenario-version-form"
+                  onSubmit={createVersion}
+                >
                   <label>
                     Add employees
-                    <input name="addEmployees" type="number" min="0" max="100000" defaultValue={selected.assumptions.addEmployees} required />
+                    <input
+                      name="addEmployees"
+                      type="number"
+                      min="0"
+                      max="100000"
+                      defaultValue={selected.assumptions.addEmployees}
+                      required
+                    />
                   </label>
                   <label>
                     Remove employees
-                    <input name="removeEmployees" type="number" min="0" max="100000" defaultValue={selected.assumptions.removeEmployees} required />
+                    <input
+                      name="removeEmployees"
+                      type="number"
+                      min="0"
+                      max="100000"
+                      defaultValue={selected.assumptions.removeEmployees}
+                      required
+                    />
                   </label>
                   <label>
                     Hiring target adjustment
-                    <input name="hiringTargetAdjustment" type="number" min="-100000" max="100000" defaultValue={selected.assumptions.hiringTargetAdjustment} required />
+                    <input
+                      name="hiringTargetAdjustment"
+                      type="number"
+                      min="-100000"
+                      max="100000"
+                      defaultValue={selected.assumptions.hiringTargetAdjustment}
+                      required
+                    />
                   </label>
                   {selected.departmentId && (
                     <label>
                       Department headcount target
-                      <input name="departmentHeadcountTarget" type="number" min="0" max="100000" defaultValue={selected.assumptions.departmentHeadcountTarget ?? ''} placeholder="Optional" />
+                      <input
+                        name="departmentHeadcountTarget"
+                        type="number"
+                        min="0"
+                        max="100000"
+                        defaultValue={selected.assumptions.departmentHeadcountTarget ?? ''}
+                        placeholder="Optional"
+                      />
                     </label>
                   )}
                   <label>

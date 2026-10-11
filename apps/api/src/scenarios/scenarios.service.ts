@@ -369,14 +369,7 @@ export class ScenariosService {
     const assumptions = this.normalizeAssumptions({ ...previousAssumptions, ...changedAssumptions });
     const baselineFrom = input.baselineFrom ?? this.dateKey(current.baselineFrom);
     const baselineTo = input.baselineTo ?? this.dateKey(current.baselineTo);
-    const calculated = await this.calculate(
-      auth,
-      access,
-      current.department,
-      baselineFrom,
-      baselineTo,
-      assumptions,
-    );
+    const calculated = await this.calculate(auth, access, current.department, baselineFrom, baselineTo, assumptions);
     const status = this.requestedStatus(input.status ?? (current.status === 'SUPERSEDED' ? undefined : current.status));
     return this.prisma.$transaction(async (transaction) => {
       const replaced = await transaction.workforceScenario.updateMany({
@@ -465,7 +458,8 @@ export class ScenariosService {
       difference: {
         headcount: result.scenarioHeadcount - (againstResult?.scenarioHeadcount ?? result.baselineHeadcount),
         workforceGap: result.workforceGap - (againstResult?.workforceGap ?? result.baselineWorkforceGap),
-        hiringTarget: result.scenarioHiringTarget - (againstResult?.scenarioHiringTarget ?? result.baselineHiringTarget),
+        hiringTarget:
+          result.scenarioHiringTarget - (againstResult?.scenarioHiringTarget ?? result.baselineHiringTarget),
         hiringGap:
           result.relatedHiringGap.scenario -
           (againstResult?.relatedHiringGap.scenario ?? result.relatedHiringGap.baseline),

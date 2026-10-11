@@ -1195,34 +1195,21 @@ async function main() {
         },
       ],
     });
-  await prisma.attendanceEntry.upsert({
-    where: {
-      organizationId_employeeId_workDate: {
-        organizationId: organization.id,
-        employeeId: employee.employee.id,
-        workDate,
-      },
-    },
-    update: {},
-    create: {
-      organizationId: organization.id,
-      employeeId: employee.employee.id,
-      workDate,
-      checkInAt: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 3, 30)),
-      checkOutAt: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12, 0)),
-      status: 'COMPLETED',
-      note: 'Fictional development attendance record',
-    },
-  });
-
   const dateFromWorkday = (offsetDays: number, hour = 0, minute = 0) => {
     const value = new Date(workDate);
     value.setUTCDate(value.getUTCDate() + offsetDays);
     value.setUTCHours(hour, minute, 0, 0);
     return value;
   };
+  await prisma.attendanceEntry.deleteMany({
+    where: {
+      organizationId: organization.id,
+      workDate,
+      note: { in: ['Fictional development attendance record', 'Northstar Labs fictional demo attendance'] },
+    },
+  });
   for (const [personIndex, person] of allNorthstarPeople.entries()) {
-    for (let offset = -10; offset <= 0; offset += 1) {
+    for (let offset = -10; offset <= -1; offset += 1) {
       const day = dateFromWorkday(offset);
       if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
       const checkInHour = 3 + (personIndex % 2);

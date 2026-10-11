@@ -27,9 +27,8 @@ function routeForAction(role: PrivilegedRole, action: string) {
   if (value.includes('lifecycle') || value.includes('onboard')) return role === 'HR' ? 'Onboarding' : 'Workforce';
   if (value.includes('recruit') || value.includes('role') || value.includes('hiring'))
     return role === 'HR' ? 'Recruitment' : 'Workforce';
-  return role === 'HR' ? 'Overview' : 'Insights';
+  return role === 'HR' ? 'HR Overview' : 'Insights';
 }
-
 function EmptyAttention({ role }: { role: PrivilegedRole }) {
   return (
     <div className="role-overview-empty">
@@ -45,7 +44,6 @@ function EmptyAttention({ role }: { role: PrivilegedRole }) {
     </div>
   );
 }
-
 export function RoleOverview({
   role,
   dashboard,
@@ -173,7 +171,7 @@ export function RoleOverview({
                 <p className="panel-kicker">Today</p>
                 <h3>Attendance and availability</h3>
               </div>
-              <button onClick={() => onOpen('Attendance & Leave')}>Open</button>
+              <button onClick={() => onOpen('Attendance & Leave')}>Review attendance</button>
             </header>
             <strong>{attendanceRate}%</strong>
             <p>of the current scoped workforce has an attendance record today.</p>
@@ -288,33 +286,5 @@ export function RoleOverview({
         </section>
       )}
     </div>
-  );
-}
-
-export function StrategicPreviewPage({ feature }: { feature: 'Scenarios' | 'Workforce Plans' }) {
-  return (
-    <section className="page-surface strategic-preview-page">
-      <div className="strategic-preview app-panel">
-        <header>
-          <div>
-            <p className="panel-kicker">Preview</p>
-            <h2>{feature}</h2>
-          </div>
-          <span>Coming soon</span>
-        </header>
-        <p>
-          {feature === 'Scenarios'
-            ? 'Scenario modelling is not available until assumptions, persisted versions, calculations and comparison results are implemented.'
-            : 'Workforce Plans are not available until planning periods, targets, gaps, approvals and scenario integration are implemented.'}
-        </p>
-        <div className="strategic-preview-disabled" aria-label={`${feature} unavailable`}>
-          <ShieldAlert size={20} />
-          <div>
-            <b>No simulated or sample results are shown</b>
-            <span>Use Workforce and Insights for currently supported, database-backed analysis.</span>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }

@@ -23,4 +23,4 @@ COPY --from=build /workspace/apps/api/package.json ./
 COPY --from=build /workspace/apps/api/prisma.config.ts ./
 USER node
 EXPOSE 4000
-CMD ["node", "dist/src/main.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && node dist/src/main.js"]

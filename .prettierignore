@@ -11,6 +11,7 @@ node_modules/
 # Generated Prisma client
 apps/api/src/generated/
 apps/api/prisma/migrations/
+apps/web/next-env.d.ts
 
 # Lock files
 pnpm-lock.yaml

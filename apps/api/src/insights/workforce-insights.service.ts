@@ -143,7 +143,11 @@ export class WorkforceInsightsService {
       if (point.date >= this.dateKey(currentPeriodStart)) currentExits += point.exits;
       else previousExits += point.exits;
     }
-    if (currentExits >= 2 && currentExits >= previousExits + 1 && (previousExits === 0 || currentExits >= previousExits * 1.5)) {
+    if (
+      currentExits >= 2 &&
+      currentExits >= previousExits + 1 &&
+      (previousExits === 0 || currentExits >= previousExits * 1.5)
+    ) {
       candidates.push({
         type: WorkforceInsightType.INCREASING_EXITS,
         severity:
@@ -166,7 +170,11 @@ export class WorkforceInsightsService {
     const currentLeave = leave
       .filter((request) => request.startDate >= currentPeriodStart)
       .reduce((total, request) => total + Number(request.days), 0);
-    if (currentLeave >= 5 && currentLeave >= previousLeave + 2 && (previousLeave === 0 || currentLeave >= previousLeave * 1.5)) {
+    if (
+      currentLeave >= 5 &&
+      currentLeave >= previousLeave + 2 &&
+      (previousLeave === 0 || currentLeave >= previousLeave * 1.5)
+    ) {
       candidates.push({
         type: WorkforceInsightType.HIGH_LEAVE_ACTIVITY,
         severity:
@@ -224,7 +232,11 @@ export class WorkforceInsightsService {
         evidence: {
           rule: 'At least 3 reviews were due in the last 90 days and fewer than 70% are complete.',
           window: { from: this.dateKey(reviewWindowStart), to: this.dateKey(now) },
-          metrics: { reviewsDue: reviews.length, reviewsCompleted: completedReviews, completionPercent: completionRate },
+          metrics: {
+            reviewsDue: reviews.length,
+            reviewsCompleted: completedReviews,
+            completionPercent: completionRate,
+          },
           references: reviews.map((review) => ({ type: 'PerformanceReview', id: review.id })),
         },
       });
@@ -246,9 +258,7 @@ export class WorkforceInsightsService {
     }
 
     const scopeKey = departmentId ?? 'organization';
-    const activeFingerprints = candidates.map(
-      (candidate) => `${access.organizationId}:${scopeKey}:${candidate.type}`,
-    );
+    const activeFingerprints = candidates.map((candidate) => `${access.organizationId}:${scopeKey}:${candidate.type}`);
     await this.prisma.$transaction(async (transaction) => {
       for (const candidate of candidates) {
         const fingerprint = `${access.organizationId}:${scopeKey}:${candidate.type}`;

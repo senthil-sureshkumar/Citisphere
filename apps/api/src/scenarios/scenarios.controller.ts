@@ -26,19 +26,11 @@ export class ScenariosController {
     return this.scenarios.view(request.auth!, id);
   }
 
-  @Patch(':id') update(
-    @Req() request: Request,
-    @Param('id') id: string,
-    @Body() input: UpdateScenarioDto,
-  ) {
+  @Patch(':id') update(@Req() request: Request, @Param('id') id: string, @Body() input: UpdateScenarioDto) {
     return this.scenarios.update(request.auth!, id, input);
   }
 
-  @Get(':id/compare') compare(
-    @Req() request: Request,
-    @Param('id') id: string,
-    @Query() input: CompareScenarioDto,
-  ) {
+  @Get(':id/compare') compare(@Req() request: Request, @Param('id') id: string, @Query() input: CompareScenarioDto) {
     return this.scenarios.compare(request.auth!, id, input.againstId);
   }
 }

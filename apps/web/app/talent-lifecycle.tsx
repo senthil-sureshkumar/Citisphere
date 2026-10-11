@@ -33,8 +33,14 @@ type Job = {
   title: string;
   location: string;
   employmentType: string;
+  headcount: number;
   status: string;
   department?: Department | null;
+  recruitmentDemand?: {
+    id: string;
+    requiredHeadcount: number;
+    workforcePlan: { id: string; name: string };
+  } | null;
   _count: { applications: number };
 };
 type Application = {
@@ -210,8 +216,10 @@ export function ConnectedRecruitmentPage() {
                 <span>{job.status}</span>
                 <b>{job.title}</b>
                 <small>
-                  {job.department?.name ?? 'Organization'} · {job.location}
+                  {job.department?.name ?? 'Organization'} · {job.location} · {job.headcount} position
+                  {job.headcount === 1 ? '' : 's'}
                 </small>
+                {job.recruitmentDemand && <small>From plan: {job.recruitmentDemand.workforcePlan.name}</small>}
                 <strong>{job._count.applications} applicants</strong>
               </article>
             ))}

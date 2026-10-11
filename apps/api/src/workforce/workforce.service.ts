@@ -27,9 +27,46 @@ export class WorkforceService {
     private readonly storage: StorageService,
   ) {}
 
-  private today() {
-    const value = new Date();
-    return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
+  private async organizationWorkDate(organizationId: string, instant = new Date()) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    if (!organization) throw new NotFoundException('Organization not found');
+
+    let dateParts: Intl.DateTimeFormatPart[];
+    try {
+      dateParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: organization.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(instant);
+    } catch {
+      throw new BadRequestException('The organization timezone is not configured correctly');
+    }
+
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      Number(dateParts.find((datePart) => datePart.type === type)?.value);
+    return new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
+  }
+
+  private attendanceForWorkDate(auth: AuthContext, workDate: Date) {
+    return this.prisma.attendanceEntry.findUnique({
+      where: {
+        organizationId_employeeId_workDate: {
+          organizationId: auth.organizationId,
+          employeeId: auth.employeeId,
+          workDate,
+        },
+      },
+    });
+  }
+
+  private documentEmployeeWhere(auth: AuthContext) {
+    return hasOrganizationHrAccess(auth)
+      ? { organizationId: auth.organizationId }
+      : { organizationId: auth.organizationId, id: auth.employeeId };
   }
 
   profile(auth: AuthContext) {
@@ -51,20 +88,13 @@ export class WorkforceService {
       take: 31,
     });
   }
-  attendanceToday(auth: AuthContext) {
-    return this.prisma.attendanceEntry.findUnique({
-      where: {
-        organizationId_employeeId_workDate: {
-          organizationId: auth.organizationId,
-          employeeId: auth.employeeId,
-          workDate: this.today(),
-        },
-      },
-    });
+  async attendanceToday(auth: AuthContext) {
+    const workDate = await this.organizationWorkDate(auth.organizationId);
+    return this.attendanceForWorkDate(auth, workDate);
   }
-  teamAttendance(auth: AuthContext, range: AttendanceRangeDto) {
+  async teamAttendance(auth: AuthContext, range: AttendanceRangeDto) {
     const access = resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
-    const today = this.today();
+    const today = await this.organizationWorkDate(auth.organizationId);
     const defaultFrom = new Date(today);
     defaultFrom.setUTCDate(defaultFrom.getUTCDate() - 13);
     const from = range.from ? new Date(`${range.from.slice(0, 10)}T00:00:00.000Z`) : defaultFrom;
@@ -93,17 +123,26 @@ export class WorkforceService {
     });
   }
   async checkIn(auth: AuthContext, input: AttendanceNoteDto) {
-    const workDate = this.today();
-    if (await this.attendanceToday(auth)) throw new BadRequestException('Attendance has already been started today');
-    const entry = await this.prisma.attendanceEntry.create({
-      data: {
-        organizationId: auth.organizationId,
-        employeeId: auth.employeeId,
-        workDate,
-        checkInAt: new Date(),
-        note: input.note?.trim() || null,
-      },
-    });
+    const now = new Date();
+    const workDate = await this.organizationWorkDate(auth.organizationId, now);
+    if (await this.attendanceForWorkDate(auth, workDate))
+      throw new BadRequestException('Attendance has already been started today');
+    let entry;
+    try {
+      entry = await this.prisma.attendanceEntry.create({
+        data: {
+          organizationId: auth.organizationId,
+          employeeId: auth.employeeId,
+          workDate,
+          checkInAt: now,
+          note: input.note?.trim() || null,
+        },
+      });
+    } catch (error) {
+      if (typeof error === 'object' && error && 'code' in error && error.code === 'P2002')
+        throw new BadRequestException('Attendance has already been started today');
+      throw error;
+    }
     await this.prisma.auditLog.create({
       data: {
         organizationId: auth.organizationId,
@@ -116,12 +155,14 @@ export class WorkforceService {
     return entry;
   }
   async checkOut(auth: AuthContext, input: AttendanceNoteDto) {
-    const entry = await this.attendanceToday(auth);
+    const now = new Date();
+    const workDate = await this.organizationWorkDate(auth.organizationId, now);
+    const entry = await this.attendanceForWorkDate(auth, workDate);
     if (!entry) throw new BadRequestException('Check in before checking out');
     if (entry.checkOutAt) throw new BadRequestException('Attendance has already been completed today');
     const updated = await this.prisma.attendanceEntry.update({
       where: { id: entry.id },
-      data: { checkOutAt: new Date(), status: 'COMPLETED', note: input.note?.trim() || entry.note },
+      data: { checkOutAt: now, status: 'COMPLETED', note: input.note?.trim() || entry.note },
     });
     await this.prisma.auditLog.create({
       data: {
@@ -161,7 +202,7 @@ export class WorkforceService {
 
   async documents(auth: AuthContext) {
     const employeeIds = (
-      await this.prisma.employee.findMany({ where: employeeScopeWhere(auth), select: { id: true } })
+      await this.prisma.employee.findMany({ where: this.documentEmployeeWhere(auth), select: { id: true } })
     ).map((item) => item.id);
     return this.prisma.employeeDocument.findMany({
       where: { organizationId: auth.organizationId, employeeId: { in: employeeIds } },
@@ -236,7 +277,7 @@ export class WorkforceService {
 
   async documentContent(auth: AuthContext, id: string) {
     const employeeIds = (
-      await this.prisma.employee.findMany({ where: employeeScopeWhere(auth), select: { id: true } })
+      await this.prisma.employee.findMany({ where: this.documentEmployeeWhere(auth), select: { id: true } })
     ).map((item) => item.id);
     const document = await this.prisma.employeeDocument.findFirst({
       where: { id, organizationId: auth.organizationId, employeeId: { in: employeeIds } },
@@ -247,7 +288,7 @@ export class WorkforceService {
 
   async documentDownloadUrl(auth: AuthContext, id: string) {
     const employeeIds = (
-      await this.prisma.employee.findMany({ where: employeeScopeWhere(auth), select: { id: true } })
+      await this.prisma.employee.findMany({ where: this.documentEmployeeWhere(auth), select: { id: true } })
     ).map((item) => item.id);
     const document = await this.prisma.employeeDocument.findFirst({
       where: { id, organizationId: auth.organizationId, employeeId: { in: employeeIds } },

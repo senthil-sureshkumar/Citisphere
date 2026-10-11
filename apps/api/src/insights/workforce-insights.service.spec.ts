@@ -66,9 +66,7 @@ describe('WorkforceInsightsService', () => {
   it('uses the assigned department in database queries and persists an explainable hiring gap', async () => {
     const prisma = prismaMock();
     const history = historyMock();
-    prisma.jobOpening.findMany.mockResolvedValue([
-      { id: 'opening-a', title: 'Platform Engineer', applications: [] },
-    ]);
+    prisma.jobOpening.findMany.mockResolvedValue([{ id: 'opening-a', title: 'Platform Engineer', applications: [] }]);
     const departmentAuth = {
       ...organizationAuth,
       roles: [{ role: 'EXECUTIVE', scope: 'DEPARTMENT', departmentId: 'department-a' }],

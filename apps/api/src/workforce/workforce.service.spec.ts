@@ -15,20 +15,119 @@ const auth: AuthContext = {
 };
 
 describe('WorkforceService attendance', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('prevents a second check-in on the same work date', async () => {
     const service = new WorkforceService(
-      { attendanceEntry: { findUnique: jest.fn().mockResolvedValue({ id: 'existing' }) } } as never,
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        attendanceEntry: { findUnique: jest.fn().mockResolvedValue({ id: 'existing' }) },
+      } as never,
       {} as never,
     );
     await expect(service.checkIn(auth, {})).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('maps a concurrent duplicate check-in database constraint to a safe client error', async () => {
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        attendanceEntry: {
+          findUnique: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockRejectedValue({ code: 'P2002' }),
+        },
+      } as never,
+      {} as never,
+    );
+
+    await expect(service.checkIn(auth, {})).rejects.toThrow('Attendance has already been started today');
+  });
+
   it('requires check-in before check-out', async () => {
     const service = new WorkforceService(
-      { attendanceEntry: { findUnique: jest.fn().mockResolvedValue(null) } } as never,
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        attendanceEntry: { findUnique: jest.fn().mockResolvedValue(null) },
+      } as never,
       {} as never,
     );
     await expect(service.checkOut(auth, {})).rejects.toThrow('Check in before checking out');
+  });
+
+  it('uses the organization local calendar day for a personal check-in', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-07T20:00:00.000Z'));
+    const create = jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'attendance', ...data }));
+    const findUnique = jest.fn().mockResolvedValue(null);
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        attendanceEntry: { findUnique, create },
+        auditLog: { create: jest.fn().mockResolvedValue({}) },
+      } as never,
+      {} as never,
+    );
+
+    await service.checkIn(auth, {});
+
+    const expectedWorkDate = new Date('2026-10-08T00:00:00.000Z');
+    expect(findUnique).toHaveBeenCalledWith({
+      where: {
+        organizationId_employeeId_workDate: {
+          organizationId: 'org',
+          employeeId: 'employee',
+          workDate: expectedWorkDate,
+        },
+      },
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        organizationId: 'org',
+        employeeId: 'employee',
+        workDate: expectedWorkDate,
+        checkInAt: new Date('2026-10-07T20:00:00.000Z'),
+      }),
+    });
+  });
+
+  it('checks out the same personal attendance record for the organization local day', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-07T20:30:00.000Z'));
+    const update = jest.fn().mockResolvedValue({ id: 'attendance', status: 'COMPLETED' });
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        attendanceEntry: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'attendance', checkOutAt: null, note: null }),
+          update,
+        },
+        auditLog: { create: jest.fn().mockResolvedValue({}) },
+      } as never,
+      {} as never,
+    );
+
+    await service.checkOut(auth, {});
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'attendance' },
+      data: {
+        checkOutAt: new Date('2026-10-07T20:30:00.000Z'),
+        status: 'COMPLETED',
+        note: null,
+      },
+    });
+  });
+
+  it('rejects attendance when the persisted organization timezone is invalid', async () => {
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Invalid/Timezone' }) },
+        attendanceEntry: { findUnique: jest.fn() },
+      } as never,
+      {} as never,
+    );
+
+    await expect(service.attendanceToday(auth)).rejects.toThrow('timezone is not configured correctly');
   });
 
   it('protects lifecycle template creation from employee accounts', async () => {
@@ -45,8 +144,8 @@ describe('WorkforceService attendance', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('limits department executives to document owners in their assigned department', async () => {
-    const findMany = jest.fn().mockResolvedValue([{ id: 'engineering-employee' }]);
+  it('limits department executives to their own personal documents', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 'employee' }]);
     const findFirst = jest.fn().mockResolvedValue(null);
     const service = new WorkforceService(
       { employee: { findMany }, employeeDocument: { findFirst } } as never,
@@ -58,21 +157,34 @@ describe('WorkforceService attendance', () => {
     } as AuthContext;
     await expect(service.documentContent(departmentHead, 'foreign-document')).rejects.toThrow('Document not found');
     expect(findMany).toHaveBeenCalledWith({
-      where: { organizationId: 'org', departmentId: 'engineering' },
+      where: { organizationId: 'org', id: 'employee' },
       select: { id: true },
     });
     expect(findFirst).toHaveBeenCalledWith({
-      where: { id: 'foreign-document', organizationId: 'org', employeeId: { in: ['engineering-employee'] } },
+      where: { id: 'foreign-document', organizationId: 'org', employeeId: { in: ['employee'] } },
     });
   });
 
-  it('gives an organization executive organization-wide document scope', async () => {
+  it('limits organization executives to their own personal documents', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const service = new WorkforceService(
       { employee: { findMany }, employeeDocument: { findMany: jest.fn().mockResolvedValue([]) } } as never,
       {} as never,
     );
     await service.documents({ ...auth, roles: [{ role: 'EXECUTIVE', scope: 'ORGANIZATION', departmentId: null }] });
+    expect(findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org', id: 'employee' },
+      select: { id: true },
+    });
+  });
+
+  it('allows organization HR to administer employee documents in its tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new WorkforceService(
+      { employee: { findMany }, employeeDocument: { findMany: jest.fn().mockResolvedValue([]) } } as never,
+      {} as never,
+    );
+    await service.documents({ ...auth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] });
     expect(findMany).toHaveBeenCalledWith({ where: { organizationId: 'org' }, select: { id: true } });
   });
 

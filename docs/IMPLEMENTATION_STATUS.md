@@ -1,6 +1,6 @@
 # CitiSphere implementation status
 
-Updated: 20 September 2026
+Updated: 10 October 2026
 
 ## Verified now
 
@@ -55,7 +55,7 @@ Updated: 20 September 2026
 - Recoverable tenant retirement with exact-slug confirmation, a recorded operator and reason, session revocation, and a 30-day purge schedule
 - Explicit separation of demo data from authenticated workspaces; live-session failures now stop at a recoverable error instead of silently opening sample records
 - A reproducible release gate covering frozen install, lint, type checks, tests, production builds, vulnerability audit, Compose validation, runtime health, backup, isolated restore, load thresholds and role-access checks
-- Current automated evidence: 19 suites / 64 tests and 100 guarded route checks. The 20 September 2026 local release candidate also passed an isolated 45-table restore drill and a 2,000-request readiness load check with zero failures and 12.6 ms p95 latency. These environment-specific figures must be regenerated for the deployed staging candidate.
+- Current automated evidence: 26 unit suites / 139 tests, 12 database-backed tenant/scope E2E tests, and 103 guarded route checks. Earlier environment-specific restore and load figures must be regenerated for the final deployed staging candidate.
 - Production dependency audit with no known vulnerabilities after resolving Nodemailer 9.1.1 and Multer 2.3.0
 - Launch governance templates for product, security, privacy, three-role UAT, penetration testing, restore evidence and incident-response exercises
 
@@ -70,9 +70,11 @@ The source is now tracked in a local Git repository on `main`. Initial baseline 
 - Enterprise SSO (OIDC/SAML), identity-provider lifecycle management, and risk-based authentication beyond the delivered email verification and lockout controls; this remains an external-provider beta gate
 - Independent penetration testing and formal human security/privacy approval; automated dependency scanning, the privacy-review workbook and the threat model are delivered
 - Payment-provider billing synchronization and expanded subscription entitlement enforcement
-- Advanced compensation planning, persisted scenario modelling, scheduled report delivery, and explainable intelligence beyond the delivered live workforce baseline and CSV export
+- Advanced compensation/cost modelling, predictive forecasting, scheduled report delivery, and AI recommendations. Persisted explainable insights, scenario modelling, workforce planning, recruitment demand, and the confirmed Job Opening handoff are delivered without automated employment decisions.
 - Provisioning the real staging/production environments, external alert destinations, encrypted off-site backup ownership, and organization-specific load baselines
 - Decomposition of the remaining large workspace and stylesheet into smaller feature modules and design-system primitives
 - Deeper domain workflows and external integrations beyond the delivered connected foundation
+
+Tenancy is enforced in application authorization and organization-scoped Prisma queries; PostgreSQL row-level security is not implemented. Historical analytics are limited to effective-dated workforce facts and records captured by CitiSphere, so the system does not invent history from before those records existed. Payroll is an internal preparation/approval workflow and does not integrate with banks, accounting packages, tax filing systems, or external payroll providers.
 
 Do not describe this repository as a general-availability CitiSphere product yet. It is `0.2.0-alpha.1`: a production-oriented Core HR and employee-lifecycle build prepared for controlled staging and role-based acceptance. Authentication, authorization, invitation delivery, tenant provisioning, recruitment, lifecycle, time, leave, payroll, benefits, engagement, reporting, email operations, and every authenticated navigation destination are connected to guarded APIs. Human UAT, independent security/privacy approval, real provider configuration, and enterprise SSO certification remain external release gates. The public product demo intentionally remains sample data.

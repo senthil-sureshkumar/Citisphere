@@ -650,6 +650,7 @@ model RecruitmentDemand {
   department        Department?             @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   workforcePlan     WorkforcePlan           @relation(fields: [workforcePlanId], references: [id], onDelete: Restrict)
   createdBy         User                    @relation("RecruitmentDemandCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  jobOpening        JobOpening?
 
   @@index([organizationId, status, createdAt])
   @@index([organizationId, departmentId, status, createdAt])
@@ -1031,20 +1032,23 @@ model PayrollItem {
 }
 
 model JobOpening {
-  id              String           @id @default(cuid())
-  organizationId  String
-  departmentId    String?
-  title           String
-  description     String
-  location        String
-  employmentType  String
-  status          JobStatus        @default(DRAFT)
-  createdByUserId String
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  department      Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  applications    JobApplication[]
+  id                   String             @id @default(cuid())
+  organizationId       String
+  departmentId         String?
+  recruitmentDemandId  String?            @unique
+  title                String
+  description          String
+  location             String
+  employmentType       String
+  headcount            Int                @default(1)
+  status               JobStatus          @default(DRAFT)
+  createdByUserId      String
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department           Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  recruitmentDemand    RecruitmentDemand? @relation(fields: [recruitmentDemandId], references: [id], onDelete: SetNull)
+  applications         JobApplication[]
 
   @@index([organizationId, status, createdAt])
   @@index([organizationId, departmentId])

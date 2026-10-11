@@ -124,7 +124,7 @@ CitiSphere operators can create, suspend and manage company workspaces. Company 
 
 ## Email delivery
 
-The API writes email jobs to a durable outbox. The worker delivers invitation, password-reset, verification and security messages through SMTP, retries transient failures with backoff and recovers interrupted work. Local development uses Mailpit so messages never leave the computer.
+The API writes email jobs to a durable PostgreSQL outbox. Local development uses the standalone worker and Mailpit, so messages never leave the computer. The documented free-production topology uses the API's embedded outbox poller with provider-agnostic SMTP; it preserves retries and interrupted-work recovery without requiring Redis or an always-on worker.
 
 ## Documents and storage
 

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Manrope } from 'next/font/google';
 import './globals.css';
 import './enterprise-polish.css';
+import './ux-cleanup.css';
+import './product-system.css';
 import { ThemedFormValidation } from './pearl-controls';
 
 const manrope = Manrope({ variable: '--font-manrope', subsets: ['latin'], display: 'swap' });

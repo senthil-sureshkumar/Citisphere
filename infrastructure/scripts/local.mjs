@@ -17,9 +17,16 @@ process.env.NODE_ENV = 'development';
 process.env.DATABASE_URL ||= 'postgresql://citisphere:change-this-locally@localhost:5432/citisphere?schema=public';
 process.env.REDIS_URL ||= 'redis://localhost:6379';
 process.env.BULLMQ_ENABLED ||= 'true';
-process.env.SMTP_HOST ||= 'localhost';
-process.env.SMTP_PORT ||= '1025';
-process.env.SMTP_SECURE ||= 'false';
+if (!process.env.SMTP_HOST?.trim()) {
+  process.env.SMTP_HOST = 'localhost';
+  process.env.SMTP_PORT = '1025';
+  process.env.SMTP_SECURE = 'false';
+  process.env.SMTP_USER = '';
+  process.env.SMTP_PASSWORD = '';
+} else {
+  process.env.SMTP_PORT ||= '587';
+  process.env.SMTP_SECURE ||= 'false';
+}
 process.env.SMTP_FROM ||= 'CitiSphere <no-reply@citisphere.local>';
 const require = createRequire(path.join(root, 'apps/api/package.json'));
 const { Pool } = require('pg');

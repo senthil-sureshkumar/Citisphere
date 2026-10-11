@@ -65,6 +65,33 @@ describe('EngagementService', () => {
     expect(prisma.engagementPulse.findFirst).not.toHaveBeenCalled();
   });
 
+  it('returns an employee submitted state without exposing response counts', async () => {
+    const prisma = {
+      engagementPulse: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'pulse',
+            organizationId: 'org-a',
+            status: 'OPEN',
+            _count: { responses: 12 },
+          },
+        ]),
+      },
+      engagementResponse: { findMany: jest.fn().mockResolvedValue([{ pulseId: 'pulse' }]) },
+    };
+    const employee = {
+      ...baseAuth,
+      roles: [{ role: 'EMPLOYEE', scope: 'SELF', departmentId: null }],
+    } as never;
+
+    const result = await serviceFor(prisma).list(employee);
+
+    expect(result).toEqual([
+      expect.objectContaining({ id: 'pulse', organizationId: 'org-a', status: 'OPEN', responded: true }),
+    ]);
+    expect(result[0]).not.toHaveProperty('_count');
+  });
+
   it.each([
     ['HR', [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }]],
     ['organization executive', [{ role: 'EXECUTIVE', scope: 'ORGANIZATION', departmentId: null }]],

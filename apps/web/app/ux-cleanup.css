@@ -1,0 +1,405 @@
+html {
+  scroll-behavior: smooth;
+}
+
+section[id] {
+  scroll-margin-top: 104px;
+}
+
+.product-preview.product-story {
+  grid-template-columns: 1fr;
+  min-height: 430px;
+  background: #f4f5f7;
+}
+
+.product-story .preview-canvas {
+  gap: 20px;
+}
+
+.product-story .preview-activity {
+  display: grid;
+  gap: 10px;
+}
+
+.product-story .preview-activity > span {
+  grid-template-columns: auto 100px 1fr;
+  min-height: 68px;
+}
+
+.product-story .preview-activity small {
+  line-height: 1.55;
+}
+
+.public-pricing {
+  background: #f7f8fa;
+}
+
+.public-pricing-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: 36px;
+  padding: 34px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+}
+
+.public-pricing-card > div {
+  display: grid;
+  gap: 8px;
+  max-width: 680px;
+}
+
+.public-pricing-card small {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.public-pricing-card strong {
+  font-size: clamp(34px, 5vw, 54px);
+}
+
+.public-pricing-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.workspace-nav-group + .workspace-nav-group {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+}
+
+.workspace-nav-group .nav-kicker {
+  display: block;
+  margin: 0 12px 7px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.profile-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.profile-section,
+.profile-links > div,
+.report-center {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.profile-section {
+  padding: 22px;
+}
+
+.profile-section header {
+  margin-bottom: 14px;
+}
+
+.profile-section h3,
+.profile-links h3,
+.report-center h3 {
+  margin: 0;
+}
+
+.profile-section header small,
+.profile-links p,
+.report-center header small {
+  color: var(--muted);
+}
+
+.profile-section dl {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.profile-section dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+
+.profile-section dt {
+  color: var(--muted);
+}
+
+.profile-section dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.profile-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.profile-links > div {
+  padding: 22px;
+}
+
+.profile-links button,
+.report-center button {
+  color: var(--tenant-color, var(--blue));
+  font-weight: 750;
+}
+
+.leave-filters {
+  margin: 22px 0 14px;
+}
+
+.attendance-today-total {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.section-list-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  margin: 24px 0 12px;
+}
+
+.section-list-heading small {
+  color: var(--muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.section-list-heading h3 {
+  margin: 4px 0 0;
+}
+
+.report-center {
+  margin: 24px 0;
+  padding: 24px;
+}
+
+.report-center > header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+.report-center .report-dataset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.report-center > header p:not(.panel-kicker) {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.report-dataset {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.report-dataset > header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.report-dataset > header > span {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--tenant-color, var(--blue));
+  background: color-mix(in srgb, var(--tenant-color, var(--blue)) 10%, transparent);
+}
+
+.report-dataset h4,
+.report-dataset p {
+  margin: 0;
+}
+
+.report-dataset h4 {
+  font-size: 1rem;
+}
+
+.report-dataset p {
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.report-meta {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.report-meta > div {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 10px;
+  font-size: 0.78rem;
+}
+
+.report-meta dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.report-meta dd {
+  margin: 0;
+}
+
+.report-measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.report-measures span {
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft, #f7f9fc);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.report-measures b {
+  color: var(--ink);
+}
+
+.report-export {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.employee-analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.employee-analytics-grid > section {
+  min-width: 0;
+}
+
+.employee-analytics-grid .analytics-learning {
+  grid-column: 1 / -1;
+}
+
+.analytics-explanation {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 0 18px;
+}
+
+.analytics-explanation b {
+  color: var(--tenant-color, var(--blue));
+  font-size: 30px;
+}
+
+.analytics-explanation span {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.analytics-progress-list {
+  display: grid;
+  gap: 12px;
+}
+
+.analytics-progress-list > article {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.analytics-progress-list article > div {
+  display: grid;
+  gap: 4px;
+}
+
+.analytics-progress-list small {
+  color: var(--muted);
+}
+
+.analytics-progress-list i {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--raised);
+}
+
+.analytics-progress-list i span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tenant-color, var(--blue));
+}
+
+.analytics-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 16px;
+  color: var(--tenant-color, var(--blue));
+  font-weight: 750;
+}
+
+@media (max-width: 900px) {
+  .profile-section-grid,
+  .profile-links,
+  .report-center .report-dataset-grid,
+  .employee-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .employee-analytics-grid .analytics-learning {
+    grid-column: auto;
+  }
+
+  .public-pricing-card,
+  .report-center > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

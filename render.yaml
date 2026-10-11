@@ -5,13 +5,14 @@ services:
     plan: free
     dockerfilePath: ./infrastructure/Dockerfile.api
     dockerContext: .
-    preDeployCommand: ./node_modules/.bin/prisma migrate deploy
     healthCheckPath: /api/v1/ready
     envVars:
       - key: NODE_ENV
         value: production
       - key: TRUST_PROXY
         value: 'true'
+      - key: SESSION_COOKIE_NAME
+        value: __Host-citisphere_session
       - key: EMAIL_DELIVERY_MODE
         value: embedded
       - key: STORAGE_DRIVER

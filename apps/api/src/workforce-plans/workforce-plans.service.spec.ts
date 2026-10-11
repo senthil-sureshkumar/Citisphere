@@ -49,8 +49,9 @@ describe('WorkforcePlansService', () => {
       workforcePlan,
       auditLog,
       $transaction: jest.fn(
-        async (callback: (transaction: { workforcePlan: typeof workforcePlan; auditLog: typeof auditLog }) => unknown) =>
-          callback({ workforcePlan, auditLog }),
+        async (
+          callback: (transaction: { workforcePlan: typeof workforcePlan; auditLog: typeof auditLog }) => unknown,
+        ) => callback({ workforcePlan, auditLog }),
       ),
     };
   }
@@ -179,12 +180,15 @@ describe('WorkforcePlansService', () => {
     const prisma = prismaMock();
     prisma.workforceScenario.findFirst.mockResolvedValue(null);
     await expect(
-      new WorkforcePlansService(prisma as never, historyMock() as never).create(departmentAuth as never, {
-        name: 'Bypass plan',
-        selectedScenarioId: 'department-b-scenario',
-        planningPeriodStart: '2026-10-01',
-        planningPeriodEnd: '2027-03-31',
-      } as never),
+      new WorkforcePlansService(prisma as never, historyMock() as never).create(
+        departmentAuth as never,
+        {
+          name: 'Bypass plan',
+          selectedScenarioId: 'department-b-scenario',
+          planningPeriodStart: '2026-10-01',
+          planningPeriodEnd: '2027-03-31',
+        } as never,
+      ),
     ).rejects.toThrow('Scenario not found');
     expect(prisma.workforceScenario.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({

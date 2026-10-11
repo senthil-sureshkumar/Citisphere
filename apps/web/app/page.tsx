@@ -3,31 +3,23 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Award,
-  BarChart3,
-  BriefcaseBusiness,
   Building2,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock3,
-  CreditCard,
   Eye,
   EyeOff,
   HeartPulse,
   History,
-  LayoutDashboard,
   LockKeyhole,
   Mail,
   ShieldCheck,
   Sparkles,
   Trash2,
-  TrendingUp,
-  User,
   UserPlus,
   UserSearch,
   UsersRound,
   WalletCards,
-  X,
 } from 'lucide-react';
 import {
   ApiSession,
@@ -41,8 +33,6 @@ import {
   restoreSession,
   storeSession,
 } from './api';
-
-const isDevelopment = process.env.NODE_ENV !== 'production';
 
 const AccessibleWorkspace = dynamic(() => import('./workspace'), {
   loading: () => (
@@ -97,7 +87,7 @@ const modules = [
   {
     name: 'Engagement',
     copy: 'Collect responsible employee feedback and act on meaningful team signals.',
-    features: ['Pulse surveys', 'Privacy thresholds', 'Workload indicators'],
+    features: ['Pulse surveys', 'Privacy thresholds', 'Scoped engagement trends'],
     tone: 'blue',
     icon: HeartPulse,
   },
@@ -121,86 +111,99 @@ function Logo() {
 }
 function ProductPreview({ onOpen }: { onOpen: () => void }) {
   return (
-    <div className="product-preview" aria-label="CitiSphere workforce dashboard preview">
-      <div className="preview-sidebar">
-        <Logo />
-        <span className="preview-profile">MB</span>
-        {[LayoutDashboard, UsersRound, Clock3, Award, BarChart3].map((Icon, index) => (
-          <i key={index} className={index === 0 ? 'active' : ''}>
-            <Icon size={16} />
-          </i>
-        ))}
-      </div>
+    <div className="product-preview product-story" aria-label="CitiSphere product workflow">
       <div className="preview-canvas">
         <header>
           <div>
-            <small>Northstar Labs · People Operations</small>
-            <b>Good morning, Maya</b>
+            <small>One governed workforce record</small>
+            <b>From daily HR work to human decisions</b>
           </div>
           <span>
-            <Sparkles size={15} /> Live workforce signals
+            <ShieldCheck size={15} /> Scope-aware by design
           </span>
         </header>
-        <section className="preview-metrics">
+        <section className="preview-activity">
           {[
-            ['Active workforce', '1,248', '+4.2%'],
-            ['Leave today', '38', '3 pending'],
-            ['Goal momentum', '78%', '+6 pts'],
-          ].map(([label, value, delta], index) => (
-            <article key={label}>
-              <span className={['blue', 'orange', 'green'][index]}>
-                {index === 0 ? <UsersRound size={17} /> : index === 1 ? <Clock3 size={17} /> : <TrendingUp size={17} />}
-              </span>
-              <small>{label}</small>
-              <b>{value}</b>
-              <em>{delta}</em>
-            </article>
+            ['Manage', 'Employee records and operational workflows'],
+            ['Understand', 'Real workforce metrics and explainable evidence'],
+            ['Plan', 'Scenarios, workforce plans and controlled recruitment demand'],
+          ].map(([title, description], index) => (
+            <span key={title}>
+              <i className={['blue', 'green', 'orange'][index]} />
+              <b>{title}</b>
+              <small>{description}</small>
+            </span>
           ))}
         </section>
         <section className="preview-insight">
           <div>
-            <small>Workforce intelligence</small>
-            <b>Team health is improving</b>
-            <p>Goal momentum increased while high-workload indicators declined across Product and Operations.</p>
+            <small>Designed for accountable decisions</small>
+            <b>Evidence stays attached to the workflow</b>
+            <p>CitiSphere presents persisted records and scoped calculations without automated employment decisions.</p>
             <button type="button" onClick={onOpen}>
-              Open insight →
+              Sign in to your workspace →
             </button>
           </div>
-          <div className="preview-chart">
-            {[43, 58, 52, 69, 64, 78, 83].map((height, index) => (
-              <i key={index} style={{ height: `${height}%` }} />
-            ))}
-          </div>
-        </section>
-        <section className="preview-activity">
-          <b>Priority actions</b>
-          {['Approve 3 leave requests', 'Review quarterly goals', 'Payroll ready for validation'].map((item, index) => (
-            <span key={item}>
-              <i className={['orange', 'blue', 'green'][index]} />
-              {item}
-              <small>{index === 0 ? 'Due today' : index === 1 ? '12 updates' : '96% complete'}</small>
-            </span>
-          ))}
         </section>
       </div>
     </div>
   );
 }
-function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo: () => void; onPricing: () => void }) {
+function Marketing({ onLogin }: { onLogin: () => void }) {
+  const [billingPeriod, setBillingPeriod] = useState<'Monthly' | '6 Months' | 'Yearly'>('Monthly');
+  const plans = [
+    {
+      name: 'Team',
+      people: 'Up to 25',
+      prices: { Monthly: '₹499', '6 Months': '₹2,699', Yearly: '₹4,999' },
+      copy: 'Core workforce management for small teams.',
+      features: ['Employee profiles and directory', 'Organization structure', 'Leave management', 'Core reports'],
+    },
+    {
+      name: 'Starter',
+      people: 'Up to 75',
+      prices: { Monthly: '₹999', '6 Months': '₹5,499', Yearly: '₹9,999' },
+      copy: 'Connected people operations for growing organizations.',
+      features: ['Everything in Team', 'Goals and performance', 'Learning and engagement', 'Workforce analytics'],
+    },
+    {
+      name: 'Professional',
+      people: 'Up to 500',
+      prices: { Monthly: '₹2,499', '6 Months': '₹13,499', Yearly: '₹24,999' },
+      copy: 'Workforce intelligence and governed planning for established teams.',
+      features: [
+        'Everything in Starter',
+        'Executive workspace',
+        'Explainable workforce insights',
+        'Scenarios and workforce plans',
+      ],
+    },
+    {
+      name: 'Enterprise',
+      people: '500+ employees',
+      prices: { Monthly: 'Custom', '6 Months': 'Custom', Yearly: 'Contact Sales' },
+      copy: 'Configuration and controls for complex organizations.',
+      features: [
+        'Everything in Professional',
+        'Organization and department scope',
+        'Extended auditability',
+        'Assisted organization setup',
+      ],
+    },
+  ] as const;
   return (
     <main>
       <nav className="site-nav">
         <Logo />
         <div className="nav-links">
+          <a href="#solution">Solution</a>
           <a href="#platform">Platform</a>
-          <a href="#lifecycle">Solutions</a>
-          <a href="#roles">Roles</a>
-          <button onClick={onPricing}>Pricing</button>
+          <a href="#pricing">Pricing</a>
           <a href="#security">Security</a>
         </div>
         <div className="nav-actions">
           <button className="link-button" onClick={onLogin}>
-            Log in
+            Sign In
           </button>
         </div>
       </nav>
@@ -216,8 +219,8 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
             Connect employee records, daily workflows and role-aware workforce insight in one trusted workspace.
           </p>
           <div className="hero-actions">
-            <button className="button" onClick={onDemo}>
-              Launch Demo <span>→</span>
+            <button className="button" onClick={onLogin}>
+              Sign In <span>→</span>
             </button>
             <a className="ghost-button" href="#platform">
               Explore Platform <span>↓</span>
@@ -229,16 +232,16 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
             <span>● Actionable insight</span>
           </div>
         </div>
-        <ProductPreview onOpen={onDemo} />
+        <ProductPreview onOpen={onLogin} />
       </section>
-      <section className="proof">
+      <div className="proof" aria-label="CitiSphere product principles">
         <span>Privacy-first architecture</span>
         <span>Role-based access</span>
-        <span>Real-time signals</span>
+        <span>Current workforce data</span>
         <span>Auditable decisions</span>
-        <span>Enterprise-ready</span>
-      </section>
-      <section id="lifecycle" className="section lifecycle-story">
+        <span>Built for accountable use</span>
+      </div>
+      <section id="solution" className="section lifecycle-story">
         <div>
           <p className="eyebrow">The complete employee lifecycle</p>
           <h2>
@@ -250,14 +253,14 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
         </div>
         <div className="lifecycle-track">
           {[
-            ['Recruit', '38 roles'],
-            ['Onboard', '12 joining'],
-            ['Manage', '1,248 people'],
-            ['Develop', '76% reviews'],
-            ['Reward', '96% payroll'],
-            ['Retain', '68 engagement'],
-            ['Maintain', '98% complete'],
-            ['Offboard', '9 exits'],
+            ['Recruit', 'Controlled hiring workflow'],
+            ['Onboard', 'Coordinated first steps'],
+            ['Manage', 'Governed employee records'],
+            ['Develop', 'Goals and review history'],
+            ['Reward', 'Payroll operations'],
+            ['Understand', 'Scoped workforce evidence'],
+            ['Plan', 'Scenarios and workforce plans'],
+            ['Transition', 'Auditable lifecycle changes'],
           ].map(([name, value], index) => (
             <article key={name}>
               <span>{String(index + 1).padStart(2, '0')}</span>
@@ -297,40 +300,63 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
                   </li>
                 ))}
               </ul>
-              <button onClick={onDemo} aria-label={`Explore ${name} in the demo`}>
-                Explore {name} <span aria-hidden="true">→</span>
+              <button onClick={onLogin} aria-label={`Sign in to access ${name}`}>
+                Open workspace <span aria-hidden="true">→</span>
               </button>
             </article>
           ))}
         </div>
       </section>
-      <section id="roles" className="section roles">
-        <div className="roles-copy">
-          <p className="eyebrow">Three focused experiences</p>
-          <h2>
-            One platform.
-            <br />
-            The right perspective.
-          </h2>
-          <p>
-            Employees manage their journey, HR Managers operate the complete people lifecycle, and executives receive
-            the workforce intelligence permitted by their scope.
+      <section id="pricing" className="section public-pricing">
+        <header className="platform-heading">
+          <div>
+            <p className="eyebrow">Plans built around how teams grow</p>
+            <h2>Core HR for everyone. Intelligence when you need it.</h2>
+          </div>
+          <p className="section-lead">
+            Start with a governed people foundation and add deeper workforce intelligence, planning and scope controls
+            as your organization grows.
           </p>
-          <button className="button" onClick={onDemo}>
-            Choose a demo account
-          </button>
-        </div>
-        <div className="role-stack">
-          {[
-            'Employee · Self-service Workspace',
-            'HR Manager · People Operations Center',
-            'Executive · Strategic Workforce Briefing',
-          ].map((role, i) => (
-            <button key={role} style={{ '--offset': `${i * 15}px` } as React.CSSProperties} onClick={onDemo}>
-              <span>{String(i + 1).padStart(2, '0')}</span>
-              <b>{role}</b>
-              <i>→</i>
+        </header>
+        <div className="billing-toggle" aria-label="Billing period">
+          {(['Monthly', '6 Months', 'Yearly'] as const).map((period) => (
+            <button
+              key={period}
+              type="button"
+              className={billingPeriod === period ? 'active' : ''}
+              onClick={() => setBillingPeriod(period)}
+            >
+              {period}
+              {period === 'Yearly' && <span>Best value</span>}
             </button>
+          ))}
+        </div>
+        <div className="pricing-grid four-plans landing-pricing-grid">
+          {plans.map((plan) => (
+            <article key={plan.name} className={plan.name === 'Professional' ? 'featured' : ''}>
+              {plan.name === 'Professional' && <em>Most popular</em>}
+              <span className="plan-icon">
+                <Building2 size={21} />
+              </span>
+              <h3>{plan.name}</h3>
+              <small className="plan-people">{plan.people}</small>
+              <p>{plan.copy}</p>
+              <strong>
+                {plan.prices[billingPeriod]}
+                {plan.name !== 'Enterprise' && <small> total</small>}
+              </strong>
+              <span className="plan-period">{billingPeriod} billing</span>
+              <ul>
+                {plan.features.map((feature) => (
+                  <li key={feature}>
+                    <Check size={15} /> {feature}
+                  </li>
+                ))}
+              </ul>
+              <button className={plan.name === 'Professional' ? 'button' : 'secondary-action'} onClick={onLogin}>
+                Sign in to CitiSphere
+              </button>
+            </article>
           ))}
         </div>
       </section>
@@ -364,25 +390,6 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
           </article>
         </div>
       </section>
-      <section id="demo" className="cta">
-        <p className="eyebrow">Access CitiSphere</p>
-        <h2>Continue to your company workspace.</h2>
-        <p className="cta-copy">
-          Existing customers can use their account. The Northstar Labs demo shows the complete Professional experience
-          with realistic sample data.
-        </p>
-        <div>
-          <button className="button" onClick={onLogin}>
-            Log in to CitiSphere
-          </button>
-          <button className="ghost-button demo-entry" onClick={onDemo}>
-            Open company demo →
-          </button>
-          <button className="ghost-button demo-entry" onClick={onPricing}>
-            View plans →
-          </button>
-        </div>
-      </section>
       <footer>
         <Logo />
         <p>Workforce intelligence for better decisions.</p>
@@ -394,29 +401,21 @@ function Marketing({ onLogin, onDemo, onPricing }: { onLogin: () => void; onDemo
 function Login({
   onBack,
   onEnter,
-  onDemo,
   onPlatform,
 }: {
   onBack: () => void;
   onEnter: (role: string, persona: string, session: ApiSession) => void;
-  onDemo: () => void;
   onPlatform: () => void;
 }) {
-  const [organizationSlug, setOrganizationSlug] = useState(isDevelopment ? 'northstar-labs' : '');
-  const [email, setEmail] = useState(isDevelopment ? 'maya@northstar.local' : '');
-  const [password, setPassword] = useState(isDevelopment ? 'CitiSphere2026!' : '');
+  const [organizationSlug, setOrganizationSlug] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [challenge, setChallenge] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  useEffect(() => {
-    document.body.dataset.citisphereEnvironment = isDevelopment ? 'development' : 'production';
-    return () => {
-      delete document.body.dataset.citisphereEnvironment;
-    };
-  }, []);
   useEffect(() => {
     const saved = window.localStorage.getItem('citisphere-remembered-email');
     const savedOrganization = window.localStorage.getItem('citisphere-organization-slug');
@@ -656,22 +655,9 @@ function Login({
               </div>
             )}
             <button className="button sign-in" disabled={loading}>
-              {loading ? 'Logging in…' : 'Log in securely →'}
+              {loading ? 'Signing in…' : 'Sign in →'}
             </button>
           </form>
-          {isDevelopment && (
-            <div className="development-credential">
-              <ShieldCheck size={18} />
-              <div>
-                <b>Northstar development access</b>
-                <span>northstar-labs · maya@northstar.local · CitiSphere2026!</span>
-              </div>
-            </div>
-          )}
-          <div className="signin-demo-link">
-            <span>Want to explore without logging in?</span>
-            <button onClick={onDemo}>Choose a demo account</button>
-          </div>
           <button className="platform-admin-entry" onClick={onPlatform}>
             CitiSphere platform administration
           </button>
@@ -680,578 +666,6 @@ function Login({
     </main>
   );
 }
-function DemoLogin({
-  onBack,
-  onEnter,
-}: {
-  onBack: () => void;
-  onEnter: (role: string, persona: string, session: ApiSession | null) => void;
-}) {
-  const [role, setRole] = useState('HR');
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const accounts = [
-    {
-      role: 'Employee',
-      persona: 'Employee',
-      name: 'Olivia Carter',
-      title: 'Product Designer',
-      scope: 'Personal records and self-service',
-      email: 'olivia@northstar.local',
-      icon: User,
-      tone: 'blue',
-    },
-    {
-      role: 'HR',
-      persona: 'HR',
-      name: 'Maya Bennett',
-      title: 'People Operations',
-      scope: 'Organization-wide people operations',
-      email: 'maya@northstar.local',
-      icon: UsersRound,
-      tone: 'green',
-    },
-    {
-      role: 'Executive',
-      persona: 'Department Head',
-      name: 'Aaron Patel',
-      title: 'Engineering department head',
-      scope: 'Engineering employees only',
-      email: 'aaron@northstar.local',
-      icon: BriefcaseBusiness,
-      tone: 'orange',
-    },
-  ];
-  const selected = accounts.find((account) => account.role === role)!;
-  const email = selected.email;
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-    try {
-      const session = await apiLogin(email, 'CitiSphere2026!', 'northstar-labs');
-      if ('mfaRequired' in session)
-        throw new Error('This demo account requires email verification. Use the standard login form.');
-      storeSession(session);
-      onEnter(role, selected.persona, session);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : 'Demo authentication failed.';
-      setMessage(`Unable to open the connected demo: ${reason}`);
-      setLoading(false);
-    }
-  }
-  return (
-    <main className="demo-access-view">
-      <header className="demo-access-top">
-        <button onClick={onBack}>← Back to homepage</button>
-        <Logo />
-        <span>
-          <ShieldCheck size={16} /> Safe sample workspace
-        </span>
-      </header>
-      <section className="demo-access-shell">
-        <div className="demo-access-intro">
-          <span className="tenant-seal">
-            <Building2 size={22} />
-          </span>
-          <p className="eyebrow">Northstar Labs · Connected demo</p>
-          <h1>
-            Choose a workspace.
-            <br />
-            <span>Use real workflows.</span>
-          </h1>
-          <p>
-            Explore connected workflows through the permissions assigned to an employee, HR Manager or department
-            executive.
-          </p>
-          <div className="demo-trust-row">
-            <span>
-              <CheckCircle2 size={16} /> Real workflows
-            </span>
-            <span>
-              <ShieldCheck size={16} /> Role-aware access
-            </span>
-            <span>
-              <Sparkles size={16} /> Fictional company data
-            </span>
-          </div>
-        </div>
-        <form className="demo-access-card" onSubmit={submit}>
-          <div className="demo-card-heading">
-            <div>
-              <small>COMPANY DEMO ACCESS</small>
-              <h2>Select your account</h2>
-              <p>Choose a fictional account to explore role permissions and connected workflows.</p>
-            </div>
-            <div className="tenant-badge">
-              <Building2 size={17} />
-              <span>
-                <b>Northstar Labs</b>
-                <small>Sample workspace</small>
-              </span>
-            </div>
-          </div>
-          <div className="demo-account-grid" role="radiogroup" aria-label="Demo accounts">
-            {accounts.map((account) => {
-              const Icon = account.icon;
-              const label = account.role === 'HR' ? 'HR Manager' : account.role;
-              return (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={role === account.role}
-                  key={account.role}
-                  className={`demo-account ${account.tone} ${role === account.role ? 'selected' : ''}`}
-                  onClick={() => setRole(account.role)}
-                >
-                  <span>
-                    <Icon size={21} />
-                  </span>
-                  <div>
-                    <b>{label}</b>
-                    <strong>{account.name}</strong>
-                    <small>{account.title}</small>
-                    <em>{account.scope}</em>
-                  </div>
-                  {role === account.role && <CheckCircle2 size={19} />}
-                </button>
-              );
-            })}
-          </div>
-          <div className="demo-selected-account">
-            <span>
-              <Mail size={17} />
-            </span>
-            <div>
-              <small>Selected demo account</small>
-              <b>{email}</b>
-            </div>
-            <em>Ready</em>
-          </div>
-          {message && (
-            <div className="demo-api-message" role="status">
-              {message}
-            </div>
-          )}
-          <button className="button sign-in" disabled={loading}>
-            {loading ? 'Connecting securely…' : `Enter ${role === 'HR' ? 'HR Manager' : role} workspace →`}
-          </button>
-          <footer>
-            <ShieldCheck size={16} /> Uses fictional records created exclusively for this demonstration.
-          </footer>
-        </form>
-      </section>
-    </main>
-  );
-}
-function PricingPage({ onBack, onDemo }: { onBack: () => void; onDemo: () => void }) {
-  const [period, setPeriod] = useState<'Monthly' | '6 Months' | 'Yearly'>('Monthly');
-  const [selected, setSelected] = useState('Professional');
-  const [checkout, setCheckout] = useState(false);
-  const [paid, setPaid] = useState(false);
-  const [expanded, setExpanded] = useState('Core HR & Workforce');
-  const plans = [
-    {
-      name: 'Team',
-      people: 'Up to 25',
-      prices: { Monthly: '₹499', '6 Months': '₹2,699', Yearly: '₹4,999' },
-      copy: 'Core workforce management for very small teams.',
-      features: [
-        'Employee profiles and directory',
-        'Organization structure',
-        'Leave management',
-        'Basic HR dashboard and reports',
-      ],
-    },
-    {
-      name: 'Starter',
-      people: 'Up to 75',
-      prices: { Monthly: '₹999', '6 Months': '₹5,499', Yearly: '₹9,999' },
-      copy: 'The complete people-management layer for growing organizations.',
-      features: ['Everything in Team', 'Goals and performance', 'Engagement and workload', 'Basic workforce analytics'],
-    },
-    {
-      name: 'Professional',
-      people: 'Up to 500',
-      prices: { Monthly: '₹2,499', '6 Months': '₹13,499', Yearly: '₹24,999' },
-      copy: 'The real CitiSphere intelligence experience.',
-      features: [
-        'Everything in Starter',
-        'Executive and organization dashboards',
-        'Advanced analytics and insights',
-        'Audit logs and scope controls',
-      ],
-    },
-    {
-      name: 'Enterprise',
-      people: '500+ employees',
-      prices: { Monthly: 'Custom', '6 Months': 'Custom', Yearly: 'Contact Sales' },
-      copy: 'Configuration, controls and support for complex organizations.',
-      features: [
-        'Everything in Professional',
-        'Custom reports and organization setup',
-        'Extended audit history',
-        'Assisted onboarding and integrations',
-      ],
-    },
-  ];
-  const comparison: [string, [string, string, string, string, string][]][] = [
-    [
-      'Core HR & Workforce',
-      [
-        ['Employee Profiles', '✓', '✓', '✓', '✓'],
-        ['Employee Directory', '✓', '✓', '✓', '✓'],
-        ['Department Management', '✓', '✓', '✓', '✓'],
-        ['Team Management', '✓', '✓', '✓', '✓'],
-        ['Organization Hierarchy', '✓', '✓', '✓', '✓'],
-        ['Employee Status Management', '✓', '✓', '✓', '✓'],
-        ['Reporting Manager Structure', '✓', '✓', '✓', '✓'],
-      ],
-    ],
-    [
-      'Leave Management',
-      [
-        ['Leave Requests', '✓', '✓', '✓', '✓'],
-        ['Leave Approval / Rejection', '✓', '✓', '✓', '✓'],
-        ['Leave Balance', '✓', '✓', '✓', '✓'],
-        ['Leave History', '✓', '✓', '✓', '✓'],
-        ['Leave Analytics', '—', 'Basic', '✓', '✓'],
-        ['Department Leave Trends', '—', '—', '✓', '✓'],
-      ],
-    ],
-    [
-      'Goals & Performance',
-      [
-        ['Employee Goals', '—', '✓', '✓', '✓'],
-        ['Goal Progress Tracking', '—', '✓', '✓', '✓'],
-        ['Goal Status & Priority', '—', '✓', '✓', '✓'],
-        ['Performance Records', '—', '✓', '✓', '✓'],
-        ['Performance Dashboard', '—', 'Basic', '✓', '✓'],
-        ['Performance Trends', '—', '—', '✓', '✓'],
-        ['Department Comparison', '—', '—', '✓', '✓'],
-      ],
-    ],
-    [
-      'Engagement',
-      [
-        ['Engagement Tracking', '—', '✓', '✓', '✓'],
-        ['Engagement Score', '—', '✓', '✓', '✓'],
-        ['Participation Tracking', '—', '✓', '✓', '✓'],
-        ['Engagement Trends', '—', '—', '✓', '✓'],
-        ['Department Comparison', '—', '—', '✓', '✓'],
-      ],
-    ],
-    [
-      'Workload',
-      [
-        ['Workload Tracking', '—', '✓', '✓', '✓'],
-        ['Low / Moderate / High Indicators', '—', '✓', '✓', '✓'],
-        ['Workload Dashboard', '—', 'Basic', '✓', '✓'],
-        ['Workload Trends', '—', '—', '✓', '✓'],
-        ['Department Workload Comparison', '—', '—', '✓', '✓'],
-        ['High Workload Indicators', '—', '—', '✓', '✓'],
-      ],
-    ],
-    [
-      'Workforce Intelligence',
-      [
-        ['Workforce Overview', 'Basic', '✓', '✓', '✓'],
-        ['Workforce KPIs', 'Basic', 'Basic', '✓', '✓'],
-        ['Productivity Analytics', '—', 'Basic', '✓', '✓'],
-        ['Performance Analytics', '—', 'Basic', '✓', '✓'],
-        ['Engagement Analytics', '—', '—', '✓', '✓'],
-        ['Workload Analytics', '—', '—', '✓', '✓'],
-        ['Leave Analytics', '—', 'Basic', '✓', '✓'],
-        ['Period-over-Period Trends', '—', '—', '✓', '✓'],
-        ['Department Analytics', '—', 'Basic', '✓', '✓'],
-        ['Team Analytics', '—', '—', '✓', '✓'],
-        ['Department Comparisons', '—', '—', '✓', '✓'],
-        ['Workforce Insights', '—', '—', '✓', '✓'],
-        ['Rule-Based Indicators', '—', '—', '✓', '✓'],
-      ],
-    ],
-    [
-      'Dashboards',
-      [
-        ['Employee Dashboard', '✓', '✓', '✓', '✓'],
-        ['HR Manager Dashboard', 'Basic', '✓', '✓', '✓'],
-        ['Executive Dashboard', '—', '—', '✓', '✓'],
-        ['Department Dashboard', '—', 'Basic', '✓', '✓'],
-        ['Organization-Wide Dashboard', '—', '—', '✓', '✓'],
-        ['Interactive Dashboard Filters', '—', 'Basic', '✓', '✓'],
-      ],
-    ],
-    [
-      'Reporting',
-      [
-        ['Basic Reports', '✓', '✓', '✓', '✓'],
-        ['Employee Reports', '✓', '✓', '✓', '✓'],
-        ['Leave Reports', '✓', '✓', '✓', '✓'],
-        ['Performance Reports', '—', '✓', '✓', '✓'],
-        ['Engagement Reports', '—', '—', '✓', '✓'],
-        ['Workload Reports', '—', '—', '✓', '✓'],
-        ['Workforce Reports', '—', 'Basic', '✓', '✓'],
-        ['Advanced Reports', '—', '—', '✓', '✓'],
-        ['Custom Reports', '—', '—', '—', '✓'],
-      ],
-    ],
-    [
-      'Access & Security',
-      [
-        ['Employee Access', '✓', '✓', '✓', '✓'],
-        ['HR Manager Access', '✓', '✓', '✓', '✓'],
-        ['Role-Based Access Control', '✓', '✓', '✓', '✓'],
-        ['Department Scope', '—', '✓', '✓', '✓'],
-        ['Organization Scope', '—', '—', '✓', '✓'],
-        ['Advanced Role + Scope Controls', '—', '—', '✓', '✓'],
-        ['Audit Logs', '—', 'Basic', '✓', '✓'],
-        ['Extended Audit History', '—', '—', '—', '✓'],
-      ],
-    ],
-    [
-      'System Features',
-      [
-        ['Notifications', '✓', '✓', '✓', '✓'],
-        ['Global Search', 'Basic', '✓', '✓', '✓'],
-        ['Profile Management', '✓', '✓', '✓', '✓'],
-        ['Settings', '✓', '✓', '✓', '✓'],
-        ['Responsive Web Application', '✓', '✓', '✓', '✓'],
-      ],
-    ],
-    [
-      'Enterprise Capabilities',
-      [
-        ['500+ Employee Support', '—', '—', '—', '✓'],
-        ['Enterprise Configuration', '—', '—', '—', '✓'],
-        ['Custom Organization Setup', '—', '—', '—', '✓'],
-        ['Priority Support', '—', '—', '—', '✓'],
-        ['Assisted Onboarding', '—', '—', '—', '✓'],
-        ['Future Enterprise Integrations', '—', '—', '—', '✓'],
-      ],
-    ],
-  ];
-  function choose(name: string) {
-    setSelected(name);
-    setPaid(false);
-    setCheckout(true);
-  }
-  const selectedPlan = plans.find((plan) => plan.name === selected)!;
-  return (
-    <main className="pricing-page">
-      <nav className="site-nav">
-        <Logo />
-        <div className="pricing-nav-actions">
-          <button onClick={() => document.getElementById('comparison')?.scrollIntoView({ behavior: 'smooth' })}>
-            Compare features
-          </button>
-          <button className="link-button" onClick={onBack}>
-            Back to homepage
-          </button>
-        </div>
-      </nav>
-      <section className="pricing-hero">
-        <p className="eyebrow">Plans built around how teams grow</p>
-        <h1>
-          Core HR for everyone.
-          <br />
-          Intelligence when you need it.
-        </h1>
-        <p>
-          Basic authorization and essential people operations are included from the start. Higher plans add deeper
-          analytics, reporting, scope control and scale.
-        </p>
-        <div className="billing-toggle" aria-label="Billing period">
-          {(['Monthly', '6 Months', 'Yearly'] as const).map((item) => (
-            <button key={item} className={period === item ? 'active' : ''} onClick={() => setPeriod(item)}>
-              {item}
-              {item === 'Yearly' && <span>Best value</span>}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="pricing-grid four-plans">
-        {plans.map((plan) => (
-          <article key={plan.name} className={plan.name === 'Professional' ? 'featured' : ''}>
-            {plan.name === 'Professional' && <em>Most popular</em>}
-            <span className="plan-icon">
-              {plan.name === 'Enterprise' ? <Building2 size={22} /> : <CreditCard size={22} />}
-            </span>
-            <h2>{plan.name}</h2>
-            <small className="plan-people">{plan.people}</small>
-            <p>{plan.copy}</p>
-            <strong>
-              {plan.prices[period]}
-              <small>{plan.name === 'Enterprise' ? '' : ' total'}</small>
-            </strong>
-            <span className="plan-period">{period} billing</span>
-            <ul>
-              {plan.features.map((feature) => (
-                <li key={feature}>
-                  <Check size={16} />
-                  {feature}
-                </li>
-              ))}
-            </ul>
-            <button
-              className={plan.name === 'Professional' ? 'button' : 'ghost-action'}
-              onClick={() => choose(plan.name)}
-            >
-              {plan.name === 'Enterprise' ? 'Contact sales' : `Choose ${plan.name}`}
-            </button>
-          </article>
-        ))}
-      </section>
-      <section id="comparison" className="plan-comparison">
-        <div className="comparison-heading">
-          <p className="eyebrow">Full feature comparison</p>
-          <h2>Know exactly what every plan includes.</h2>
-          <p>
-            Open any category to compare capabilities. Every listed capability is represented in the Northstar Labs demo
-            workspace.
-          </p>
-        </div>
-        <div className="comparison-table">
-          <header>
-            <b>Capability</b>
-            {plans.map((plan) => (
-              <strong key={plan.name}>{plan.name}</strong>
-            ))}
-          </header>
-          {comparison.map(([category, features]) => (
-            <section key={category} className={expanded === category ? 'open' : ''}>
-              <button
-                onClick={() => setExpanded(expanded === category ? '' : category)}
-                aria-expanded={expanded === category}
-              >
-                <b>{category}</b>
-                <span>{features.length} features</span>
-                <ChevronDown size={18} />
-              </button>
-              {expanded === category && (
-                <div>
-                  {features.map(([feature, ...values]) => (
-                    <article key={feature}>
-                      <span>{feature}</span>
-                      {values.map((value, index) => (
-                        <em
-                          key={`${feature}-${index}`}
-                          className={value === '✓' ? 'included' : value === '—' ? 'excluded' : 'basic'}
-                        >
-                          {value === '✓' ? <Check size={16} /> : value}
-                        </em>
-                      ))}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-          ))}
-        </div>
-      </section>
-      <section className="pricing-demo">
-        <div>
-          <p className="eyebrow">Professional plan demo</p>
-          <h2>Explore Northstar Labs</h2>
-          <p>
-            See Employee, HR Manager, CEO, CFO, CTO and Department Head experiences using the connected Professional
-            feature set.
-          </p>
-        </div>
-        <button className="button" onClick={onDemo}>
-          Open company demo →
-        </button>
-      </section>
-      {checkout && (
-        <div
-          className="checkout-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setCheckout(false);
-          }}
-        >
-          <section className="checkout-panel" role="dialog" aria-modal="true" aria-label="Subscription checkout">
-            <header>
-              <div>
-                <p className="eyebrow">CitiSphere subscription</p>
-                <h2>{paid ? 'Request received' : `${selected} plan`}</h2>
-              </div>
-              <button aria-label="Close checkout" onClick={() => setCheckout(false)}>
-                <X size={21} />
-              </button>
-            </header>
-            {paid ? (
-              <div className="payment-success">
-                <span>
-                  <Check size={28} />
-                </span>
-                <h3>{selected === 'Enterprise' ? 'Sales consultation requested' : 'Workspace setup is ready'}</h3>
-                <p>
-                  No charge was made. Your plan selection has been recorded for this evaluation environment; account
-                  provisioning and billing remain disabled until the commercial release.
-                </p>
-                <button className="button" onClick={onDemo}>
-                  Explore the Northstar Labs demo
-                </button>
-              </div>
-            ) : (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setPaid(true);
-                }}
-              >
-                <div className="order-summary">
-                  <Building2 size={20} />
-                  <div>
-                    <b>
-                      {selected} · {period}
-                    </b>
-                    <small>
-                      {selectedPlan.people} · {selectedPlan.prices[period]}
-                    </small>
-                  </div>
-                </div>
-                <label>
-                  Company name
-                  <input defaultValue="Northstar Labs" required />
-                </label>
-                <label>
-                  Work email
-                  <input type="email" defaultValue="admin@northstar.local" required />
-                </label>
-                {selected !== 'Enterprise' && (
-                  <>
-                    <label>
-                      Card number
-                      <input inputMode="numeric" defaultValue="4242 4242 4242 4242" required />
-                    </label>
-                    <div className="payment-row">
-                      <label>
-                        Expiry
-                        <input defaultValue="12/30" required />
-                      </label>
-                      <label>
-                        CVC
-                        <input inputMode="numeric" defaultValue="123" required />
-                      </label>
-                    </div>
-                  </>
-                )}
-                <p className="payment-note">
-                  <ShieldCheck size={16} /> Evaluation only. Payment details are not submitted or stored.
-                </p>
-                <button className="button">
-                  {selected === 'Enterprise' ? 'Request sales consultation →' : 'Start workspace setup →'}
-                </button>
-              </form>
-            )}
-          </section>
-        </div>
-      )}
-    </main>
-  );
-}
-
 function AccountAccessPage({
   mode,
   token,
@@ -1398,8 +812,8 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
   const [token, setToken] = useState(() =>
     typeof window === 'undefined' ? '' : window.sessionStorage.getItem('citisphere-platform-token') || '',
   );
-  const [email, setEmail] = useState(isDevelopment ? 'owner@citisphere.local' : '');
-  const [password, setPassword] = useState(isDevelopment ? 'CitiSphereAdmin2026!' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [organizations, setOrganizations] = useState<PlatformOrganization[]>([]);
   const [message, setMessage] = useState('');
   const [createdLink, setCreatedLink] = useState('');
@@ -1747,9 +1161,7 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
 }
 
 export default function Home() {
-  const [view, setView] = useState<
-    'home' | 'login' | 'demo' | 'pricing' | 'workspace' | 'platform' | 'activate' | 'reset'
-  >('home');
+  const [view, setView] = useState<'home' | 'login' | 'workspace' | 'platform' | 'activate' | 'reset'>('home');
   const [role, setRole] = useState('HR');
   const [persona, setPersona] = useState('CEO');
   const [session, setSession] = useState<ApiSession | null>(() =>
@@ -1763,7 +1175,8 @@ export default function Home() {
     function restore() {
       const parts = window.location.hash.split('/');
       if (parts[0] === '#pricing') {
-        setView('pricing');
+        setView('home');
+        window.setTimeout(() => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' }), 0);
         return;
       }
       if (parts[0] === '#activate' && parts[1]) {
@@ -1790,8 +1203,8 @@ export default function Home() {
       window.removeEventListener('popstate', restore);
     };
   }, []);
-  function enterWorkspace(nextRole: string, nextPersona: string, nextSession: ApiSession | null) {
-    const defaultView = nextRole === 'Employee' ? 'Home' : 'Overview';
+  function enterWorkspace(nextRole: string, nextPersona: string, nextSession: ApiSession) {
+    const defaultView = nextRole === 'Employee' ? 'Home' : nextRole === 'HR' ? 'HR Overview' : 'Executive Overview';
     const personaPath = nextRole === 'Executive' ? `/${encodeURIComponent(nextPersona)}` : '';
     window.history.pushState(
       { view: defaultView },
@@ -1809,16 +1222,7 @@ export default function Home() {
     setView('home');
   }
   if (view === 'login')
-    return (
-      <Login
-        onBack={() => setView('home')}
-        onEnter={enterWorkspace}
-        onDemo={() => setView('demo')}
-        onPlatform={() => setView('platform')}
-      />
-    );
-  if (view === 'demo') return <DemoLogin onBack={() => setView('home')} onEnter={enterWorkspace} />;
-  if (view === 'pricing') return <PricingPage onBack={returnHome} onDemo={() => setView('demo')} />;
+    return <Login onBack={() => setView('home')} onEnter={enterWorkspace} onPlatform={() => setView('platform')} />;
   if (view === 'workspace' && session)
     return (
       <AccessibleWorkspace
@@ -1830,14 +1234,7 @@ export default function Home() {
       />
     );
   if (view === 'workspace')
-    return (
-      <Login
-        onBack={() => setView('home')}
-        onEnter={enterWorkspace}
-        onDemo={() => setView('demo')}
-        onPlatform={() => setView('platform')}
-      />
-    );
+    return <Login onBack={() => setView('home')} onEnter={enterWorkspace} onPlatform={() => setView('platform')} />;
   if (view === 'platform') return <PlatformAdminPage onBack={() => setView('login')} />;
   if (view === 'activate' || view === 'reset')
     return (
@@ -1850,18 +1247,5 @@ export default function Home() {
         }}
       />
     );
-  return (
-    <Marketing
-      onLogin={() => setView('login')}
-      onDemo={() => setView('demo')}
-      onPricing={() => {
-        window.history.pushState(
-          { view: 'pricing' },
-          '',
-          `${window.location.pathname}${window.location.search}#pricing`,
-        );
-        setView('pricing');
-      }}
-    />
-  );
+  return <Marketing onLogin={() => setView('login')} />;
 }

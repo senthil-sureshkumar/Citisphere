@@ -2229,7 +2229,6 @@
   background: var(--surface);
 }
 .login-panel,
-.demo-access-card,
 .platform-login,
 .company-create-card,
 .company-list-card {
@@ -2598,7 +2597,6 @@ body {
 .role-stack button,
 .security-points article,
 .login-panel,
-.demo-access-card,
 .platform-login,
 .company-create-card,
 .company-list-card {
@@ -2707,7 +2705,6 @@ textarea {
   max-width: 100%;
 }
 .auth-message,
-.demo-api-message,
 .preview-module-notice {
   overflow-wrap: anywhere;
 }
@@ -3048,7 +3045,6 @@ textarea {
     justify-content: center;
   }
   .login-panel,
-  .demo-access-card,
   .platform-login,
   .company-create-card,
   .company-list-card {
@@ -3058,22 +3054,6 @@ textarea {
     margin: 8px !important;
     min-height: calc(100dvh - 16px) !important;
     padding: 76px 20px 28px !important;
-  }
-  .demo-access-view {
-    padding-inline: 0 !important;
-  }
-  .demo-access-top {
-    padding-inline: 14px;
-  }
-  .demo-access-shell {
-    padding: 18px 14px !important;
-    gap: 24px !important;
-  }
-  .demo-access-intro h1 {
-    font-size: clamp(2.75rem, 13vw, 3.7rem) !important;
-  }
-  .demo-access-card {
-    padding: 20px 16px !important;
   }
   .platform-admin-page.platform-console {
     padding: 14px 10px !important;

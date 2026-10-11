@@ -40,7 +40,7 @@ Push only an intentional checkpoint commit whose CI checks pass. Never commit an
 4. Set `WEB_ORIGIN` initially to the intended Vercel HTTPS production URL.
 5. For Supabase Storage set `S3_FORCE_PATH_STYLE=true` and `S3_SERVER_SIDE_ENCRYPTION=none`.
 6. For email set `EMAIL_DELIVERY_MODE=embedded` and the Brevo SMTP values from step 3.
-7. Deploy the API. The Blueprint runs `prisma migrate deploy`; it never runs seed data.
+7. Deploy the API. The API container runs `prisma migrate deploy` before NestJS starts; it never runs seed data. A failed migration stops the container.
 8. Verify `https://<render-service>.onrender.com/api/v1/ready` returns ready/ok.
 
 Render Free sleeps after inactivity and can take about a minute to wake. Email outbox work is processed while the API is active; a user action that creates an email also wakes the API. This topology is appropriate for low-traffic demonstration use, not an uptime-sensitive commercial HR system.
