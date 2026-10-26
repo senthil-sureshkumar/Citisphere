@@ -260,66 +260,77 @@ export function PayrollPage({ role }: { role: RoleName }) {
         </article>
       </div>
       {role === 'HR' && (
-        <form className="live-form india-payroll-form" onSubmit={create}>
-          <label>
-            Employee
-            <select name="employeeId" required defaultValue="">
-              <option value="" disabled>
-                Select employee
-              </option>
-              {people
-                .filter((person) => person.status === 'ACTIVE')
-                .map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.firstName} {person.lastName} · {person.employeeNumber}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Period start
-            <PearlDateInput name="periodStart" ariaLabel="Choose payroll period start" required />
-          </label>
-          <label>
-            Period end
-            <PearlDateInput name="periodEnd" ariaLabel="Choose payroll period end" required />
-          </label>
-          <label>
-            Pay date
-            <PearlDateInput name="payDate" ariaLabel="Choose pay date" required />
-          </label>
-          <label>
-            Basic pay
-            <input name="basePay" type="number" min="0" step="0.01" required />
-          </label>
-          <label>
-            HRA
-            <input name="hra" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Special allowance
-            <input name="specialAllowance" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Bonus / incentive
-            <input name="bonus" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Loss of pay
-            <input name="lossOfPay" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Professional tax
-            <input name="professionalTax" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Estimated TDS
-            <input name="tds" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <button className="button small" disabled={pending !== null}>
-            {pending === 'create' ? 'Creating preview…' : 'Create payroll preview'}
-          </button>
-        </form>
+        <details className="ui-disclosure operation-create-disclosure">
+          <summary>
+            <span>
+              <FileText size={18} />
+            </span>
+            <span>
+              <b>Create payroll preview</b>
+              <small>Open the controlled input only when preparing a new payroll run.</small>
+            </span>
+          </summary>
+          <form className="live-form india-payroll-form" onSubmit={create}>
+            <label>
+              Employee
+              <select name="employeeId" required defaultValue="">
+                <option value="" disabled>
+                  Select employee
+                </option>
+                {people
+                  .filter((person) => person.status === 'ACTIVE')
+                  .map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.firstName} {person.lastName} · {person.employeeNumber}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Period start
+              <PearlDateInput name="periodStart" ariaLabel="Choose payroll period start" required />
+            </label>
+            <label>
+              Period end
+              <PearlDateInput name="periodEnd" ariaLabel="Choose payroll period end" required />
+            </label>
+            <label>
+              Pay date
+              <PearlDateInput name="payDate" ariaLabel="Choose pay date" required />
+            </label>
+            <label>
+              Basic pay
+              <input name="basePay" type="number" min="0" step="0.01" required />
+            </label>
+            <label>
+              HRA
+              <input name="hra" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Special allowance
+              <input name="specialAllowance" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Bonus / incentive
+              <input name="bonus" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Loss of pay
+              <input name="lossOfPay" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Professional tax
+              <input name="professionalTax" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Estimated TDS
+              <input name="tds" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <button className="button small" disabled={pending !== null}>
+              {pending === 'create' ? 'Creating preview…' : 'Create payroll preview'}
+            </button>
+          </form>
+        </details>
       )}
       <div className="live-card-grid payroll-cards">
         {runs.map((run) => {

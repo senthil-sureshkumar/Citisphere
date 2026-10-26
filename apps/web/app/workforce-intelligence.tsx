@@ -581,7 +581,7 @@ export function WorkforceIntelligencePage({
           </header>
           <div>
             {explainable.insights.map((insight, index) => (
-              <article className="explainable-card" key={insight.id}>
+              <article className={`explainable-card is-${insight.status.toLowerCase()}`} key={insight.id}>
                 <span className="explainable-index">{String(index + 1).padStart(2, '0')}</span>
                 <div className="explainable-card-body">
                   <div className="explainable-card-heading">

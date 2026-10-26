@@ -106,37 +106,6 @@ export function BenefitsPage({ role }: { role: RoleName }) {
         copy="Manage real plan contributions and auditable employee enrollments within the company workspace."
       />
       <Notice text={message} />
-      {role === 'HR' && (
-        <form className="live-form live-form-grid" onSubmit={create}>
-          <label>
-            Plan code
-            <input name="code" placeholder="HEALTH_PLUS" required />
-          </label>
-          <label>
-            Plan name
-            <input name="name" required />
-          </label>
-          <label>
-            Provider
-            <input name="provider" required />
-          </label>
-          <label>
-            Employee contribution
-            <input name="employeeContribution" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label>
-            Employer contribution
-            <input name="employerContribution" type="number" min="0" step="0.01" defaultValue="0" required />
-          </label>
-          <label className="wide-field">
-            Description
-            <textarea name="description" required minLength={10} />
-          </label>
-          <button className="button small" disabled={pending !== null}>
-            <Gift size={16} /> {pending === 'create' ? 'Creating…' : 'Create benefit plan'}
-          </button>
-        </form>
-      )}
       <div className="live-card-grid">
         {plans.map((plan) => (
           <article key={plan.id}>
@@ -190,6 +159,40 @@ export function BenefitsPage({ role }: { role: RoleName }) {
         ))}
       </div>
       {!plans.length && <Empty label="No benefit plans available" />}
+      {role === 'HR' && (
+        <details className="ui-disclosure operation-create-disclosure">
+          <summary>Add benefit plan</summary>
+          <form className="live-form live-form-grid" onSubmit={create}>
+            <label>
+              Plan code
+              <input name="code" placeholder="HEALTH_PLUS" required />
+            </label>
+            <label>
+              Plan name
+              <input name="name" required />
+            </label>
+            <label>
+              Provider
+              <input name="provider" required />
+            </label>
+            <label>
+              Employee contribution
+              <input name="employeeContribution" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label>
+              Employer contribution
+              <input name="employerContribution" type="number" min="0" step="0.01" defaultValue="0" required />
+            </label>
+            <label className="wide-field">
+              Description
+              <textarea name="description" required minLength={10} />
+            </label>
+            <button className="button small" disabled={pending !== null}>
+              <Gift size={16} /> {pending === 'create' ? 'Creating…' : 'Create benefit plan'}
+            </button>
+          </form>
+        </details>
+      )}
     </section>
   );
 }

@@ -256,16 +256,25 @@ export function EmployeeGrowthPage({ view }: { view: string }) {
         )}
         <div className="employee-review-list">
           {sortedReviews.map((review) => (
-            <button key={review.id} type="button" onClick={() => setSelectedReview(review)}>
+            <button
+              key={review.id}
+              className="employee-review-row"
+              type="button"
+              onClick={() => setSelectedReview(review)}
+            >
               <span>
                 <Award size={18} />
               </span>
-              <div>
+              <div className="employee-review-summary">
                 <b>{review.cycleName}</b>
                 <small>Due {new Date(review.dueDate).toLocaleDateString()}</small>
               </div>
-              <StatusBadge status={review.status} />
-              <strong>{review.rating ? `${review.rating}/5` : 'View details'}</strong>
+              <span className="employee-review-state">
+                <StatusBadge status={review.status} />
+              </span>
+              <strong className="employee-review-rating">
+                {review.rating ? `${review.rating}/5` : 'View details'}
+              </strong>
             </button>
           ))}
         </div>

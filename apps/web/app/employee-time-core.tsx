@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock3, Eye, Plane } from 'lucide-react';
-import { apiGet, apiRequest } from './api';
+import { ApiRequestError, apiGet, apiRequest } from './api';
 import {
   AppButton,
   DataTable,
@@ -67,6 +67,16 @@ function monthRange(month: string) {
   return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` };
 }
 
+async function attendanceRead<T>(path: string) {
+  try {
+    return await apiGet<T>(path);
+  } catch (error) {
+    if (!(error instanceof ApiRequestError) || error.status < 500) throw error;
+    await new Promise((resolve) => window.setTimeout(resolve, 300));
+    return apiGet<T>(path);
+  }
+}
+
 export function EmployeeAttendancePage() {
   const [today, setToday] = useState<Attendance | null>(null);
   const [history, setHistory] = useState<Attendance[]>([]);
@@ -85,8 +95,8 @@ export function EmployeeAttendancePage() {
     try {
       const range = monthRange(month);
       const [todayEntry, entries] = await Promise.all([
-        apiGet<Attendance | null>('/attendance/today'),
-        apiGet<Attendance[]>(`/attendance?from=${range.from}&to=${range.to}`),
+        attendanceRead<Attendance | null>('/attendance/today'),
+        attendanceRead<Attendance[]>(`/attendance?from=${range.from}&to=${range.to}`),
       ]);
       setToday(todayEntry);
       setHistory(entries);
@@ -450,68 +460,37 @@ export function EmployeeLeavePage() {
           />
         )}
       </div>
-      <div className="employee-leave-layout">
-        <section>
-          <SectionHeader title="Apply for leave" description="Working days and balances are validated by the server." />
-          <form className="ui-form-grid employee-leave-form" onSubmit={submit}>
-            <FormField label="Leave policy" required>
-              <Select name="policyId" required defaultValue="">
-                <option value="" disabled>
-                  Select leave type
-                </option>
-                {balances.map((balance) => (
-                  <option value={balance.policy.id} key={balance.id}>
-                    {balance.policy.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="From" required>
-              <Input name="startDate" type="date" required />
-            </FormField>
-            <FormField label="To" required>
-              <Input name="endDate" type="date" required />
-            </FormField>
-            <FormField label="Reason" required className="wide-field">
-              <Textarea name="reason" required maxLength={500} />
-            </FormField>
-            <AppButton disabled={!balances.length} loading={pending === 'create'} loadingLabel="Submitting…">
-              Apply leave
-            </AppButton>
-          </form>
-        </section>
-        <section>
-          <SectionHeader
-            title="Upcoming approved leave"
-            description="Future approved requests from your stored leave history."
-          />
-          {upcoming.length ? (
-            <div className="leave-upcoming-list">
-              {upcoming.map((request) => (
-                <button key={request.id} onClick={() => setSelected(request)}>
-                  <CalendarDays size={17} />
-                  <span>
-                    <b>{request.policy.name}</b>
-                    <small>
-                      {new Date(request.startDate).toLocaleDateString()} –{' '}
-                      {new Date(request.endDate).toLocaleDateString()}
-                    </small>
-                  </span>
-                  <StatusBadge status={request.status} />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <EmptyState title="No upcoming leave" description="Approved future leave will appear here." compact />
-          )}
-          {policies.length > 0 && (
-            <div className="leave-policy-summary">
-              <b>Available policies</b>
-              <p>{policies.map((policy) => `${policy.name} (${policy.annualDays} days annually)`).join(' · ')}</p>
-            </div>
-          )}
-        </section>
-      </div>
+      <section className="employee-leave-current">
+        <SectionHeader
+          title="Upcoming approved leave"
+          description="Future approved requests from your stored leave history."
+        />
+        {upcoming.length ? (
+          <div className="leave-upcoming-list">
+            {upcoming.map((request) => (
+              <button key={request.id} onClick={() => setSelected(request)}>
+                <CalendarDays size={17} />
+                <span>
+                  <b>{request.policy.name}</b>
+                  <small>
+                    {new Date(request.startDate).toLocaleDateString()} –{' '}
+                    {new Date(request.endDate).toLocaleDateString()}
+                  </small>
+                </span>
+                <StatusBadge status={request.status} />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="No upcoming leave" description="Approved future leave will appear here." compact />
+        )}
+        {policies.length > 0 && (
+          <div className="leave-policy-summary">
+            <b>Available policies</b>
+            <p>{policies.map((policy) => `${policy.name} (${policy.annualDays} days annually)`).join(' · ')}</p>
+          </div>
+        )}
+      </section>
       <SectionHeader
         title="Request history"
         description="Open a request to review dates, decision details or cancellation availability."
@@ -574,6 +553,43 @@ export function EmployeeLeavePage() {
           </table>
         ) : null}
       </DataTable>
+      <details className="ui-disclosure employee-leave-disclosure">
+        <summary>
+          <span>
+            <Plane size={18} />
+          </span>
+          <span>
+            <b>Apply for leave</b>
+            <small>Open the form when you are ready to request time away.</small>
+          </span>
+        </summary>
+        <form className="ui-form-grid employee-leave-form" onSubmit={submit}>
+          <FormField label="Leave policy" required>
+            <Select name="policyId" required defaultValue="">
+              <option value="" disabled>
+                Select leave type
+              </option>
+              {balances.map((balance) => (
+                <option value={balance.policy.id} key={balance.id}>
+                  {balance.policy.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="From" required>
+            <Input name="startDate" type="date" required />
+          </FormField>
+          <FormField label="To" required>
+            <Input name="endDate" type="date" required />
+          </FormField>
+          <FormField label="Reason" required className="wide-field">
+            <Textarea name="reason" required maxLength={500} />
+          </FormField>
+          <AppButton disabled={!balances.length} loading={pending === 'create'} loadingLabel="Submitting…">
+            Apply leave
+          </AppButton>
+        </form>
+      </details>
       <Drawer
         open={Boolean(selected)}
         title="Leave request"

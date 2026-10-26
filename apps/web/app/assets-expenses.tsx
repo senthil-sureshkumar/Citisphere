@@ -205,74 +205,96 @@ export function AssetsExpensesPage({ role, mode }: { role: RoleName; mode: strin
         )}
       </div>
       {showExpenses && (
-        <form className="live-form live-form-grid" onSubmit={submitExpense}>
-          <label>
-            Category
-            <select name="category" required>
-              <option>Travel</option>
-              <option>Meals</option>
-              <option>Equipment</option>
-              <option>Training</option>
-              <option>Home office</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Amount
-            <input name="amount" type="number" min="0.01" step="0.01" required />
-          </label>
-          <label>
-            Currency
-            <select name="currency" defaultValue="INR">
-              <option>INR</option>
-              <option>USD</option>
-              <option>EUR</option>
-              <option>GBP</option>
-            </select>
-          </label>
-          <label>
-            Expense date
-            <PearlDateInput name="incurredOn" ariaLabel="Choose expense date" required />
-          </label>
-          <label className="wide-field">
-            Business purpose
-            <textarea name="description" minLength={10} maxLength={1000} required />
-          </label>
-          <button className="button small">
-            <FileCheck2 size={16} />
-            Submit expense
-          </button>
-        </form>
+        <details className="ui-disclosure operation-create-disclosure">
+          <summary>
+            <span>
+              <FileCheck2 size={18} />
+            </span>
+            <span>
+              <b>Submit an expense</b>
+              <small>Open the claim form when a new reimbursement needs review.</small>
+            </span>
+          </summary>
+          <form className="live-form live-form-grid" onSubmit={submitExpense}>
+            <label>
+              Category
+              <select name="category" required>
+                <option>Travel</option>
+                <option>Meals</option>
+                <option>Equipment</option>
+                <option>Training</option>
+                <option>Home office</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label>
+              Amount
+              <input name="amount" type="number" min="0.01" step="0.01" required />
+            </label>
+            <label>
+              Currency
+              <select name="currency" defaultValue="INR">
+                <option>INR</option>
+                <option>USD</option>
+                <option>EUR</option>
+                <option>GBP</option>
+              </select>
+            </label>
+            <label>
+              Expense date
+              <PearlDateInput name="incurredOn" ariaLabel="Choose expense date" required />
+            </label>
+            <label className="wide-field">
+              Business purpose
+              <textarea name="description" minLength={10} maxLength={1000} required />
+            </label>
+            <button className="button small">
+              <FileCheck2 size={16} />
+              Submit expense
+            </button>
+          </form>
+        </details>
       )}
       {showAssets && role === 'HR' && (
-        <form className="live-form live-form-grid" onSubmit={createAsset}>
-          <label>
-            Asset tag
-            <input name="assetTag" placeholder="LAP-1042" required />
-          </label>
-          <label>
-            Asset name
-            <input name="name" placeholder="MacBook Pro 14" required />
-          </label>
-          <label>
-            Category
-            <select name="category">
-              <option>Laptop</option>
-              <option>Phone</option>
-              <option>Monitor</option>
-              <option>Access card</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Serial number
-            <input name="serialNumber" placeholder="Optional" />
-          </label>
-          <button className="button small">
-            <Laptop size={16} />
-            Add asset
-          </button>
-        </form>
+        <details className="ui-disclosure operation-create-disclosure">
+          <summary>
+            <span>
+              <Laptop size={18} />
+            </span>
+            <span>
+              <b>Add an asset</b>
+              <small>Open the form to add equipment to the current register.</small>
+            </span>
+          </summary>
+          <form className="live-form live-form-grid" onSubmit={createAsset}>
+            <label>
+              Asset tag
+              <input name="assetTag" placeholder="LAP-1042" required />
+            </label>
+            <label>
+              Asset name
+              <input name="name" placeholder="MacBook Pro 14" required />
+            </label>
+            <label>
+              Category
+              <select name="category">
+                <option>Laptop</option>
+                <option>Phone</option>
+                <option>Monitor</option>
+                <option>Access card</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label>
+              Serial number
+              <input name="serialNumber" placeholder="Optional" />
+            </label>
+            <button className="button small">
+              <Laptop size={16} />
+              Add asset
+            </button>
+          </form>
+        </details>
       )}
       {loading ? (
         <Loading />

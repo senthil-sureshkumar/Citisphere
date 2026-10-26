@@ -69,8 +69,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ErrorPayload | null;
     const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message;
+    const safeMessage =
+      response.status >= 500 && (!message || message === 'Internal server error')
+        ? 'CitiSphere is temporarily unavailable. Please try again.'
+        : message;
     throw new ApiRequestError(
-      message || `CitiSphere request failed (${response.status})`,
+      safeMessage || 'CitiSphere could not complete this request. Please try again.',
       response.status,
       body?.retryAfterSeconds,
     );

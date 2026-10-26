@@ -234,57 +234,59 @@ export function ConnectedRecruitmentPage() {
               </article>
             ))}
           </div>
-          <div className="talent-pipeline">
-            {stages.map((stage) => (
-              <section key={stage}>
-                <header>
-                  <b>{pretty(stage)}</b>
-                  <span>{apps.filter((app) => app.stage === stage).length}</span>
-                </header>
-                <div>
-                  {apps
-                    .filter((app) => app.stage === stage)
-                    .map((app) => (
-                      <article key={app.id}>
-                        <div className="candidate-avatar">
-                          {app.candidate.firstName[0]}
-                          {app.candidate.lastName[0]}
-                        </div>
-                        <div className="candidate-copy">
-                          <b>
-                            {app.candidate.firstName} {app.candidate.lastName}
-                          </b>
-                          <small>{app.jobOpening.title}</small>
-                          <em>{app.candidate.source}</em>
-                        </div>
-                        {app.stage === 'OFFER' ? (
-                          <button className="hire-action" onClick={() => setSelected(app)}>
-                            <UserRoundCheck size={15} />
-                            Hire
-                          </button>
-                        ) : app.stage === 'HIRED' ? (
-                          <span className="hired-pill">
-                            <Check size={14} />
-                            Employee
-                          </span>
-                        ) : (
-                          <select
-                            aria-label={`Move ${app.candidate.firstName}`}
-                            value={app.stage}
-                            onChange={(e) => void move(app.id, e.target.value)}
-                          >
-                            {stages.map((value) => (
-                              <option key={value} value={value}>
-                                {pretty(value)}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </article>
-                    ))}
-                </div>
-              </section>
-            ))}
+          <div className="talent-pipeline-shell" tabIndex={0} aria-label="Candidate pipeline">
+            <div className="talent-pipeline">
+              {stages.map((stage) => (
+                <section key={stage}>
+                  <header>
+                    <b>{pretty(stage)}</b>
+                    <span>{apps.filter((app) => app.stage === stage).length}</span>
+                  </header>
+                  <div>
+                    {apps
+                      .filter((app) => app.stage === stage)
+                      .map((app) => (
+                        <article key={app.id}>
+                          <div className="candidate-avatar">
+                            {app.candidate.firstName[0]}
+                            {app.candidate.lastName[0]}
+                          </div>
+                          <div className="candidate-copy">
+                            <b>
+                              {app.candidate.firstName} {app.candidate.lastName}
+                            </b>
+                            <small>{app.jobOpening.title}</small>
+                            <em>{app.candidate.source}</em>
+                          </div>
+                          {app.stage === 'OFFER' ? (
+                            <button className="hire-action" onClick={() => setSelected(app)}>
+                              <UserRoundCheck size={15} />
+                              Hire
+                            </button>
+                          ) : app.stage === 'HIRED' ? (
+                            <span className="hired-pill">
+                              <Check size={14} />
+                              Employee
+                            </span>
+                          ) : (
+                            <select
+                              aria-label={`Move ${app.candidate.firstName}`}
+                              value={app.stage}
+                              onChange={(e) => void move(app.id, e.target.value)}
+                            >
+                              {stages.map((value) => (
+                                <option key={value} value={value}>
+                                  {pretty(value)}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </article>
+                      ))}
+                  </div>
+                </section>
+              ))}
+            </div>
           </div>
         </>
       )}

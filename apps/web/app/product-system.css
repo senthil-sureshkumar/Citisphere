@@ -647,7 +647,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-page-header {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .ui-page-header > div:first-child,
@@ -656,7 +656,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-eyebrow {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   color: var(--ui-accent, var(--product-accent));
   font-size: 10px;
   font-weight: 850;
@@ -672,7 +672,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-page-header h2 {
-  font-size: clamp(22px, 2.2vw, 30px);
+  font-size: clamp(21px, 2vw, 27px);
 }
 
 .ui-section-header h3 {
@@ -682,10 +682,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-page-header > div > p:last-of-type:not(.ui-eyebrow),
 .ui-section-header p {
   max-width: 760px;
-  margin: 7px 0 0;
+  margin: 5px 0 0;
   color: var(--ui-muted, #65767c);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 .ui-page-actions {
@@ -701,7 +701,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
-  margin-top: 10px;
+  margin-top: 7px;
   color: var(--ui-muted, #65767c);
   font-size: 11px;
 }
@@ -968,8 +968,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state {
-  min-height: 170px;
-  padding: 28px 20px;
+  min-height: 132px;
+  padding: 20px;
   border: 1px dashed var(--ui-border-strong, #cbd5d8);
   border-radius: var(--ui-radius, 11px);
   color: var(--ui-muted, #65767c);
@@ -983,8 +983,15 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state.is-compact {
-  min-height: 110px;
-  padding: 18px;
+  min-height: 82px;
+  padding: 14px;
+}
+
+.ui-state.is-loading {
+  min-height: 88px;
+  flex-direction: row;
+  border-style: solid;
+  text-align: left;
 }
 
 .ui-state b {
@@ -1076,7 +1083,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-form-field {
   display: grid;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
   color: var(--ui-text, #21353b);
   font-size: 11px;
@@ -1105,8 +1112,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
-  padding: 9px 11px;
+  min-height: 38px;
+  padding: 8px 11px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 10px;
   color: var(--ui-text, #21353b);
@@ -1174,7 +1181,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-textarea {
-  min-height: 96px;
+  min-height: 88px;
   resize: vertical;
 }
 
@@ -1194,7 +1201,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-form-grid {
   column-gap: 14px;
-  row-gap: 16px;
+  row-gap: 13px;
 }
 
 :where(.ui-form-grid, .ui-form-stack, .admin-form, .talent-form-grid)
@@ -1786,6 +1793,398 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
   .ui-status-pair {
     justify-content: flex-start;
+  }
+}
+
+/* Video correction pass: bounded dense surfaces and resilient metadata composition. */
+.hr-talent-tabs .job-context.job-context {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.hr-talent-tabs .job-context > article {
+  min-width: 240px;
+  min-height: 104px;
+  align-content: start;
+}
+
+.hr-talent-tabs .job-context :is(b, small, strong),
+.hr-talent-tabs .candidate-copy :is(b, small, em) {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.talent-pipeline-shell {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 5px;
+  border-radius: 12px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+
+.talent-pipeline-shell:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ui-accent, var(--product-accent)) 18%, transparent);
+  outline-offset: 2px;
+}
+
+.talent-pipeline-shell .talent-pipeline {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 236px;
+  align-items: start;
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+  padding-bottom: 0;
+}
+
+.hr-talent-tabs .talent-pipeline > section {
+  width: 236px;
+  min-width: 236px;
+  max-height: 520px;
+}
+
+.hr-talent-tabs .talent-pipeline > section > div {
+  max-height: 450px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.employee-review-list > button.employee-review-row {
+  grid-template-columns: 38px minmax(180px, 1fr) minmax(100px, auto) minmax(72px, auto);
+}
+
+.employee-review-summary,
+.employee-review-state,
+.employee-review-rating,
+.employee-request-title {
+  min-width: 0;
+}
+
+.employee-review-summary,
+.employee-request-title {
+  display: grid;
+  gap: 3px;
+}
+
+.employee-review-summary :is(b, small),
+.employee-request-title :is(b, small) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.employee-review-list > button.employee-review-row > .employee-review-state {
+  display: flex;
+  justify-content: flex-start;
+  width: auto;
+  height: auto;
+  place-items: initial;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.employee-review-list > button.employee-review-row > .employee-review-rating {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.employee-request-title small {
+  color: var(--ui-muted, #65767c);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.ui-stat-grid.employee-analytics-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.employee-leave-current {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--ui-border, var(--product-border));
+  border-radius: 12px;
+  background: var(--ui-surface-soft, #f7faf9);
+}
+
+.employee-leave-disclosure .employee-leave-form,
+.operation-create-disclosure > form {
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.employee-attendance-page .attendance-layout .ui-data-table,
+.employee-leave-page > .ui-data-table {
+  max-height: 480px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.employee-attendance-page .attendance-layout .ui-data-table thead,
+.employee-leave-page > .ui-data-table thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.people-workbench > main > .ui-profile-summary {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  box-shadow: 0 8px 18px rgb(31 52 59 / 7%);
+}
+
+.hr-operations-tabs .connected-page {
+  align-content: start;
+}
+
+.hr-operations-tabs .operation-create-disclosure {
+  order: 4;
+}
+
+.hr-operations-tabs :is(.live-card-grid, .live-request-list) {
+  order: 3;
+}
+
+.hr-operations-tabs .operation-create-disclosure + .operation-create-disclosure {
+  margin-top: -6px;
+}
+
+.settings-read-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.settings-read-summary > div {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--ui-border, var(--product-border));
+  border-radius: 10px;
+  background: var(--ui-surface-soft, var(--product-canvas));
+}
+
+.settings-read-summary :is(dt, dd) {
+  margin: 0;
+}
+
+.settings-read-summary dt {
+  color: var(--ui-muted, #65767c);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.settings-read-summary dd {
+  margin-top: 4px;
+  color: var(--ui-text, #21353b);
+  font-size: 0.8rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.structure-create-disclosure {
+  margin: 0 0 10px;
+  border: 1px solid var(--ui-border, var(--product-border));
+  border-radius: 10px;
+  background: var(--ui-surface-soft, var(--product-canvas));
+}
+
+.structure-create-disclosure > summary {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  color: var(--ui-accent-strong, var(--product-accent));
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.structure-create-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.structure-create-disclosure[open] > summary {
+  border-bottom: 1px solid var(--ui-border, var(--product-border));
+}
+
+.structure-grid .structure-create-disclosure > form {
+  margin: 0;
+  padding: 9px;
+  border: 0;
+  background: transparent;
+}
+
+.workforce-intelligence-page .workforce-range-controls {
+  grid-template-columns: repeat(2, minmax(150px, 210px)) auto;
+  justify-content: start;
+  gap: 8px 10px;
+  padding: 10px 12px;
+}
+
+.workforce-intelligence-page .workforce-range-controls > .ui-button {
+  align-self: end;
+}
+
+.workforce-intelligence-page .workforce-kpi-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card {
+  height: 100%;
+  padding: 12px;
+}
+
+.workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card:nth-child(n + 3) strong {
+  font-size: 1.05rem;
+}
+
+.explainable-register .explainable-card.is-open {
+  border-left: 3px solid var(--ui-accent, var(--product-accent));
+  background: #fff;
+}
+
+.explainable-register .explainable-card.is-resolved {
+  opacity: 0.72;
+  background: var(--ui-surface-soft, #f7faf9);
+}
+
+.explainable-register .explainable-card.is-resolved .explainable-evidence-disclosure:not([open]) {
+  border-bottom: 0;
+}
+
+.explainable-detected {
+  color: var(--ui-muted, #65767c);
+  font-size: 0.65rem;
+}
+
+.executive-decision-support > .role-overview-hero {
+  min-height: 0;
+  padding-block: 18px;
+}
+
+.executive-decision-support > .role-overview-hero h2 {
+  max-width: 780px;
+  font-size: clamp(1.55rem, 2.4vw, 2.15rem);
+}
+
+.executive-decision-support .executive-scope-context {
+  margin-top: 9px;
+  padding-top: 8px;
+}
+
+.report-center .report-dataset-grid {
+  align-items: start;
+}
+
+.report-center .report-dataset {
+  height: auto;
+  padding: 13px;
+}
+
+.report-center .report-export {
+  margin-top: 4px;
+}
+
+@media (max-width: 1120px) and (min-width: 761px) {
+  .ui-stat-grid.employee-analytics-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .ui-stat-grid.employee-analytics-stats > article {
+    grid-column: span 2;
+  }
+
+  .ui-stat-grid.employee-analytics-stats > article:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .workforce-intelligence-page .workforce-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .employee-review-list > button.employee-review-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+  }
+
+  .employee-review-list > button.employee-review-row > .employee-review-summary {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .employee-review-list > button.employee-review-row > .employee-review-state {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .employee-review-list > button.employee-review-row > .employee-review-rating {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ui-stat-grid.employee-analytics-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ui-stat-grid.employee-analytics-stats > article:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .workforce-intelligence-page .workforce-range-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .workforce-intelligence-page .workforce-range-controls > .ui-button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .settings-read-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .hr-talent-tabs .job-context > article {
+    min-width: 0;
+  }
+
+  .ui-stat-grid.employee-analytics-stats,
+  .workforce-intelligence-page .workforce-kpi-grid,
+  .workforce-intelligence-page .workforce-range-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ui-stat-grid.employee-analytics-stats > article,
+  .ui-stat-grid.employee-analytics-stats > article:last-child,
+  .workforce-intelligence-page .workforce-range-controls > .ui-button {
+    grid-column: auto;
+  }
+
+  .employee-attendance-page .attendance-layout .ui-data-table,
+  .employee-leave-page > .ui-data-table {
+    max-height: 390px;
+  }
+
+  .settings-read-summary {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -4746,5 +5145,73 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   .workforce-top-condition > .ui-status-pair,
   .workforce-top-condition > .ui-button {
     justify-self: start;
+  }
+}
+
+/* Final micro pass: compact status, analytics and decision surfaces without changing behavior. */
+.employee-growth-page .ui-timeline li > .ui-status-badge {
+  display: inline-flex;
+  width: fit-content;
+  min-width: 0;
+  height: auto;
+  min-height: 24px;
+  align-self: start;
+  justify-self: end;
+  aspect-ratio: auto;
+  padding: 5px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.executive-decision-support > .role-overview-hero {
+  padding: 12px 16px !important;
+}
+
+.executive-decision-support > .role-overview-hero h2 {
+  margin-bottom: 5px;
+}
+
+.executive-decision-support > .role-overview-hero > div > p:not(.panel-kicker) {
+  margin: 4px 0 6px;
+  line-height: 1.48;
+}
+
+.executive-decision-support .executive-scope-context {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+
+@media (min-width: 1100px) {
+  html body main.workspace-shell.role-workspace > section.workspace-main > header.workspace-header.polished-header,
+  html
+    body
+    main.workspace-shell.role-workspace
+    > section.workspace-main
+    > header.workspace-header.polished-header.compact-header {
+    min-height: 12.5rem !important;
+    padding: 1.15rem 1.75rem 4.25rem !important;
+  }
+
+  .workforce-intelligence-page .workforce-kpi-grid {
+    gap: 8px !important;
+  }
+
+  .workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card {
+    padding: 9px 10px;
+  }
+
+  .workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card .ui-stat-icon {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card:nth-child(-n + 2) strong {
+    font-size: 1.28rem;
+  }
+
+  .workforce-intelligence-page .workforce-kpi-grid > .ui-stat-card:nth-child(n + 3) strong {
+    font-size: 1rem;
   }
 }

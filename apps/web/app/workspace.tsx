@@ -1346,6 +1346,7 @@ export default function AccessibleWorkspace({
   const [isMobile, setIsMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
+  const mainScroll = useRef<HTMLElement>(null);
   const [apiDashboard, setApiDashboard] = useState<ApiDashboard | null>(null);
   const [apiUnread, setApiUnread] = useState<number | null>(null);
   const [apiState, setApiState] = useState<'loading' | 'connected' | 'failed'>('loading');
@@ -1390,6 +1391,9 @@ export default function AccessibleWorkspace({
   useEffect(() => {
     if (menu && isMobile) (navigation.current?.querySelector('button') as HTMLButtonElement | null)?.focus();
   }, [menu, isMobile]);
+  useEffect(() => {
+    if (mainScroll.current) mainScroll.current.scrollTop = 0;
+  }, [active, workspaceLens]);
   useEffect(() => {
     function shortcuts(event: KeyboardEvent) {
       if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((event.target as HTMLElement)?.tagName)) {
@@ -1501,7 +1505,6 @@ export default function AccessibleWorkspace({
       '',
       `#workspace/${role.toLowerCase()}${personaPath}/${routeForView(canonicalView)}`,
     );
-    window.scrollTo({ top: 0, behavior: 'instant' });
   }
   async function refreshWorkspace() {
     setApiState('loading');
@@ -1873,7 +1876,7 @@ export default function AccessibleWorkspace({
         }}
         onLeave={() => void leaveWorkspace()}
       />
-      <section className="workspace-main" inert={(isMobile && menu) || searchOpen ? true : undefined}>
+      <section ref={mainScroll} className="workspace-main" inert={(isMobile && menu) || searchOpen ? true : undefined}>
         <header className={`workspace-header polished-header ${isOverview ? 'overview-header' : 'compact-header'}`}>
           <div className="header-primary">
             <button ref={menuButton} className="mobile-menu" aria-label="Open navigation" onClick={() => setMenu(true)}>

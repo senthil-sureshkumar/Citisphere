@@ -197,8 +197,10 @@ export function EmployeeRequestsCorePage() {
               {visible.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <b>{item.subject}</b>
-                    <small>{item.category}</small>
+                    <span className="employee-request-title">
+                      <b>{item.subject}</b>
+                      <small>{item.category}</small>
+                    </span>
                   </td>
                   <td>
                     <StatusBadge status={item.priority} />

@@ -126,13 +126,19 @@ export function OrganizationStructurePage({
             </div>
           </header>
           {canEdit && (
-            <form onSubmit={(event) => void create(event, '/organization/departments')}>
-              <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
-              <input name="name" placeholder="Department name" required />
-              <button aria-label="Add department">
+            <details className="structure-create-disclosure">
+              <summary>
                 <Plus size={17} />
-              </button>
-            </form>
+                Add department
+              </summary>
+              <form onSubmit={(event) => void create(event, '/organization/departments')}>
+                <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
+                <input name="name" placeholder="Department name" required />
+                <button aria-label="Add department">
+                  <Plus size={17} />
+                </button>
+              </form>
+            </details>
           )}
           <div>
             {departments.map((item) => (
@@ -158,21 +164,27 @@ export function OrganizationStructurePage({
             </div>
           </header>
           {canEdit && (
-            <form className="team-create" onSubmit={(event) => void create(event, '/organization/teams')}>
-              <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
-              <input name="name" placeholder="Team name" required />
-              <select name="departmentId" required>
-                <option value="">Department</option>
-                {departments.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-              <button aria-label="Add team">
+            <details className="structure-create-disclosure">
+              <summary>
                 <Plus size={17} />
-              </button>
-            </form>
+                Add team
+              </summary>
+              <form className="team-create" onSubmit={(event) => void create(event, '/organization/teams')}>
+                <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
+                <input name="name" placeholder="Team name" required />
+                <select name="departmentId" required>
+                  <option value="">Department</option>
+                  {departments.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <button aria-label="Add team">
+                  <Plus size={17} />
+                </button>
+              </form>
+            </details>
           )}
           <div>
             {teams.map((item) => (
@@ -200,15 +212,21 @@ export function OrganizationStructurePage({
             </div>
           </header>
           {canEdit && (
-            <form className="location-create" onSubmit={(event) => void create(event, '/organization/locations')}>
-              <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
-              <input name="name" placeholder="Location name" required />
-              <input name="city" placeholder="City" required />
-              <input name="country" placeholder="Country" required />
-              <button aria-label="Add location">
+            <details className="structure-create-disclosure">
+              <summary>
                 <Plus size={17} />
-              </button>
-            </form>
+                Add location
+              </summary>
+              <form className="location-create" onSubmit={(event) => void create(event, '/organization/locations')}>
+                <input name="code" placeholder="Code" required pattern="[A-Za-z0-9_-]{2,20}" />
+                <input name="name" placeholder="Location name" required />
+                <input name="city" placeholder="City" required />
+                <input name="country" placeholder="Country" required />
+                <button aria-label="Add location">
+                  <Plus size={17} />
+                </button>
+              </form>
+            </details>
           )}
           <div>
             {locations.map((item) => (

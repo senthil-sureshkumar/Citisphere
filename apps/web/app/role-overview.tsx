@@ -249,7 +249,7 @@ export function RoleOverview({
                     <Clock3 size={17} />
                   </span>
                   <span className="role-attention-copy">
-                    <b>{item.title}</b>
+                    <b>{item.title.replace(/\breview\s+review\b/gi, 'review')}</b>
                     <small title={item.detail}>{item.detail}</small>
                   </span>
                   <StatusBadge status={item.status} />

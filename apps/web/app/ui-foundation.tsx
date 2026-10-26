@@ -522,11 +522,12 @@ export function ProfileSummary({
 
 export function ProgressDisplay({ value, label, detail }: { value: number; label: string; detail?: ReactNode }) {
   const normalized = Math.max(0, Math.min(100, value));
+  const displayValue = Number.isInteger(normalized) ? String(normalized) : normalized.toFixed(1).replace(/\.0$/, '');
   return (
     <div className="ui-progress">
       <div>
         <span>{label}</span>
-        <b>{normalized}%</b>
+        <b>{displayValue}%</b>
       </div>
       <i role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={normalized}>
         <span style={{ width: `${normalized}%` }} />

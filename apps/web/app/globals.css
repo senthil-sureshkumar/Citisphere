@@ -29,6 +29,11 @@
 }
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 104px;
+}
+
+main > section[id] {
+  scroll-margin-top: 104px;
 }
 body {
   margin: 0;
@@ -15065,5 +15070,33 @@ html body .pricing-page > .site-nav .pricing-nav-actions > button:first-child {
 
   .final-public-cta > .button {
     width: 100%;
+  }
+}
+
+/* Video correction pass: preserve the fixed public navigation clearance and favor the tenant directory. */
+.platform-console-grid {
+  grid-template-columns: minmax(340px, 0.68fr) minmax(0, 1.32fr);
+}
+
+.company-create-card {
+  gap: 11px;
+  padding: 22px;
+}
+
+.company-create-card :is(input, select) {
+  min-height: 40px;
+}
+
+@media (max-width: 900px) {
+  html {
+    scroll-padding-top: 88px;
+  }
+
+  main > section[id] {
+    scroll-margin-top: 88px;
+  }
+
+  .platform-console-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
