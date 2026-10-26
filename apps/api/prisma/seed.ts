@@ -96,6 +96,7 @@ type TenantSeed = {
 };
 
 async function seedLoginTenant(definition: TenantSeed, passwordHash: string) {
+  const employeeLimit = { TEAM: 25, STARTER: 75, PROFESSIONAL: 500, ENTERPRISE: null }[definition.plan];
   const isKarnataka = definition.location.city === 'Bengaluru';
   const statutory = isKarnataka
     ? {
@@ -199,8 +200,16 @@ async function seedLoginTenant(definition: TenantSeed, passwordHash: string) {
     for (const record of records) {
       await prisma.roleAssignment.deleteMany({ where: { organizationId: organization.id, userId: record.user.id } });
       if (kind === 'CEO') {
-        await prisma.roleAssignment.create({
-          data: { organizationId: organization.id, userId: record.user.id, role: 'EXECUTIVE', scope: 'ORGANIZATION' },
+        await prisma.roleAssignment.createMany({
+          data: [
+            {
+              organizationId: organization.id,
+              userId: record.user.id,
+              role: 'EXECUTIVE',
+              scope: 'ORGANIZATION',
+            },
+            { organizationId: organization.id, userId: record.user.id, role: 'EMPLOYEE', scope: 'SELF' },
+          ],
         });
       } else if (kind === 'DEPARTMENT_HEAD') {
         await prisma.roleAssignment.createMany({
@@ -216,8 +225,11 @@ async function seedLoginTenant(definition: TenantSeed, passwordHash: string) {
           ],
         });
       } else if (kind === 'HR') {
-        await prisma.roleAssignment.create({
-          data: { organizationId: organization.id, userId: record.user.id, role: 'HR', scope: 'ORGANIZATION' },
+        await prisma.roleAssignment.createMany({
+          data: [
+            { organizationId: organization.id, userId: record.user.id, role: 'HR', scope: 'ORGANIZATION' },
+            { organizationId: organization.id, userId: record.user.id, role: 'EMPLOYEE', scope: 'SELF' },
+          ],
         });
       } else {
         await prisma.roleAssignment.create({
@@ -266,7 +278,7 @@ async function seedLoginTenant(definition: TenantSeed, passwordHash: string) {
   if (subscription)
     await prisma.subscription.update({
       where: { id: subscription.id },
-      data: { plan: definition.plan, status: 'ACTIVE', employeeLimit: 100 },
+      data: { plan: definition.plan, status: 'ACTIVE', employeeLimit },
     });
   else
     await prisma.subscription.create({
@@ -274,21 +286,31 @@ async function seedLoginTenant(definition: TenantSeed, passwordHash: string) {
         organizationId: organization.id,
         plan: definition.plan,
         status: 'ACTIVE',
-        employeeLimit: 100,
+        employeeLimit,
         currentPeriodStart: new Date('2026-01-01T00:00:00.000Z'),
         currentPeriodEnd: new Date('2026-12-31T00:00:00.000Z'),
       },
     });
 
-  await prisma.auditLog.create({
-    data: {
-      organizationId: organization.id,
-      action: 'LOGIN_TENANT_SEED_APPLIED',
-      resourceType: 'Organization',
-      resourceId: organization.id,
-      reason: 'Local database-backed acceptance environment',
-    },
-  });
+  if (
+    !(await prisma.auditLog.findFirst({
+      where: {
+        organizationId: organization.id,
+        action: 'LOGIN_TENANT_SEED_APPLIED',
+        resourceType: 'Organization',
+        resourceId: organization.id,
+      },
+    }))
+  )
+    await prisma.auditLog.create({
+      data: {
+        organizationId: organization.id,
+        action: 'LOGIN_TENANT_SEED_APPLIED',
+        resourceType: 'Organization',
+        resourceId: organization.id,
+        reason: 'Local database-backed acceptance environment',
+      },
+    });
   return organization;
 }
 
@@ -626,6 +648,568 @@ const loginTenants: TenantSeed[] = [
     ],
   },
 ];
+
+async function seedHarborlineDemo() {
+  const organization = await prisma.organization.findUniqueOrThrow({ where: { slug: 'harborline-logistics' } });
+  const department = await prisma.department.findUniqueOrThrow({
+    where: { organizationId_code: { organizationId: organization.id, code: 'OPS' } },
+  });
+  const primaryTeam = await prisma.team.findUniqueOrThrow({
+    where: { organizationId_code: { organizationId: organization.id, code: 'NETWORK-OPS' } },
+  });
+  const fleetTeam = await prisma.team.upsert({
+    where: { organizationId_code: { organizationId: organization.id, code: 'FLEET-OPS' } },
+    update: { name: 'Fleet Operations', departmentId: department.id, active: true },
+    create: {
+      organizationId: organization.id,
+      departmentId: department.id,
+      code: 'FLEET-OPS',
+      name: 'Fleet Operations',
+    },
+  });
+  const hr = await prisma.user.findUniqueOrThrow({
+    where: { organizationId_email: { organizationId: organization.id, email: 'priya.nair@harborline.local' } },
+  });
+  const employees = await prisma.employee.findMany({
+    where: {
+      organizationId: organization.id,
+      employeeNumber: { in: ['HL-1005', 'HL-1006', 'HL-1007'] },
+    },
+    include: { user: true, department: { select: { name: true } }, team: { select: { name: true } } },
+    orderBy: { employeeNumber: 'asc' },
+  });
+  if (employees.length !== 3 || employees.some((person) => !person.user))
+    throw new Error('Harborline demo employees are incomplete');
+  const [reliableEmployee, leaveEmployee, recentEmployee] = employees;
+
+  const recentJoinedAt = new Date('2026-09-15T00:00:00.000Z');
+  const updatedRecentEmployee = await prisma.employee.update({
+    where: { id: recentEmployee.id },
+    data: { joinedAt: recentJoinedAt },
+    include: { department: { select: { name: true } }, team: { select: { name: true } } },
+  });
+  const recentStartFact = workforceFactData({
+    employee: updatedRecentEmployee,
+    eventType: 'EMPLOYMENT_START',
+    effectiveAt: recentJoinedAt,
+    source: 'DEVELOPMENT_SEED',
+    sourceKey: `development-seed:${recentEmployee.id}:start`,
+  });
+  await prisma.employeeWorkforceFact.upsert({
+    where: { sourceKey: recentStartFact.sourceKey },
+    update: recentStartFact,
+    create: recentStartFact,
+  });
+
+  const previousFleetState = {
+    ...leaveEmployee,
+    teamId: primaryTeam.id,
+    team: { name: primaryTeam.name },
+  };
+  const movedEmployee = await prisma.employee.update({
+    where: { id: leaveEmployee.id },
+    data: { teamId: fleetTeam.id },
+    include: { department: { select: { name: true } }, team: { select: { name: true } } },
+  });
+  const movementFact = workforceFactData({
+    employee: movedEmployee,
+    previous: previousFleetState,
+    eventType: 'ASSIGNMENT_CHANGE',
+    effectiveAt: new Date('2026-07-01T00:00:00.000Z'),
+    source: 'DEVELOPMENT_SEED',
+    sourceKey: `harborline-demo:${leaveEmployee.id}:fleet-move`,
+    recordedByUserId: hr.id,
+  });
+  await prisma.employeeWorkforceFact.upsert({
+    where: { sourceKey: movementFact.sourceKey },
+    update: movementFact,
+    create: movementFact,
+  });
+
+  const attendanceProfiles = [
+    { employee: reliableEmployee, completedDays: 10, startHour: 3, durationHours: 9 },
+    { employee: leaveEmployee, completedDays: 6, startHour: 4, durationHours: 8 },
+    { employee: recentEmployee, completedDays: 4, startHour: 3, durationHours: 8 },
+  ];
+  for (const profile of attendanceProfiles) {
+    for (let day = 1; day <= profile.completedDays; day += 1) {
+      const workDate = new Date(Date.UTC(2026, 9, day));
+      const checkInAt = new Date(Date.UTC(2026, 9, day, profile.startHour, 30));
+      const checkOutAt = new Date(checkInAt.getTime() + profile.durationHours * 60 * 60 * 1000);
+      await prisma.attendanceEntry.upsert({
+        where: {
+          organizationId_employeeId_workDate: {
+            organizationId: organization.id,
+            employeeId: profile.employee.id,
+            workDate,
+          },
+        },
+        update: { checkInAt, checkOutAt, status: 'COMPLETED', note: 'Harborline fictional demo attendance' },
+        create: {
+          organizationId: organization.id,
+          employeeId: profile.employee.id,
+          workDate,
+          checkInAt,
+          checkOutAt,
+          status: 'COMPLETED',
+          note: 'Harborline fictional demo attendance',
+        },
+      });
+    }
+  }
+
+  const annualPolicy = await prisma.leavePolicy.findUniqueOrThrow({
+    where: { organizationId_code: { organizationId: organization.id, code: 'ANNUAL' } },
+  });
+  const leaveFixtures = [
+    {
+      employee: leaveEmployee,
+      startDate: new Date('2026-10-12T00:00:00.000Z'),
+      endDate: new Date('2026-10-13T00:00:00.000Z'),
+      days: 2,
+      reason: 'Family travel',
+      status: 'APPROVED' as const,
+    },
+    {
+      employee: recentEmployee,
+      startDate: new Date('2026-11-06T00:00:00.000Z'),
+      endDate: new Date('2026-11-06T00:00:00.000Z'),
+      days: 1,
+      reason: 'Personal appointment',
+      status: 'PENDING' as const,
+    },
+  ];
+  for (const fixture of leaveFixtures) {
+    const existing = await prisma.leaveRequest.findFirst({
+      where: {
+        organizationId: organization.id,
+        employeeId: fixture.employee.id,
+        startDate: fixture.startDate,
+        reason: fixture.reason,
+      },
+    });
+    const data = {
+      policyId: annualPolicy.id,
+      startDate: fixture.startDate,
+      endDate: fixture.endDate,
+      days: fixture.days,
+      reason: fixture.reason,
+      status: fixture.status,
+      reviewerUserId: fixture.status === 'APPROVED' ? hr.id : null,
+      decisionNote: fixture.status === 'APPROVED' ? 'Coverage confirmed.' : null,
+      decidedAt: fixture.status === 'APPROVED' ? new Date('2026-10-05T00:00:00.000Z') : null,
+    };
+    if (existing) await prisma.leaveRequest.update({ where: { id: existing.id }, data });
+    else
+      await prisma.leaveRequest.create({
+        data: { organizationId: organization.id, employeeId: fixture.employee.id, ...data },
+      });
+  }
+  for (const employee of employees) {
+    const [pending, approved] = await Promise.all([
+      prisma.leaveRequest.aggregate({
+        where: {
+          organizationId: organization.id,
+          employeeId: employee.id,
+          policyId: annualPolicy.id,
+          status: 'PENDING',
+          startDate: { gte: new Date('2026-01-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') },
+        },
+        _sum: { days: true },
+      }),
+      prisma.leaveRequest.aggregate({
+        where: {
+          organizationId: organization.id,
+          employeeId: employee.id,
+          policyId: annualPolicy.id,
+          status: 'APPROVED',
+          startDate: { gte: new Date('2026-01-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') },
+        },
+        _sum: { days: true },
+      }),
+    ]);
+    await prisma.leaveBalance.update({
+      where: {
+        organizationId_employeeId_policyId_year: {
+          organizationId: organization.id,
+          employeeId: employee.id,
+          policyId: annualPolicy.id,
+          year: 2026,
+        },
+      },
+      data: { pending: pending._sum.days ?? 0, used: approved._sum.days ?? 0 },
+    });
+  }
+
+  const goalFixtures = [
+    {
+      employee: reliableEmployee,
+      title: 'Improve route-plan accuracy',
+      description: 'Reduce route-plan corrections through weekly data validation.',
+      successCriteria: 'Maintain at least 98% route-plan accuracy for four weeks.',
+      progress: 100,
+      status: 'COMPLETED' as const,
+    },
+    {
+      employee: leaveEmployee,
+      title: 'Reduce delayed fleet handoffs',
+      description: 'Improve coordination between dispatch and fleet operations.',
+      successCriteria: 'Keep delayed handoffs below five percent.',
+      progress: 35,
+      status: 'AT_RISK' as const,
+    },
+    {
+      employee: recentEmployee,
+      title: 'Complete customer-operations onboarding',
+      description: 'Learn Harborline service workflows and escalation standards.',
+      successCriteria: 'Complete the onboarding checklist and shadow two customer cases.',
+      progress: 25,
+      status: 'IN_PROGRESS' as const,
+    },
+  ];
+  for (const fixture of goalFixtures) {
+    const existing = await prisma.performanceGoal.findFirst({
+      where: { organizationId: organization.id, employeeId: fixture.employee.id, title: fixture.title },
+    });
+    const data = {
+      description: fixture.description,
+      successCriteria: fixture.successCriteria,
+      source: 'ASSIGNED' as const,
+      progress: fixture.progress,
+      status: fixture.status,
+      targetDate: new Date('2026-12-15T00:00:00.000Z'),
+    };
+    if (existing) await prisma.performanceGoal.update({ where: { id: existing.id }, data });
+    else
+      await prisma.performanceGoal.create({
+        data: { organizationId: organization.id, employeeId: fixture.employee.id, title: fixture.title, ...data },
+      });
+  }
+
+  const reviewStates = [
+    { employee: reliableEmployee, status: 'COMPLETE' as const, rating: 5 },
+    { employee: leaveEmployee, status: 'SELF_REVIEW' as const, rating: null },
+    { employee: recentEmployee, status: 'NOT_STARTED' as const, rating: null },
+  ];
+  for (const review of reviewStates)
+    await prisma.performanceReview.upsert({
+      where: {
+        organizationId_employeeId_cycleName: {
+          organizationId: organization.id,
+          employeeId: review.employee.id,
+          cycleName: '2026 Operations review',
+        },
+      },
+      update: {
+        status: review.status,
+        rating: review.rating,
+        completedAt: review.status === 'COMPLETE' ? new Date('2026-09-30T00:00:00.000Z') : null,
+      },
+      create: {
+        organizationId: organization.id,
+        employeeId: review.employee.id,
+        cycleName: '2026 Operations review',
+        status: review.status,
+        rating: review.rating,
+        managerSummary: review.status === 'COMPLETE' ? 'Consistently strong operational execution.' : null,
+        dueDate: new Date('2026-11-30T00:00:00.000Z'),
+        completedAt: review.status === 'COMPLETE' ? new Date('2026-09-30T00:00:00.000Z') : null,
+      },
+    });
+
+  let course = await prisma.course.findFirst({
+    where: { organizationId: organization.id, title: 'Safe logistics operations' },
+  });
+  course ??= await prisma.course.create({
+    data: {
+      organizationId: organization.id,
+      title: 'Safe logistics operations',
+      description: 'Apply Harborline safety, escalation and incident-reporting standards.',
+      durationMinutes: 60,
+      status: 'PUBLISHED',
+    },
+  });
+  const enrollmentProgress = [100, 60, 20];
+  for (const [index, employee] of employees.entries()) {
+    const progress = enrollmentProgress[index];
+    await prisma.courseEnrollment.upsert({
+      where: {
+        organizationId_courseId_employeeId: {
+          organizationId: organization.id,
+          courseId: course.id,
+          employeeId: employee.id,
+        },
+      },
+      update: {
+        progress,
+        status: progress === 100 ? 'COMPLETE' : 'IN_PROGRESS',
+        completedAt: progress === 100 ? new Date('2026-09-20T00:00:00.000Z') : null,
+      },
+      create: {
+        organizationId: organization.id,
+        courseId: course.id,
+        employeeId: employee.id,
+        progress,
+        status: progress === 100 ? 'COMPLETE' : 'IN_PROGRESS',
+        completedAt: progress === 100 ? new Date('2026-09-20T00:00:00.000Z') : null,
+      },
+    });
+  }
+
+  let pulse = await prisma.engagementPulse.findFirst({
+    where: { organizationId: organization.id, title: 'Peak-season readiness' },
+  });
+  pulse ??= await prisma.engagementPulse.create({
+    data: {
+      organizationId: organization.id,
+      createdByUserId: hr.id,
+      title: 'Peak-season readiness',
+      question: 'How prepared does your team feel for the upcoming peak period?',
+      status: 'OPEN',
+      minimumResponses: 3,
+      opensAt: new Date('2026-10-01T00:00:00.000Z'),
+      closesAt: new Date('2026-12-15T00:00:00.000Z'),
+    },
+  });
+  for (const [index, score] of [3, 2, 3].entries())
+    await prisma.engagementResponse.upsert({
+      where: {
+        organizationId_pulseId_respondentHash: {
+          organizationId: organization.id,
+          pulseId: pulse.id,
+          respondentHash: `harborline-demo-${index + 1}`,
+        },
+      },
+      update: { score, departmentId: department.id },
+      create: {
+        organizationId: organization.id,
+        pulseId: pulse.id,
+        departmentId: department.id,
+        respondentHash: `harborline-demo-${index + 1}`,
+        score,
+      },
+    });
+
+  let payroll = await prisma.payrollRun.findFirst({
+    where: {
+      organizationId: organization.id,
+      periodStart: new Date('2026-09-01T00:00:00.000Z'),
+      periodEnd: new Date('2026-09-30T00:00:00.000Z'),
+    },
+  });
+  payroll ??= await prisma.payrollRun.create({
+    data: {
+      organizationId: organization.id,
+      periodStart: new Date('2026-09-01T00:00:00.000Z'),
+      periodEnd: new Date('2026-09-30T00:00:00.000Z'),
+      payDate: new Date('2026-10-01T00:00:00.000Z'),
+      status: 'PAID',
+      createdByUserId: hr.id,
+      approvedByUserId: hr.id,
+      approvedAt: new Date('2026-09-29T00:00:00.000Z'),
+      paidAt: new Date('2026-10-01T00:00:00.000Z'),
+    },
+  });
+  for (const [index, employee] of employees.entries()) {
+    const basePay = 52000 + index * 4500;
+    const allowances = 15000;
+    const deductions = 4200;
+    await prisma.payrollItem.upsert({
+      where: {
+        organizationId_payrollRunId_employeeId: {
+          organizationId: organization.id,
+          payrollRunId: payroll.id,
+          employeeId: employee.id,
+        },
+      },
+      update: { basePay, allowances, deductions, netPay: basePay + allowances - deductions, status: 'PAID' },
+      create: {
+        organizationId: organization.id,
+        payrollRunId: payroll.id,
+        employeeId: employee.id,
+        basePay,
+        allowances,
+        deductions,
+        netPay: basePay + allowances - deductions,
+        status: 'PAID',
+      },
+    });
+  }
+
+  const requestUser = reliableEmployee.user!;
+  if (
+    !(await prisma.serviceRequest.findFirst({
+      where: { organizationId: organization.id, requesterUserId: requestUser.id, subject: 'Route planning headset' },
+    }))
+  )
+    await prisma.serviceRequest.create({
+      data: {
+        organizationId: organization.id,
+        requesterUserId: requestUser.id,
+        assigneeUserId: hr.id,
+        category: 'Equipment',
+        subject: 'Route planning headset',
+        description: 'Request a noise-cancelling headset for dispatch coordination calls.',
+        priority: 'NORMAL',
+        status: 'IN_PROGRESS',
+      },
+    });
+  if (
+    !(await prisma.notification.findFirst({
+      where: { organizationId: organization.id, userId: recentEmployee.user!.id, title: 'Welcome to Harborline' },
+    }))
+  )
+    await prisma.notification.create({
+      data: {
+        organizationId: organization.id,
+        userId: recentEmployee.user!.id,
+        title: 'Welcome to Harborline',
+        body: 'Your customer-operations onboarding plan is ready.',
+        href: '/workspace',
+      },
+    });
+}
+
+async function verifyDemoDataset() {
+  const organizations = await prisma.organization.findMany({
+    where: { slug: { in: ['northstar-labs', 'harborline-logistics'] } },
+    include: {
+      employees: { include: { user: { include: { assignments: true } }, department: true, team: true, manager: true } },
+      subscriptions: { where: { status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 1 },
+    },
+  });
+  if (organizations.length !== 2) throw new Error('Both primary demo tenants must exist');
+
+  for (const organization of organizations) {
+    const activeSubscription = organization.subscriptions[0];
+    if (!activeSubscription) throw new Error(`${organization.name} is missing an active subscription`);
+    const countedSeats = organization.employees.filter((employee) =>
+      ['PREBOARDING', 'ACTIVE', 'LEAVE_OF_ABSENCE'].includes(employee.status),
+    ).length;
+    if (activeSubscription.employeeLimit !== null && countedSeats > activeSubscription.employeeLimit)
+      throw new Error(`${organization.name} exceeds its configured employee limit`);
+    for (const employee of organization.employees) {
+      if (
+        (employee.department && employee.department.organizationId !== organization.id) ||
+        (employee.team && employee.team.organizationId !== organization.id)
+      )
+        throw new Error(`${organization.name} contains a cross-tenant department or team assignment`);
+      if (employee.team && employee.team.departmentId !== employee.departmentId)
+        throw new Error(`${organization.name} contains a team outside the employee department`);
+      if (employee.manager?.organizationId && employee.manager.organizationId !== organization.id)
+        throw new Error(`${organization.name} contains a cross-tenant manager assignment`);
+      if (employee.user) {
+        if (employee.user.organizationId !== organization.id)
+          throw new Error(`${organization.name} contains a cross-tenant user link`);
+        if (
+          employee.user.assignments.some(
+            (assignment) =>
+              assignment.organizationId !== organization.id ||
+              (assignment.departmentId && assignment.departmentId !== employee.departmentId),
+          )
+        )
+          throw new Error(`${organization.name} contains an invalid role scope`);
+      }
+    }
+  }
+
+  const primaryEmails = [
+    'maya@northstar.local',
+    'aaron@northstar.local',
+    'elena@northstar.local',
+    'olivia@northstar.local',
+    'priya.nair@harborline.local',
+    'marcus.reed@harborline.local',
+    'nadia.rahman@harborline.local',
+    'aisha.khan@harborline.local',
+  ];
+  const users = await prisma.user.findMany({
+    where: { email: { in: primaryEmails } },
+    include: { assignments: true },
+  });
+  if (users.length !== primaryEmails.length) throw new Error('One or more documented demo accounts are missing');
+  for (const user of users) {
+    if (!user.assignments.some((assignment) => assignment.role === 'EMPLOYEE' && assignment.scope === 'SELF'))
+      throw new Error(`${user.email} is missing personal-workspace access`);
+  }
+
+  const balances = await prisma.leaveBalance.findMany({
+    where: { organizationId: { in: organizations.map((organization) => organization.id) }, year: 2026 },
+  });
+  for (const balance of balances) {
+    const [pending, approved] = await Promise.all([
+      prisma.leaveRequest.aggregate({
+        where: {
+          organizationId: balance.organizationId,
+          employeeId: balance.employeeId,
+          policyId: balance.policyId,
+          status: 'PENDING',
+          startDate: { gte: new Date('2026-01-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') },
+        },
+        _sum: { days: true },
+      }),
+      prisma.leaveRequest.aggregate({
+        where: {
+          organizationId: balance.organizationId,
+          employeeId: balance.employeeId,
+          policyId: balance.policyId,
+          status: 'APPROVED',
+          startDate: { gte: new Date('2026-01-01T00:00:00.000Z'), lt: new Date('2027-01-01T00:00:00.000Z') },
+        },
+        _sum: { days: true },
+      }),
+    ]);
+    if (
+      Number(balance.pending) !== Number(pending._sum.days ?? 0) ||
+      Number(balance.used) !== Number(approved._sum.days ?? 0)
+    )
+      throw new Error(`Leave balance ${balance.id} does not match persisted requests`);
+  }
+
+  const northstar = organizations.find((organization) => organization.slug === 'northstar-labs')!;
+  const plan = await prisma.workforcePlan.findFirstOrThrow({
+    where: { organizationId: northstar.id, name: 'Approved engineering expansion plan' },
+    include: {
+      selectedScenario: true,
+      recruitmentDemand: { include: { jobOpening: { include: { applications: true } } } },
+    },
+  });
+  const demand = plan.recruitmentDemand;
+  const opening = demand?.jobOpening;
+  const hiredApplications = opening?.applications.filter((application) => application.stage === 'HIRED') ?? [];
+  if (
+    plan.status !== 'APPROVED' ||
+    plan.approvalState !== 'APPROVED' ||
+    !plan.selectedScenario ||
+    demand?.status !== 'FULFILLED' ||
+    opening?.status !== 'CLOSED' ||
+    hiredApplications.length !== demand.requiredHeadcount ||
+    hiredApplications.length > opening.headcount
+  )
+    throw new Error('Northstar golden-chain state is inconsistent');
+  const convertedEmployeeId = hiredApplications[0]?.employeeId;
+  if (
+    !convertedEmployeeId ||
+    !(await prisma.employeeWorkforceFact.findFirst({
+      where: {
+        organizationId: northstar.id,
+        employeeId: convertedEmployeeId,
+        eventType: 'EMPLOYMENT_START',
+        source: 'RECRUITMENT_CONVERSION',
+      },
+    }))
+  )
+    throw new Error('Northstar golden hire is missing its workforce start fact');
+
+  return organizations.map((organization) => ({
+    slug: organization.slug,
+    employees: organization.employees.length,
+    countedSeats: organization.employees.filter((employee) =>
+      ['PREBOARDING', 'ACTIVE', 'LEAVE_OF_ABSENCE'].includes(employee.status),
+    ).length,
+    employeeLimit: organization.subscriptions[0].employeeLimit,
+  }));
+}
 
 async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('Development seed is disabled in production');
@@ -985,7 +1569,7 @@ async function main() {
     await prisma.roleAssignment.create({
       data: { organizationId: organization.id, userId: record.user.id, role: definition.role, scope: definition.scope },
     });
-    if (definition.role === 'EXECUTIVE')
+    if (definition.role === 'EXECUTIVE' || definition.role === 'HR')
       await prisma.roleAssignment.create({
         data: { organizationId: organization.id, userId: record.user.id, role: 'EMPLOYEE', scope: 'SELF' },
       });
@@ -1027,6 +1611,7 @@ async function main() {
 
   for (const assignment of [
     { userId: hr.user.id, role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null },
+    { userId: hr.user.id, role: 'EMPLOYEE' as const, scope: 'SELF' as const, departmentId: null },
     { userId: manager.user.id, role: 'EMPLOYEE' as const, scope: 'SELF' as const, departmentId: null },
     {
       userId: manager.user.id,
@@ -1103,8 +1688,7 @@ async function main() {
     });
   }
 
-  const today = new Date();
-  const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+  const workDate = new Date('2026-10-24T00:00:00.000Z');
   const onboardingTemplate = await prisma.lifecycleTemplate.upsert({
     where: { organizationId_code: { organizationId: organization.id, code: 'STANDARD_ONBOARDING' } },
     update: { name: 'Standard employee onboarding', type: 'ONBOARDING', active: true },
@@ -1331,6 +1915,46 @@ async function main() {
       });
   }
 
+  const leaveYearStart = new Date('2026-01-01T00:00:00.000Z');
+  const leaveYearEnd = new Date('2027-01-01T00:00:00.000Z');
+  for (const person of allNorthstarPeople) {
+    for (const policy of [leavePolicy, sickPolicy]) {
+      const [pending, approved] = await Promise.all([
+        prisma.leaveRequest.aggregate({
+          where: {
+            organizationId: organization.id,
+            employeeId: person.employee.id,
+            policyId: policy.id,
+            status: 'PENDING',
+            startDate: { gte: leaveYearStart, lt: leaveYearEnd },
+          },
+          _sum: { days: true },
+        }),
+        prisma.leaveRequest.aggregate({
+          where: {
+            organizationId: organization.id,
+            employeeId: person.employee.id,
+            policyId: policy.id,
+            status: 'APPROVED',
+            startDate: { gte: leaveYearStart, lt: leaveYearEnd },
+          },
+          _sum: { days: true },
+        }),
+      ]);
+      await prisma.leaveBalance.update({
+        where: {
+          organizationId_employeeId_policyId_year: {
+            organizationId: organization.id,
+            employeeId: person.employee.id,
+            policyId: policy.id,
+            year: 2026,
+          },
+        },
+        data: { pending: pending._sum.days ?? 0, used: approved._sum.days ?? 0 },
+      });
+    }
+  }
+
   if (
     !(await prisma.lifecyclePlan.findFirst({
       where: { organizationId: organization.id, employeeId: employee.employee.id, type: 'ONBOARDING' },
@@ -1497,6 +2121,350 @@ async function main() {
     });
   }
 
+  const goldenHire = northstarPeople.get('engineer2')!;
+  const goldenJoinDate = new Date('2026-09-15T00:00:00.000Z');
+  const goldenEmployee = await prisma.employee.update({
+    where: { id: goldenHire.employee.id },
+    data: { joinedAt: goldenJoinDate, status: 'ACTIVE' },
+    include: { department: { select: { name: true } }, team: { select: { name: true } } },
+  });
+  const goldenStartFact = workforceFactData({
+    employee: goldenEmployee,
+    eventType: 'EMPLOYMENT_START',
+    effectiveAt: goldenJoinDate,
+    source: 'RECRUITMENT_CONVERSION',
+    sourceKey: `recruitment-conversion:${goldenEmployee.id}:start`,
+    recordedByUserId: hr.user.id,
+  });
+  await prisma.employeeWorkforceFact.upsert({
+    where: { sourceKey: goldenStartFact.sourceKey },
+    update: goldenStartFact,
+    create: goldenStartFact,
+  });
+  await prisma.employeeWorkforceFact.deleteMany({
+    where: {
+      employeeId: goldenEmployee.id,
+      eventType: 'EMPLOYMENT_START',
+      sourceKey: { not: goldenStartFact.sourceKey },
+    },
+  });
+  if (
+    !(await prisma.lifecyclePlan.findFirst({
+      where: { organizationId: organization.id, employeeId: goldenEmployee.id, type: 'ONBOARDING' },
+    }))
+  )
+    await prisma.lifecyclePlan.create({
+      data: {
+        organizationId: organization.id,
+        employeeId: goldenEmployee.id,
+        templateId: onboardingTemplate.id,
+        type: 'ONBOARDING',
+        status: 'IN_PROGRESS',
+        targetDate: goldenJoinDate,
+        tasks: {
+          create: [
+            {
+              organizationId: organization.id,
+              title: 'Verify identity and employment records',
+              status: 'COMPLETE',
+              completedAt: new Date('2026-09-10T00:00:00.000Z'),
+              assigneeUserId: hr.user.id,
+              dueAt: new Date('2026-09-10T00:00:00.000Z'),
+            },
+            {
+              organizationId: organization.id,
+              title: 'Complete first-month engineering orientation',
+              status: 'IN_PROGRESS',
+              assigneeUserId: manager.user.id,
+              dueAt: new Date('2026-10-15T00:00:00.000Z'),
+            },
+          ],
+        },
+      },
+    });
+
+  const goldenInsight = await prisma.workforceInsight.upsert({
+    where: { fingerprint: `${organization.id}:${engineeringDepartment.id}:HIRING_GAP:demo-fulfilled` },
+    update: {
+      departmentId: engineeringDepartment.id,
+      severity: 'MEDIUM',
+      status: 'RESOLVED',
+      explanation:
+        'Engineering needed one additional employee to meet its approved workforce target. The gap was resolved through a governed recruitment cycle.',
+      evidence: {
+        rule: 'Approved engineering target exceeded the effective workforce baseline by one employee.',
+        window: { from: '2026-07-01', to: '2026-09-15' },
+        metrics: { baselineHeadcount: 5, targetHeadcount: 6, workforceGap: 1, hiresCompleted: 1 },
+        references: [{ type: 'EmployeeWorkforceFact', id: goldenStartFact.sourceKey }],
+      },
+      detectedAt: new Date('2026-07-01T00:00:00.000Z'),
+      resolvedAt: goldenJoinDate,
+    },
+    create: {
+      organizationId: organization.id,
+      departmentId: engineeringDepartment.id,
+      type: 'HIRING_GAP',
+      severity: 'MEDIUM',
+      status: 'RESOLVED',
+      explanation:
+        'Engineering needed one additional employee to meet its approved workforce target. The gap was resolved through a governed recruitment cycle.',
+      evidence: {
+        rule: 'Approved engineering target exceeded the effective workforce baseline by one employee.',
+        window: { from: '2026-07-01', to: '2026-09-15' },
+        metrics: { baselineHeadcount: 5, targetHeadcount: 6, workforceGap: 1, hiresCompleted: 1 },
+        references: [{ type: 'EmployeeWorkforceFact', id: goldenStartFact.sourceKey }],
+      },
+      fingerprint: `${organization.id}:${engineeringDepartment.id}:HIRING_GAP:demo-fulfilled`,
+      detectedAt: new Date('2026-07-01T00:00:00.000Z'),
+      resolvedAt: goldenJoinDate,
+    },
+  });
+  const goldenScenario = await prisma.workforceScenario.upsert({
+    where: {
+      organizationId_groupId_version: {
+        organizationId: organization.id,
+        groupId: 'northstar-engineering-expansion',
+        version: 1,
+      },
+    },
+    update: {
+      departmentId: engineeringDepartment.id,
+      name: 'Engineering workforce expansion',
+      description: 'Model one governed engineering hire without changing operational employee records.',
+      baselineFrom: new Date('2026-06-01T00:00:00.000Z'),
+      baselineTo: new Date('2026-06-30T00:00:00.000Z'),
+      assumptions: {
+        addEmployees: 1,
+        removeEmployees: 0,
+        hiringTargetAdjustment: 1,
+        departmentHeadcountTarget: 6,
+        sourceInsightId: goldenInsight.id,
+      },
+      baselineSnapshot: {
+        source: 'EMPLOYEE_WORKFORCE_FACTS',
+        coverageFrom: '2025-04-01',
+        asOf: '2026-06-30',
+        headcount: 5,
+      },
+      result: {
+        baselineHeadcount: 5,
+        scenarioHeadcount: 6,
+        headcountChange: 1,
+        workforceTarget: 6,
+        baselineWorkforceGap: 1,
+        workforceGap: 0,
+        baselineHiringTarget: 0,
+        scenarioHiringTarget: 1,
+        relatedHiringGap: {
+          baseline: 1,
+          scenario: 0,
+          change: -1,
+          coveredOpenings: 1,
+          relatedInsightIds: [goldenInsight.id],
+        },
+        departmentImpact: {
+          allocation: 'SCOPED',
+          departmentId: engineeringDepartment.id,
+          departmentName: engineeringDepartment.name,
+          baselineHeadcount: 5,
+          scenarioHeadcount: 6,
+          change: 1,
+          target: 6,
+          gap: 0,
+        },
+      },
+      status: 'READY',
+      isLatest: true,
+      createdByUserId: hr.user.id,
+    },
+    create: {
+      organizationId: organization.id,
+      departmentId: engineeringDepartment.id,
+      groupId: 'northstar-engineering-expansion',
+      name: 'Engineering workforce expansion',
+      description: 'Model one governed engineering hire without changing operational employee records.',
+      baselineFrom: new Date('2026-06-01T00:00:00.000Z'),
+      baselineTo: new Date('2026-06-30T00:00:00.000Z'),
+      assumptions: {
+        addEmployees: 1,
+        removeEmployees: 0,
+        hiringTargetAdjustment: 1,
+        departmentHeadcountTarget: 6,
+        sourceInsightId: goldenInsight.id,
+      },
+      baselineSnapshot: {
+        source: 'EMPLOYEE_WORKFORCE_FACTS',
+        coverageFrom: '2025-04-01',
+        asOf: '2026-06-30',
+        headcount: 5,
+      },
+      result: {
+        baselineHeadcount: 5,
+        scenarioHeadcount: 6,
+        headcountChange: 1,
+        workforceTarget: 6,
+        baselineWorkforceGap: 1,
+        workforceGap: 0,
+        baselineHiringTarget: 0,
+        scenarioHiringTarget: 1,
+        relatedHiringGap: {
+          baseline: 1,
+          scenario: 0,
+          change: -1,
+          coveredOpenings: 1,
+          relatedInsightIds: [goldenInsight.id],
+        },
+        departmentImpact: {
+          allocation: 'SCOPED',
+          departmentId: engineeringDepartment.id,
+          departmentName: engineeringDepartment.name,
+          baselineHeadcount: 5,
+          scenarioHeadcount: 6,
+          change: 1,
+          target: 6,
+          gap: 0,
+        },
+      },
+      version: 1,
+      status: 'READY',
+      isLatest: true,
+      createdByUserId: hr.user.id,
+    },
+  });
+  let goldenPlan = await prisma.workforcePlan.findFirst({
+    where: { organizationId: organization.id, name: 'Approved engineering expansion plan' },
+  });
+  const goldenPlanData = {
+    departmentId: engineeringDepartment.id,
+    selectedScenarioId: goldenScenario.id,
+    description: 'Approved plan to add one software engineer through the governed recruitment workflow.',
+    planningPeriodStart: new Date('2026-07-01T00:00:00.000Z'),
+    planningPeriodEnd: new Date('2026-12-31T00:00:00.000Z'),
+    baselineDate: new Date('2026-06-30T00:00:00.000Z'),
+    currentHeadcount: 5,
+    targetHeadcount: 6,
+    requiredChange: 1,
+    workforceGap: 1,
+    baselineSnapshot: {
+      source: 'WORKFORCE_SCENARIO',
+      scenarioId: goldenScenario.id,
+      scenarioName: goldenScenario.name,
+      scenarioVersion: goldenScenario.version,
+      scenarioBaseline: goldenScenario.baselineSnapshot,
+      scenarioResult: goldenScenario.result,
+    },
+    departmentAllocation: {
+      departmentId: engineeringDepartment.id,
+      departmentName: engineeringDepartment.name,
+      currentHeadcount: 5,
+      targetHeadcount: 6,
+      gap: 1,
+    },
+    ownerUserId: hr.user.id,
+    status: 'APPROVED' as const,
+    approvalState: 'APPROVED' as const,
+    decisionByUserId: ceo.user.id,
+    decisionAt: new Date('2026-07-05T00:00:00.000Z'),
+    decisionReason: 'Approved to support the engineering delivery roadmap.',
+    createdByUserId: hr.user.id,
+  };
+  goldenPlan = goldenPlan
+    ? await prisma.workforcePlan.update({ where: { id: goldenPlan.id }, data: goldenPlanData })
+    : await prisma.workforcePlan.create({
+        data: { organizationId: organization.id, name: 'Approved engineering expansion plan', ...goldenPlanData },
+      });
+  const goldenDemand = await prisma.recruitmentDemand.upsert({
+    where: { workforcePlanId: goldenPlan.id },
+    update: {
+      departmentId: engineeringDepartment.id,
+      requiredHeadcount: 1,
+      teamAllocation: [{ teamId: platformTeam.id, teamName: platformTeam.name, headcount: 1 }],
+      status: 'FULFILLED',
+      createdByUserId: hr.user.id,
+    },
+    create: {
+      organizationId: organization.id,
+      departmentId: engineeringDepartment.id,
+      workforcePlanId: goldenPlan.id,
+      requiredHeadcount: 1,
+      teamAllocation: [{ teamId: platformTeam.id, teamName: platformTeam.name, headcount: 1 }],
+      status: 'FULFILLED',
+      createdByUserId: hr.user.id,
+    },
+  });
+  let goldenOpening = await prisma.jobOpening.findUnique({
+    where: { recruitmentDemandId: goldenDemand.id },
+  });
+  const goldenOpeningData = {
+    departmentId: engineeringDepartment.id,
+    title: 'Software Engineer — Engineering expansion',
+    description: 'Demand-linked opening for the approved Northstar engineering expansion plan.',
+    location: 'India · Hybrid',
+    employmentType: 'FULL_TIME',
+    headcount: 1,
+    status: 'CLOSED' as const,
+    createdByUserId: hr.user.id,
+  };
+  goldenOpening = goldenOpening
+    ? await prisma.jobOpening.update({ where: { id: goldenOpening.id }, data: goldenOpeningData })
+    : await prisma.jobOpening.create({
+        data: {
+          organizationId: organization.id,
+          recruitmentDemandId: goldenDemand.id,
+          ...goldenOpeningData,
+        },
+      });
+  const goldenCandidate = await prisma.candidate.upsert({
+    where: { organizationId_email: { organizationId: organization.id, email: goldenHire.user.email } },
+    update: { firstName: 'Sophia', lastName: 'Chen', source: 'Engineering referral' },
+    create: {
+      organizationId: organization.id,
+      firstName: 'Sophia',
+      lastName: 'Chen',
+      email: goldenHire.user.email,
+      source: 'Engineering referral',
+    },
+  });
+  const goldenApplication = await prisma.jobApplication.upsert({
+    where: {
+      organizationId_jobOpeningId_candidateId: {
+        organizationId: organization.id,
+        jobOpeningId: goldenOpening.id,
+        candidateId: goldenCandidate.id,
+      },
+    },
+    update: {
+      employeeId: goldenEmployee.id,
+      stage: 'HIRED',
+      note: 'Converted through the approved engineering expansion demand.',
+      convertedAt: goldenJoinDate,
+    },
+    create: {
+      organizationId: organization.id,
+      jobOpeningId: goldenOpening.id,
+      candidateId: goldenCandidate.id,
+      employeeId: goldenEmployee.id,
+      stage: 'HIRED',
+      note: 'Converted through the approved engineering expansion demand.',
+      appliedAt: new Date('2026-07-12T00:00:00.000Z'),
+      convertedAt: goldenJoinDate,
+    },
+  });
+  for (const audit of [
+    { action: 'WORKFORCE_PLAN_APPROVED', resourceType: 'WorkforcePlan', resourceId: goldenPlan.id },
+    { action: 'RECRUITMENT_OPENING_CREATED', resourceType: 'JobOpening', resourceId: goldenOpening.id },
+    { action: 'CANDIDATE_HIRED', resourceType: 'JobApplication', resourceId: goldenApplication.id },
+  ])
+    if (!(await prisma.auditLog.findFirst({ where: { organizationId: organization.id, ...audit } })))
+      await prisma.auditLog.create({
+        data: {
+          organizationId: organization.id,
+          actorUserId: audit.action === 'WORKFORCE_PLAN_APPROVED' ? ceo.user.id : hr.user.id,
+          ...audit,
+          reason: 'Northstar fictional golden-chain demonstration',
+        },
+      });
+
   if (
     !(await prisma.performanceGoal.findFirst({
       where: {
@@ -1513,7 +2481,31 @@ async function main() {
         title: 'Improve product discovery quality',
         description: 'Run structured research and ship two validated workflow improvements.',
         progress: 60,
+        status: 'IN_PROGRESS',
         targetDate: new Date('2026-12-15T00:00:00.000Z'),
+      },
+    });
+  }
+  if (
+    !(await prisma.performanceGoal.findFirst({
+      where: {
+        organizationId: organization.id,
+        employeeId: employee.employee.id,
+        title: 'Complete annual security learning',
+      },
+    }))
+  ) {
+    await prisma.performanceGoal.create({
+      data: {
+        organizationId: organization.id,
+        employeeId: employee.employee.id,
+        title: 'Complete annual security learning',
+        description: 'Finish the annual secure-data curriculum and apply its handling checklist.',
+        successCriteria: 'All required modules completed and the final assessment passed.',
+        source: 'PERSONAL',
+        progress: 100,
+        status: 'COMPLETED',
+        targetDate: new Date('2026-08-31T00:00:00.000Z'),
       },
     });
   }
@@ -1554,13 +2546,18 @@ async function main() {
         employeeId: employee.employee.id,
       },
     },
-    update: {},
+    update: {
+      status: 'COMPLETE',
+      progress: 100,
+      completedAt: new Date('2026-08-20T00:00:00.000Z'),
+    },
     create: {
       organizationId: organization.id,
       courseId: course.id,
       employeeId: employee.employee.id,
-      status: 'IN_PROGRESS',
-      progress: 50,
+      status: 'COMPLETE',
+      progress: 100,
+      completedAt: new Date('2026-08-20T00:00:00.000Z'),
     },
   });
 
@@ -1575,31 +2572,36 @@ async function main() {
       person: northstarPeople.get('engineer1')!,
       title: 'Reduce platform support incidents',
       description: 'Resolve recurring causes and improve service documentation.',
-      progress: 80,
+      progress: 35,
+      status: 'AT_RISK' as const,
     },
     {
       person: northstarPeople.get('engineer2')!,
       title: 'Strengthen automated test coverage',
       description: 'Add regression coverage for three critical workflows.',
       progress: 45,
+      status: 'IN_PROGRESS' as const,
     },
     {
       person: productLead,
       title: 'Validate the employee mobile journey',
       description: 'Complete discovery and ship the approved mobile workflow improvements.',
       progress: 65,
+      status: 'IN_PROGRESS' as const,
     },
     {
       person: northstarPeople.get('researcher')!,
       title: 'Complete quarterly workforce research',
       description: 'Deliver evidence-backed insights for the product roadmap.',
       progress: 55,
+      status: 'IN_PROGRESS' as const,
     },
     {
       person: peoplePartner,
       title: 'Improve onboarding completion',
       description: 'Reach 95% on-time completion for new-hire onboarding tasks.',
       progress: 88,
+      status: 'IN_PROGRESS' as const,
     },
   ];
   for (const fixture of goalFixtures) {
@@ -1612,7 +2614,7 @@ async function main() {
         data: {
           description: fixture.description,
           progress: fixture.progress,
-          status: 'ACTIVE',
+          status: fixture.status ?? (fixture.progress === 100 ? 'COMPLETED' : 'IN_PROGRESS'),
           targetDate: new Date('2026-12-15T00:00:00.000Z'),
         },
       });
@@ -1624,7 +2626,7 @@ async function main() {
           title: fixture.title,
           description: fixture.description,
           progress: fixture.progress,
-          status: 'ACTIVE',
+          status: fixture.status ?? (fixture.progress === 100 ? 'COMPLETED' : 'IN_PROGRESS'),
           targetDate: new Date('2026-12-15T00:00:00.000Z'),
         },
       });
@@ -1681,7 +2683,12 @@ async function main() {
   }
   for (const [personIndex, person] of allNorthstarPeople.entries()) {
     const selectedCourse = demoCourses[personIndex % demoCourses.length];
-    const progress = [25, 50, 75, 100][personIndex % 4];
+    const progress =
+      person.employee.id === employee.employee.id
+        ? 100
+        : person.employee.id === northstarPeople.get('engineer1')!.employee.id
+          ? 55
+          : [25, 50, 75, 100][personIndex % 4];
     await prisma.courseEnrollment.upsert({
       where: {
         organizationId_courseId_employeeId: {
@@ -2166,20 +3173,34 @@ async function main() {
       });
   }
 
-  await prisma.auditLog.create({
-    data: {
-      organizationId: organization.id,
-      action: 'DEVELOPMENT_SEED_APPLIED',
-      resourceType: 'Organization',
-      resourceId: organization.id,
-      reason: 'Local fictional development environment',
-    },
-  });
+  if (
+    !(await prisma.auditLog.findFirst({
+      where: {
+        organizationId: organization.id,
+        action: 'DEVELOPMENT_SEED_APPLIED',
+        resourceType: 'Organization',
+        resourceId: organization.id,
+      },
+    }))
+  )
+    await prisma.auditLog.create({
+      data: {
+        organizationId: organization.id,
+        action: 'DEVELOPMENT_SEED_APPLIED',
+        resourceType: 'Organization',
+        resourceId: organization.id,
+        reason: 'Local fictional development environment',
+      },
+    });
 
   for (const tenant of loginTenants) await seedLoginTenant(tenant, passwordHash);
+  await seedHarborlineDemo();
+  const verification = await verifyDemoDataset();
 
   console.log('Northstar Labs fictional development seed applied.');
-  console.log('Harborline Logistics and Lumina Health Systems database login tenants applied.');
+  console.log('Harborline Logistics fictional multi-tenant comparison seed applied.');
+  console.log('Lumina Health Systems retained as a lightweight workspace template.');
+  console.log(`Demo consistency verified: ${JSON.stringify(verification)}`);
   console.log('Local password for seeded accounts: CitiSphere2026!');
 }
 

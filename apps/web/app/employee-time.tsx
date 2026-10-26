@@ -12,6 +12,7 @@ import {
 } from './workflow-ui';
 
 import type { RoleName } from './workspace-role';
+import { EmployeeAttendancePage, EmployeeLeavePage } from './employee-time-core';
 type Balance = { id: string; entitled: string; used: string; pending: string; policy: { id: string; name: string } };
 type LeaveRequest = {
   id: string;
@@ -26,6 +27,11 @@ type LeaveRequest = {
 type Attendance = { id: string; workDate: string; checkInAt: string; checkOutAt?: string | null; status: string };
 
 export function LeavePage({ role, personal = false }: { role: RoleName; personal?: boolean }) {
+  if (personal || role === 'Employee') return <EmployeeLeavePage />;
+  return <LegacyLeavePage role={role} personal={personal} />;
+}
+
+function LegacyLeavePage({ role, personal = false }: { role: RoleName; personal?: boolean }) {
   const [balances, setBalances] = useState<Balance[]>([]);
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [message, setMessage] = useState('');
@@ -242,6 +248,10 @@ export function LeavePage({ role, personal = false }: { role: RoleName; personal
 }
 
 export function AttendancePage() {
+  return <EmployeeAttendancePage />;
+}
+
+export function LegacyAttendancePage() {
   const [today, setToday] = useState<Attendance | null>(null);
   const [history, setHistory] = useState<Attendance[]>([]);
   const [message, setMessage] = useState('');

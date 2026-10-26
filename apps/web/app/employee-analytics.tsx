@@ -140,8 +140,8 @@ export function EmployeeAnalyticsPage({
   }, [employeeAnalytics.attendance]);
 
   const goalSummary = useMemo(() => {
-    const active = employeeAnalytics.goals.filter((goal) => goal.status !== 'COMPLETE');
-    const completed = employeeAnalytics.goals.filter((goal) => goal.status === 'COMPLETE');
+    const active = employeeAnalytics.goals.filter((goal) => !['COMPLETED', 'CANCELED'].includes(goal.status));
+    const completed = employeeAnalytics.goals.filter((goal) => goal.status === 'COMPLETED');
     const average = employeeAnalytics.goals.length
       ? Math.round(
           employeeAnalytics.goals.reduce((sum, goal) => sum + goal.progress, 0) / employeeAnalytics.goals.length,

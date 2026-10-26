@@ -14,9 +14,9 @@ $accounts = @(
     '/attendance', '/attendance/today', '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests',
     '/notifications', '/documents', '/payroll/me', '/talent/goals', '/talent/reviews', '/talent/courses',
     '/service-requests', '/policies', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/subscriptions/current', '/organization/branding'
-  ); DeniedRoutes = @('/audit', '/email-delivery/summary', '/payroll/runs', '/invitations') },
+  ); DeniedRoutes = @('/audit', '/email-delivery/summary', '/payroll/runs', '/invitations', '/invitations/users/access') },
   @{ Role = 'HR'; Email = 'maya@northstar.local'; Routes = @(
-    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/invitations',
+    '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/invitations', '/invitations/users/access',
     '/profile/me', '/attendance', '/attendance/today', '/attendance/team',
     '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests', '/notifications', '/documents',
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
@@ -31,7 +31,7 @@ $accounts = @(
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
     '/talent/goals', '/talent/reviews', '/talent/courses', '/service-requests',
     '/engagement/pulses', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/insights/summary', '/subscriptions/current'
-  ); DeniedRoutes = @('/invitations', '/email-delivery/summary') }
+  ); DeniedRoutes = @('/invitations', '/invitations/users/access', '/email-delivery/summary') }
 )
 
 $results = [System.Collections.Generic.List[object]]::new()

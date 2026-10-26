@@ -71,6 +71,18 @@ function renderEmail(row: OutboxRow) {
       html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><p style="color:#647fd2;font-weight:700;letter-spacing:.08em">CITISPHERE SECURITY</p><h1 style="font-size:28px">Confirm your sign-in</h1><p>Hello ${firstName},</p><p>Use this one-time code to finish signing in to ${escapeHtml(row.payload.organizationName ?? 'your company')}.</p><p style="font-size:32px;letter-spacing:.25em;font-weight:800;padding:18px 20px;background:#f2f5f2;border-radius:12px;text-align:center">${escapeHtml(row.payload.code)}</p><p style="color:#6e7772;font-size:13px">The code expires in ${escapeHtml(row.payload.expiresInMinutes ?? 10)} minutes. Never share it with anyone.</p></div>`,
     };
   }
+  if (row.template === 'EMAIL_VERIFICATION') {
+    return {
+      text: `Hello ${String(row.payload.firstName ?? '')}, your CitiSphere email verification code is ${String(row.payload.code ?? '')}. It expires in ${String(row.payload.expiresInMinutes ?? 10)} minutes.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><p style="color:#647fd2;font-weight:700;letter-spacing:.08em">CITISPHERE SECURITY</p><h1 style="font-size:28px">Verify your email</h1><p>Hello ${firstName},</p><p>Use this one-time code to verify your email for ${escapeHtml(row.payload.organizationName ?? 'your company')}.</p><p style="font-size:32px;letter-spacing:.25em;font-weight:800;padding:18px 20px;background:#f2f5f2;border-radius:12px;text-align:center">${escapeHtml(row.payload.code)}</p><p style="color:#6e7772;font-size:13px">The code expires in ${escapeHtml(row.payload.expiresInMinutes ?? 10)} minutes. Never share it with anyone.</p></div>`,
+    };
+  }
+  if (row.template === 'PASSWORD_RESET_OTP') {
+    return {
+      text: `Hello ${String(row.payload.firstName ?? '')}, your CitiSphere password reset code is ${String(row.payload.code ?? '')}. It expires in ${String(row.payload.expiresInMinutes ?? 10)} minutes.`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:32px;color:#202420"><p style="color:#647fd2;font-weight:700;letter-spacing:.08em">CITISPHERE SECURITY</p><h1 style="font-size:28px">Reset your password</h1><p>Hello ${firstName},</p><p>Use this one-time code to continue resetting your ${escapeHtml(row.payload.organizationName ?? '')} CitiSphere password.</p><p style="font-size:32px;letter-spacing:.25em;font-weight:800;padding:18px 20px;background:#f2f5f2;border-radius:12px;text-align:center">${escapeHtml(row.payload.code)}</p><p style="color:#6e7772;font-size:13px">The code expires in ${escapeHtml(row.payload.expiresInMinutes ?? 10)} minutes. Ignore this message if you did not request it.</p></div>`,
+    };
+  }
   if (row.template === 'SECURITY_NOTICE') {
     return {
       text: `Hello ${String(row.payload.firstName ?? '')}, ${String(row.payload.action ?? 'Your CitiSphere security settings changed.')}`,
@@ -121,7 +133,12 @@ async function processEmailOutbox() {
       ...content,
     });
     await pool.query(
-      `UPDATE "EmailOutbox" SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL, "updatedAt" = NOW() WHERE "id" = $1`,
+      `UPDATE "EmailOutbox"
+       SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL,
+           "payload" = CASE WHEN "template" IN ('EMPLOYEE_ACTIVATION', 'PASSWORD_RESET', 'LOGIN_VERIFICATION', 'EMAIL_VERIFICATION', 'PASSWORD_RESET_OTP')
+             THEN '{"redacted":true}'::jsonb ELSE "payload" END,
+           "updatedAt" = NOW()
+       WHERE "id" = $1`,
       [row.id, result.messageId || null],
     );
     console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));

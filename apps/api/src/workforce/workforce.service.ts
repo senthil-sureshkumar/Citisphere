@@ -18,6 +18,7 @@ import {
   CreateLifecycleTemplateDto,
   UpdateLifecycleTaskDto,
   UpdateLifecycleTemplateDto,
+  UpdateProfilePhotoDto,
 } from './workforce.dto';
 
 @Injectable()
@@ -73,19 +74,299 @@ export class WorkforceService {
     return this.prisma.employee.findFirstOrThrow({
       where: { id: auth.employeeId, organizationId: auth.organizationId },
       include: {
+        organization: { select: { id: true, name: true } },
         department: true,
         team: true,
         location: true,
         manager: { select: { id: true, firstName: true, lastName: true, workEmail: true } },
+        profilePhoto: { select: { id: true, contentType: true, sizeBytes: true, updatedAt: true } },
       },
     });
   }
 
-  attendance(auth: AuthContext) {
-    return this.prisma.attendanceEntry.findMany({
+  async personalActivity(auth: AuthContext) {
+    const [attendance, leave, goals, documents, requests, security] = await Promise.all([
+      this.prisma.attendanceEntry.findMany({
+        where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+        select: { id: true, checkInAt: true, checkOutAt: true, status: true },
+        orderBy: { checkInAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.leaveRequest.findMany({
+        where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          decidedAt: true,
+          policy: { select: { name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.performanceGoal.findMany({
+        where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+        select: { id: true, title: true, progress: true, status: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.employeeDocument.findMany({
+        where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+        select: { id: true, title: true, category: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.serviceRequest.findMany({
+        where: { organizationId: auth.organizationId, requesterUserId: auth.userId },
+        select: { id: true, subject: true, status: true, createdAt: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.auditLog.findMany({
+        where: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: {
+            in: [
+              'LOGIN',
+              'EMAIL_VERIFIED',
+              'PASSWORD_CHANGED',
+              'MFA_ENABLED',
+              'MFA_DISABLED',
+              'EMPLOYEE_DOCUMENT_DELETED',
+              'EMPLOYEE_PROFILE_PHOTO_ADDED',
+              'EMPLOYEE_PROFILE_PHOTO_REPLACED',
+              'EMPLOYEE_PROFILE_PHOTO_DELETED',
+            ],
+          },
+        },
+        select: { id: true, action: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+    ]);
+
+    const events: Array<{
+      id: string;
+      type: string;
+      title: string;
+      description: string;
+      status?: string;
+      occurredAt: Date;
+      href?: string;
+    }> = [];
+    for (const entry of attendance) {
+      events.push({
+        id: `attendance-in-${entry.id}`,
+        type: 'ATTENDANCE',
+        title: 'Checked in',
+        description: 'Your attendance entry was recorded.',
+        status: entry.status,
+        occurredAt: entry.checkInAt,
+        href: 'Attendance',
+      });
+      if (entry.checkOutAt)
+        events.push({
+          id: `attendance-out-${entry.id}`,
+          type: 'ATTENDANCE',
+          title: 'Checked out',
+          description: 'Your workday was completed.',
+          status: entry.status,
+          occurredAt: entry.checkOutAt,
+          href: 'Attendance',
+        });
+    }
+    for (const request of leave) {
+      events.push({
+        id: `leave-request-${request.id}`,
+        type: 'LEAVE',
+        title: `${request.policy.name} requested`,
+        description: 'Your leave request was submitted for review.',
+        status: request.status,
+        occurredAt: request.createdAt,
+        href: 'Leave',
+      });
+      if (request.decidedAt)
+        events.push({
+          id: `leave-decision-${request.id}`,
+          type: 'LEAVE',
+          title: `Leave ${request.status.toLowerCase()}`,
+          description: `A decision was recorded for your ${request.policy.name} request.`,
+          status: request.status,
+          occurredAt: request.decidedAt,
+          href: 'Leave',
+        });
+    }
+    goals.forEach((goal) =>
+      events.push({
+        id: `goal-${goal.id}`,
+        type: 'GOAL',
+        title: goal.title,
+        description: `Goal progress is ${goal.progress}%.`,
+        status: goal.status,
+        occurredAt: goal.updatedAt,
+        href: 'Goals & Performance',
+      }),
+    );
+    documents.forEach((document) =>
+      events.push({
+        id: `document-${document.id}`,
+        type: 'DOCUMENT',
+        title: document.title,
+        description: `${document.category.toLowerCase().replaceAll('_', ' ')} document uploaded.`,
+        status: 'ADDED',
+        occurredAt: document.createdAt,
+        href: 'Payroll & Documents',
+      }),
+    );
+    requests.forEach((request) =>
+      events.push({
+        id: `service-${request.id}`,
+        type: 'REQUEST',
+        title: request.subject,
+        description: 'Your People Operations request was updated.',
+        status: request.status,
+        occurredAt: request.updatedAt,
+        href: 'Requests & Activity',
+      }),
+    );
+    const securityLabels: Record<string, string> = {
+      LOGIN: 'Signed in',
+      EMAIL_VERIFIED: 'Email verified',
+      PASSWORD_CHANGED: 'Password changed',
+      MFA_ENABLED: 'Two-step verification enabled',
+      MFA_DISABLED: 'Two-step verification disabled',
+      EMPLOYEE_DOCUMENT_DELETED: 'Document deleted',
+      EMPLOYEE_PROFILE_PHOTO_ADDED: 'Profile photo added',
+      EMPLOYEE_PROFILE_PHOTO_REPLACED: 'Profile photo replaced',
+      EMPLOYEE_PROFILE_PHOTO_DELETED: 'Profile photo deleted',
+    };
+    security.forEach((entry) =>
+      events.push({
+        id: `account-${entry.id}`,
+        type: 'ACCOUNT',
+        title: securityLabels[entry.action] ?? 'Account activity',
+        description: 'A security or personal-record action was completed on your account.',
+        status: 'COMPLETED',
+        occurredAt: entry.createdAt,
+        href: entry.action.startsWith('EMPLOYEE_DOCUMENT') ? 'Payroll & Documents' : 'My Profile',
+      }),
+    );
+    return events.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime()).slice(0, 60);
+  }
+
+  private ensureProfilePhotoAccess(auth: AuthContext, employeeId: string) {
+    if (employeeId !== auth.employeeId && !hasOrganizationHrAccess(auth))
+      throw new ForbiddenException('Profile photos are limited to the employee and organization HR');
+  }
+
+  async profilePhotoContent(auth: AuthContext, employeeId = auth.employeeId) {
+    this.ensureProfilePhotoAccess(auth, employeeId);
+    const photo = await this.prisma.employeeProfilePhoto.findFirst({
+      where: { organizationId: auth.organizationId, employeeId },
+    });
+    if (!photo) throw new NotFoundException('Profile photo not found');
+    return { photo, content: await this.storage.read(photo.storageKey) };
+  }
+
+  async updateProfilePhoto(auth: AuthContext, input: UpdateProfilePhotoDto) {
+    const content = Buffer.from(input.contentBase64, 'base64');
+    if (!content.length || content.length > 5_000_000)
+      throw new BadRequestException('Profile photo must contain between 1 byte and 5 MB');
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: auth.employeeId, organizationId: auth.organizationId },
+      select: { id: true },
+    });
+    if (!employee) throw new NotFoundException('Employee not found');
+    const existing = await this.prisma.employeeProfilePhoto.findUnique({ where: { employeeId: auth.employeeId } });
+    const stored = await this.storage.save(
+      auth.organizationId,
+      auth.employeeId,
+      input.contentBase64,
+      input.contentType.toLowerCase(),
+    );
+    let photo;
+    try {
+      photo = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.employeeProfilePhoto.upsert({
+          where: { employeeId: auth.employeeId },
+          create: {
+            organizationId: auth.organizationId,
+            employeeId: auth.employeeId,
+            fileName: input.fileName.trim(),
+            storageKey: stored.key,
+            contentType: input.contentType.toLowerCase(),
+            sizeBytes: stored.sizeBytes,
+          },
+          update: {
+            fileName: input.fileName.trim(),
+            storageKey: stored.key,
+            contentType: input.contentType.toLowerCase(),
+            sizeBytes: stored.sizeBytes,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId: auth.organizationId,
+            actorUserId: auth.userId,
+            action: existing ? 'EMPLOYEE_PROFILE_PHOTO_REPLACED' : 'EMPLOYEE_PROFILE_PHOTO_ADDED',
+            resourceType: 'EmployeeProfilePhoto',
+            resourceId: updated.id,
+            metadata: { employeeId: auth.employeeId, contentType: updated.contentType, sizeBytes: updated.sizeBytes },
+          },
+        });
+        return updated;
+      });
+    } catch (error) {
+      await this.storage.remove(stored.key);
+      throw error;
+    }
+    if (existing?.storageKey && existing.storageKey !== stored.key)
+      await this.storage.remove(existing.storageKey).catch(() => undefined);
+    return {
+      id: photo.id,
+      contentType: photo.contentType,
+      sizeBytes: photo.sizeBytes,
+      updatedAt: photo.updatedAt,
+    };
+  }
+
+  async deleteProfilePhoto(auth: AuthContext) {
+    const photo = await this.prisma.employeeProfilePhoto.findFirst({
       where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+    });
+    if (!photo) throw new NotFoundException('Profile photo not found');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.employeeProfilePhoto.delete({ where: { id: photo.id } });
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: 'EMPLOYEE_PROFILE_PHOTO_DELETED',
+          resourceType: 'EmployeeProfilePhoto',
+          resourceId: photo.id,
+          metadata: { employeeId: auth.employeeId },
+        },
+      });
+    });
+    await this.storage.remove(photo.storageKey).catch(() => undefined);
+    return { deleted: true };
+  }
+
+  attendance(auth: AuthContext, range: AttendanceRangeDto = {}) {
+    const from = range.from ? new Date(`${range.from.slice(0, 10)}T00:00:00.000Z`) : undefined;
+    const to = range.to ? new Date(`${range.to.slice(0, 10)}T23:59:59.999Z`) : undefined;
+    if (from && to && to < from) throw new BadRequestException('The attendance end date must follow the start date');
+    if (from && to && Math.floor((to.getTime() - from.getTime()) / 86_400_000) + 1 > 366)
+      throw new BadRequestException('Attendance history supports a maximum range of 366 days');
+    return this.prisma.attendanceEntry.findMany({
+      where: {
+        organizationId: auth.organizationId,
+        employeeId: auth.employeeId,
+        ...(from || to ? { workDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+      },
       orderBy: { workDate: 'desc' },
-      take: 31,
+      ...(from || to ? {} : { take: 31 }),
     });
   }
   async attendanceToday(auth: AuthContext) {
@@ -200,9 +481,14 @@ export class WorkforceService {
     return updated;
   }
 
-  async documents(auth: AuthContext) {
+  async documents(auth: AuthContext, selfOnly = false) {
     const employeeIds = (
-      await this.prisma.employee.findMany({ where: this.documentEmployeeWhere(auth), select: { id: true } })
+      await this.prisma.employee.findMany({
+        where: selfOnly
+          ? { organizationId: auth.organizationId, id: auth.employeeId }
+          : this.documentEmployeeWhere(auth),
+        select: { id: true },
+      })
     ).map((item) => item.id);
     return this.prisma.employeeDocument.findMany({
       where: { organizationId: auth.organizationId, employeeId: { in: employeeIds } },
@@ -512,6 +798,13 @@ export class WorkforceService {
       throw new ForbiddenException('This task is not assigned to you');
     if (task.plan.status === 'CANCELED')
       throw new BadRequestException('Tasks in a cancelled lifecycle plan cannot be changed');
+    if (task.plan.status === 'COMPLETE') {
+      if (task.status === 'COMPLETE' && input.status === 'COMPLETE') {
+        const { plan: _plan, ...completedTask } = task;
+        return completedTask;
+      }
+      throw new BadRequestException('Tasks in a completed lifecycle plan cannot be changed');
+    }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.lifecycleTask.update({
         where: { id },
@@ -520,6 +813,11 @@ export class WorkforceService {
       const remaining = await tx.lifecycleTask.count({ where: { planId: task.planId, status: { not: 'COMPLETE' } } });
       if (remaining === 0) {
         const completedAt = new Date();
+        const organizationWorkDate = await this.organizationWorkDate(auth.organizationId, completedAt);
+        if (task.plan.targetDate > organizationWorkDate)
+          throw new BadRequestException(
+            `Final ${task.plan.type.toLowerCase()} completion is available on the effective date`,
+          );
         await tx.lifecyclePlan.update({
           where: { id: task.planId },
           data: { status: 'COMPLETE', completedAt },
@@ -558,6 +856,29 @@ export class WorkforceService {
               sourceKey: `employee-change:${change.id}`,
               recordedByUserId: auth.userId,
             }),
+          });
+        }
+        if (task.plan.type === 'OFFBOARDING' && employee.userId) {
+          await tx.user.update({ where: { id: employee.userId }, data: { status: 'SUSPENDED' } });
+          const revoked = await tx.session.deleteMany({ where: { userId: employee.userId } });
+          const revokedAt = new Date();
+          await tx.passwordResetToken.updateMany({
+            where: { userId: employee.userId, usedAt: null },
+            data: { usedAt: revokedAt },
+          });
+          await tx.otpChallenge.updateMany({
+            where: { userId: employee.userId, usedAt: null },
+            data: { usedAt: revokedAt },
+          });
+          await tx.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'OFFBOARDING_ACCESS_REVOKED',
+              resourceType: 'User',
+              resourceId: employee.userId,
+              metadata: { employeeId: employee.id, lifecyclePlanId: task.planId, sessionsRevoked: revoked.count },
+            },
           });
         }
       } else if (task.plan.status !== 'IN_PROGRESS')

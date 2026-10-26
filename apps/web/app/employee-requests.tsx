@@ -4,11 +4,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { MessageSquare } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
 import {
-  WorkflowEmpty as Empty,
-  WorkflowHeading as Heading,
-  WorkflowLoading as Loading,
-  WorkflowNotice as Notice,
-} from './workflow-ui';
+  AppButton,
+  EmptyState,
+  ErrorState,
+  FeedbackSurface,
+  FormField,
+  Input,
+  LoadingState,
+  PageHeader,
+  Select,
+  StatusBadge,
+  Textarea,
+} from './ui-foundation';
 
 import type { RoleName } from './workspace-role';
 type ServiceRequest = {
@@ -73,65 +80,62 @@ export function RequestsPage({ role }: { role: RoleName }) {
   }
   return (
     <section className="page-surface connected-page">
-      <Heading
+      <PageHeader
         eyebrow="Live People Operations desk"
         title={role === 'Employee' ? 'My requests' : 'Employee service requests'}
-        copy="Submit, track and resolve employee questions with explicit ownership, status history and auditable outcomes."
+        description="Submit, track and resolve employee questions with explicit ownership, status history and auditable outcomes."
       />
-      <Notice text={message} />
+      <FeedbackSurface message={message} />
       {role === 'Employee' && (
-        <form className="live-form live-form-grid" onSubmit={create}>
-          <label>
-            Category
-            <select name="category">
+        <form className="live-form live-form-grid ui-form-grid" onSubmit={create}>
+          <FormField label="Category">
+            <Select name="category">
               <option>Employment letter</option>
               <option>Payroll question</option>
               <option>Benefits</option>
               <option>Profile correction</option>
               <option>Workplace support</option>
               <option>Other</option>
-            </select>
-          </label>
-          <label>
-            Priority
-            <select name="priority">
+            </Select>
+          </FormField>
+          <FormField label="Priority">
+            <Select name="priority">
               <option>NORMAL</option>
               <option>LOW</option>
               <option>HIGH</option>
               <option>URGENT</option>
-            </select>
-          </label>
-          <label className="wide-field">
-            Subject
-            <input name="subject" required maxLength={180} />
-          </label>
-          <label className="wide-field">
-            What do you need?
-            <textarea name="description" required minLength={10} maxLength={4000} />
-          </label>
-          <button className="button small">
+            </Select>
+          </FormField>
+          <FormField label="Subject" required className="wide-field">
+            <Input name="subject" required maxLength={180} />
+          </FormField>
+          <FormField label="What do you need?" required className="wide-field">
+            <Textarea name="description" required minLength={10} maxLength={4000} />
+          </FormField>
+          <AppButton>
             <MessageSquare size={16} /> Submit request
-          </button>
+          </AppButton>
         </form>
       )}
       {loading ? (
-        <Loading />
+        <LoadingState title="Loading service requests" description="Reading your permitted request history." />
       ) : loadFailed ? (
-        <div className="connected-empty" role="alert">
-          <MessageSquare size={22} />
-          <b>Requests could not be loaded</b>
-          <span>Retry to restore your permitted request history.</span>
-          <button
-            type="button"
-            className="button small"
-            onClick={() => {
-              setMessage('');
-              void load();
-            }}
-          >
-            Try again
-          </button>
-        </div>
+        <ErrorState
+          title="Requests could not be loaded"
+          description="Retry to restore your permitted request history."
+          action={
+            <AppButton
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setMessage('');
+                void load();
+              }}
+            >
+              Try again
+            </AppButton>
+          }
+        />
       ) : (
         <div className="request-workbench">
           {rows.map((item) => (
@@ -147,17 +151,12 @@ export function RequestsPage({ role }: { role: RoleName }) {
                   <h3>{item.subject}</h3>
                   <p>{item.description}</p>
                 </div>
-                <strong
-                  className={
-                    item.status === 'RESOLVED' || item.status === 'CLOSED'
-                      ? 'healthy'
-                      : item.priority === 'URGENT'
-                        ? 'attention'
-                        : ''
+                <StatusBadge
+                  status={item.status}
+                  tone={
+                    item.priority === 'URGENT' && !['RESOLVED', 'CLOSED'].includes(item.status) ? 'danger' : undefined
                   }
-                >
-                  {item.status.replaceAll('_', ' ')}
-                </strong>
+                />
               </header>
               <footer>
                 <div>
@@ -171,13 +170,13 @@ export function RequestsPage({ role }: { role: RoleName }) {
                 </div>
                 {role === 'HR' ? (
                   <div className="request-resolution">
-                    <input
+                    <Input
                       aria-label={`Resolution note for ${item.subject}`}
                       value={notes[item.id] ?? item.resolutionNote ?? ''}
                       onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))}
                       placeholder="Add progress or resolution note"
                     />
-                    <select
+                    <Select
                       aria-label={`Status for ${item.subject}`}
                       value={item.status}
                       onChange={(event) => void update(item, event.target.value)}
@@ -187,17 +186,24 @@ export function RequestsPage({ role }: { role: RoleName }) {
                       <option>WAITING_ON_EMPLOYEE</option>
                       <option>RESOLVED</option>
                       <option>CLOSED</option>
-                    </select>
+                    </Select>
                   </div>
                 ) : item.status === 'RESOLVED' ? (
-                  <button onClick={() => void update(item, 'CLOSED')}>Confirm and close</button>
+                  <AppButton variant="secondary" onClick={() => void update(item, 'CLOSED')}>
+                    Confirm and close
+                  </AppButton>
                 ) : (
                   <span>{item.resolutionNote || 'People Operations will update this request here.'}</span>
                 )}
               </footer>
             </article>
           ))}
-          {!rows.length && <Empty label="No service requests yet" />}
+          {!rows.length && (
+            <EmptyState
+              title="No service requests yet"
+              description="Submitted requests and their People Operations updates will appear here."
+            />
+          )}
         </div>
       )}
     </section>

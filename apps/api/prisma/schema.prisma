@@ -97,6 +97,12 @@ enum EmailStatus {
   FAILED
 }
 
+enum OtpPurpose {
+  LOGIN_VERIFICATION
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 enum PlanCode {
   TEAM
   STARTER
@@ -141,9 +147,16 @@ enum ApplicationStage {
 }
 
 enum GoalStatus {
-  ACTIVE
-  COMPLETE
+  NOT_STARTED
+  IN_PROGRESS
+  AT_RISK
+  COMPLETED
   CANCELED
+}
+
+enum GoalSource {
+  PERSONAL
+  ASSIGNED
 }
 
 enum ReviewStatus {
@@ -303,6 +316,7 @@ model Organization {
   auditLogs               AuditLog[]
   attendanceEntries       AttendanceEntry[]
   documents               EmployeeDocument[]
+  profilePhotos           EmployeeProfilePhoto[]
   lifecyclePlans          LifecyclePlan[]
   lifecycleTemplates      LifecycleTemplate[]
   emailOutbox             EmailOutbox[]
@@ -327,7 +341,7 @@ model Organization {
   employeeChanges         EmployeeChange[]
   benefitPlans            BenefitPlan[]
   benefitEnrollments      BenefitEnrollment[]
-  mfaChallenges           MfaChallenge[]
+  otpChallenges           OtpChallenge[]
   assets                  CompanyAsset[]
   expenseClaims           ExpenseClaim[]
   workforceHistoryFacts   EmployeeWorkforceFact[]
@@ -369,6 +383,7 @@ model User {
   failedLoginAttempts       Int                     @default(0)
   lockedUntil               DateTime?
   mfaEnabled                Boolean                 @default(false)
+  emailVerifiedAt           DateTime?
   lastLoginAt               DateTime?
   createdAt                 DateTime                @default(now())
   updatedAt                 DateTime                @updatedAt
@@ -386,7 +401,7 @@ model User {
   createdPolicies           CompanyPolicy[]         @relation("PolicyCreator")
   policyAcknowledgements    PolicyAcknowledgement[]
   employeeChanges           EmployeeChange[]        @relation("EmployeeChangeActor")
-  mfaChallenges             MfaChallenge[]
+  otpChallenges             OtpChallenge[]
   createdWorkforceScenarios WorkforceScenario[]     @relation("WorkforceScenarioCreator")
   ownedWorkforcePlans       WorkforcePlan[]         @relation("WorkforcePlanOwner")
   createdWorkforcePlans     WorkforcePlan[]         @relation("WorkforcePlanCreator")
@@ -412,6 +427,7 @@ model Employee {
   teamId                String?
   status                EmployeeStatus          @default(ACTIVE)
   joinedAt              DateTime
+  dateOfBirth           DateTime?               @db.Date
   personalEmail         String?
   phone                 String?
   addressLine           String?
@@ -440,6 +456,7 @@ model Employee {
   leaveRequests         LeaveRequest[]
   attendanceEntries     AttendanceEntry[]
   documents             EmployeeDocument[]
+  profilePhoto          EmployeeProfilePhoto?
   lifecyclePlans        LifecyclePlan[]
   goals                 PerformanceGoal[]
   reviews               PerformanceReview[]
@@ -841,6 +858,22 @@ model EmployeeDocument {
   @@index([organizationId, employeeId, category])
 }
 
+model EmployeeProfilePhoto {
+  id             String       @id @default(cuid())
+  organizationId String
+  employeeId     String       @unique
+  fileName       String
+  storageKey     String
+  contentType    String
+  sizeBytes      Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, employeeId])
+}
+
 model LifecyclePlan {
   id             String             @id @default(cuid())
   organizationId String
@@ -935,20 +968,25 @@ model EmailOutbox {
   @@index([organizationId, recipient])
 }
 
-model MfaChallenge {
+model OtpChallenge {
   id                 String       @id @default(cuid())
   organizationId     String
   userId             String
+  purpose            OtpPurpose   @default(LOGIN_VERIFICATION)
   challengeTokenHash String       @unique
   codeHash           String
   expiresAt          DateTime
   usedAt             DateTime?
   attempts           Int          @default(0)
+  maxAttempts        Int          @default(5)
+  lastSentAt         DateTime     @default(now())
   createdAt          DateTime     @default(now())
   organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, expiresAt])
+  @@index([userId, purpose, expiresAt])
+  @@index([organizationId, purpose, expiresAt])
+  @@map("MfaChallenge")
 }
 
 model PasswordResetToken {
@@ -1032,23 +1070,23 @@ model PayrollItem {
 }
 
 model JobOpening {
-  id                   String             @id @default(cuid())
-  organizationId       String
-  departmentId         String?
-  recruitmentDemandId  String?            @unique
-  title                String
-  description          String
-  location             String
-  employmentType       String
-  headcount            Int                @default(1)
-  status               JobStatus          @default(DRAFT)
-  createdByUserId      String
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-  organization         Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  department           Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  recruitmentDemand    RecruitmentDemand? @relation(fields: [recruitmentDemandId], references: [id], onDelete: SetNull)
-  applications         JobApplication[]
+  id                  String             @id @default(cuid())
+  organizationId      String
+  departmentId        String?
+  recruitmentDemandId String?            @unique
+  title               String
+  description         String
+  location            String
+  employmentType      String
+  headcount           Int                @default(1)
+  status              JobStatus          @default(DRAFT)
+  createdByUserId     String
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  organization        Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department          Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  recruitmentDemand   RecruitmentDemand? @relation(fields: [recruitmentDemandId], references: [id], onDelete: SetNull)
+  applications        JobApplication[]
 
   @@index([organizationId, status, createdAt])
   @@index([organizationId, departmentId])
@@ -1092,18 +1130,20 @@ model JobApplication {
 }
 
 model PerformanceGoal {
-  id             String       @id @default(cuid())
-  organizationId String
-  employeeId     String
-  title          String
-  description    String
-  status         GoalStatus   @default(ACTIVE)
-  progress       Int          @default(0)
-  targetDate     DateTime     @db.Date
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id              String       @id @default(cuid())
+  organizationId  String
+  employeeId      String
+  title           String
+  description     String
+  successCriteria String?
+  source          GoalSource   @default(ASSIGNED)
+  status          GoalStatus   @default(NOT_STARTED)
+  progress        Int          @default(0)
+  targetDate      DateTime     @db.Date
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, employeeId, status])
   @@index([organizationId, targetDate])

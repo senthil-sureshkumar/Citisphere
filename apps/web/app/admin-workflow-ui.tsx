@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, PencilLine, Save, Trash2 } from 'lucide-react';
+import { PencilLine, Save, Trash2 } from 'lucide-react';
+import { FeedbackSurface, LoadingState, PageHeader, formatStatus } from './ui-foundation';
 
 export function PageHeading({
   eyebrow,
@@ -15,38 +16,16 @@ export function PageHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="admin-page-heading">
-      <div>
-        <p>{eyebrow}</p>
-        <h2>{title}</h2>
-        <span>{copy}</span>
-      </div>
-      {action}
-    </div>
+    <PageHeader eyebrow={eyebrow} title={title} description={copy} action={action} className="admin-page-heading" />
   );
 }
 export function Feedback({ message, error = false }: { message: string; error?: boolean }) {
-  return message ? (
-    <div className={`admin-feedback ${error ? 'error' : ''}`}>
-      {error ? null : <CheckCircle2 size={17} />}
-      <span>{message}</span>
-    </div>
-  ) : null;
+  return <FeedbackSurface message={message} tone={error ? 'error' : 'success'} />;
 }
 export function Loading() {
-  return (
-    <div className="admin-loading">
-      <i />
-      <b>Loading company records…</b>
-    </div>
-  );
+  return <LoadingState title="Loading company records…" description="Reading permitted organization records." />;
 }
-export function formatStatus(value: string) {
-  return value
-    .toLowerCase()
-    .replaceAll('_', ' ')
-    .replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
-}
+export { formatStatus };
 export function StructureRow({
   title,
   meta,

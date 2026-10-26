@@ -29,10 +29,14 @@ import {
   X,
 } from 'lucide-react';
 import { ApiDashboard, ApiSession, apiGet, apiRequest } from './api';
+import { EmployeeHomePage } from './employee-home';
 import { routeForView, viewFromRoute } from './feature-registry';
 import { RoleOverview } from './role-overview';
+import { PearlDateInput } from './pearl-controls';
 import { WorkspaceSidebar } from './workspace-sidebar';
 import { RecruitmentDemandPage, WorkspaceSectionTabs } from './workspace-sections';
+import { AuditLogsPage } from './audit-logs';
+import { AppButton, ErrorState } from './ui-foundation';
 
 const workflowLoading = () => (
   <div className="connected-empty">
@@ -227,17 +231,29 @@ function SearchDialog({
   );
 }
 
-function PersonalSpace({
-  role,
-  profile,
-  apiDashboard,
-  open,
-}: {
+type PersonalSpaceProps = {
   role: RoleName;
   profile: Profile;
   apiDashboard: ApiDashboard;
   open: (view: string) => void;
-}) {
+  refresh: () => Promise<void>;
+};
+
+function PersonalSpace(props: PersonalSpaceProps) {
+  if (!props.apiDashboard.personal) return <LegacyPersonalSpace {...props} />;
+  return (
+    <EmployeeHomePage
+      role={props.role}
+      profileName={props.profile.name}
+      position={props.profile.position}
+      dashboard={props.apiDashboard}
+      onOpen={props.open}
+      onRefreshDashboard={props.refresh}
+    />
+  );
+}
+
+function LegacyPersonalSpace({ role, profile, apiDashboard, open }: PersonalSpaceProps) {
   const routes = {
     profile: 'My Profile',
     attendance: 'Attendance',
@@ -672,6 +688,11 @@ type ImportPreviewRow = {
   departmentCode: string;
   departmentId: string;
   departmentName: string;
+  teamCode: string;
+  teamName: string;
+  managerEmail: string;
+  joinedAt: string;
+  warnings: string[];
   errors: string[];
 };
 
@@ -679,15 +700,38 @@ type ImportPreview = {
   total: number;
   valid: number;
   invalid: number;
+  warnings: number;
   rows: ImportPreviewRow[];
+};
+type AccessUser = {
+  id: string;
+  email: string;
+  status: string;
+  employee: {
+    id: string;
+    employeeNumber: string;
+    firstName: string;
+    lastName: string;
+    jobTitle: string;
+    departmentId: string | null;
+    department?: { id: string; name: string } | null;
+  };
+  assignments: Array<{
+    role: string;
+    scope: string;
+    departmentId: string | null;
+    department?: { id: string; name: string } | null;
+  }>;
 };
 
 function CompanyAccessPage({ session }: { session: ApiSession }) {
   const [invites, setInvites] = useState<InviteRecord[]>([]);
+  const [accessUsers, setAccessUsers] = useState<AccessUser[]>([]);
   const [departments, setDepartments] = useState<Array<{ id: string; name: string; code?: string }>>([]);
   const [message, setMessage] = useState('');
   const [activationLink, setActivationLink] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [csv, setCsv] = useState('');
   const [fileName, setFileName] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -700,20 +744,36 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
     roleCode: 'EMPLOYEE',
     scopeType: 'SELF',
     departmentId: '',
+    joinedAt: new Date().toISOString().slice(0, 10),
+  });
+  const [accessForm, setAccessForm] = useState({
+    userId: '',
+    roleCode: 'EMPLOYEE',
+    scopeType: 'SELF',
+    departmentId: '',
   });
   const load = useCallback(async () => {
-    const [invitationRows, departmentRows] = await Promise.all([
-      apiGet<InviteRecord[]>('/invitations', session.accessToken),
-      apiGet<Array<{ id: string; name: string; code?: string }>>('/organization/departments', session.accessToken),
-    ]);
-    setInvites(invitationRows);
-    setDepartments(departmentRows);
+    setLoading(true);
+    setLoadFailed(false);
+    try {
+      const [invitationRows, departmentRows, accessRows] = await Promise.all([
+        apiGet<InviteRecord[]>('/invitations', session.accessToken),
+        apiGet<Array<{ id: string; name: string; code?: string }>>('/organization/departments', session.accessToken),
+        apiGet<AccessUser[]>('/invitations/users/access', session.accessToken),
+      ]);
+      setInvites(invitationRows);
+      setDepartments(departmentRows);
+      setAccessUsers(accessRows);
+    } catch (error) {
+      setLoadFailed(true);
+      setMessage(error instanceof Error ? error.message : 'Unable to load company access');
+    } finally {
+      setLoading(false);
+    }
   }, [session.accessToken]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void load().catch((error) =>
-        setMessage(error instanceof Error ? error.message : 'Unable to load company access'),
-      );
+      void load();
     }, 0);
     return () => window.clearTimeout(timer);
   }, [load]);
@@ -730,7 +790,15 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
       );
       if (result.activationUrl) setActivationLink(result.activationUrl);
       setMessage(`Invitation queued for ${result.email}.`);
-      setForm({ ...form, email: '', firstName: '', lastName: '', employeeNumber: '', jobTitle: '' });
+      setForm({
+        ...form,
+        email: '',
+        firstName: '',
+        lastName: '',
+        employeeNumber: '',
+        jobTitle: '',
+        joinedAt: new Date().toISOString().slice(0, 10),
+      });
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Invitation failed');
@@ -817,11 +885,49 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
       setLoading(false);
     }
   }
+  function chooseAccessUser(userId: string) {
+    const user = accessUsers.find((item) => item.id === userId);
+    const assignment =
+      user?.assignments.find((item) => item.role === 'HR' || item.role === 'EXECUTIVE') ??
+      user?.assignments.find((item) => item.role === 'EMPLOYEE');
+    setAccessForm({
+      userId,
+      roleCode: assignment?.role ?? 'EMPLOYEE',
+      scopeType: assignment?.scope ?? 'SELF',
+      departmentId: assignment?.departmentId ?? user?.employee.departmentId ?? '',
+    });
+  }
+  async function updateAccess(event: React.FormEvent) {
+    event.preventDefault();
+    if (!accessForm.userId) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      await apiRequest(
+        `/invitations/users/${accessForm.userId}/access`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            roleCode: accessForm.roleCode,
+            scopeType: accessForm.scopeType,
+            departmentId: accessForm.scopeType === 'DEPARTMENT' ? accessForm.departmentId : undefined,
+          }),
+        },
+        session.accessToken,
+      );
+      setMessage('Account authority updated. Existing sessions were revoked so the new scope applies on next login.');
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to update account authority');
+    } finally {
+      setLoading(false);
+    }
+  }
   function downloadTemplate() {
     const departmentCode = departments.find((item) => item.code)?.code || 'ENG';
     const content = [
-      'email,firstName,lastName,employeeNumber,jobTitle,roleCode,scopeType,departmentCode',
-      `ava@company.com,Ava,Thomas,EMP-104,Designer,EMPLOYEE,SELF,${departmentCode}`,
+      'email,firstName,lastName,employeeNumber,jobTitle,departmentCode,teamCode,managerEmail,joiningDate',
+      `ava@company.com,Ava,Thomas,EMP-104,Designer,${departmentCode},,,2026-11-01`,
     ].join('\n');
     const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
@@ -830,6 +936,14 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
     link.click();
     URL.revokeObjectURL(url);
   }
+  if (loadFailed && !invites.length && !departments.length)
+    return (
+      <ErrorState
+        title="Company access could not be loaded"
+        description={message || 'Invitations and authorized departments are temporarily unavailable.'}
+        action={<AppButton onClick={() => void load()}>Try again</AppButton>}
+      />
+    );
   return (
     <section className="page-surface company-access-page">
       <div className="page-title">
@@ -907,6 +1021,14 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
               ))}
             </select>
           </label>
+          <label>
+            Joining date
+            <PearlDateInput
+              value={form.joinedAt}
+              onValueChange={(joinedAt) => setForm({ ...form, joinedAt })}
+              required
+            />
+          </label>
           <div className="field-pair">
             <label>
               Role
@@ -949,7 +1071,10 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
           <div className="bulk-import-heading">
             <div>
               <h3>Bulk invite by CSV</h3>
-              <p>Upload up to 200 employees, review every row, then send secure activation emails.</p>
+              <p>
+                Upload up to 200 employees, review every row, then provision Employee + Self access. Leadership access
+                is assigned separately below.
+              </p>
             </div>
             <button type="button" className="secondary-action" onClick={downloadTemplate}>
               Download template
@@ -957,7 +1082,9 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
           </div>
           <div className="csv-format-note">
             <b>Required columns</b>
-            <code>email, firstName, lastName, employeeNumber, jobTitle, roleCode, scopeType, departmentCode</code>
+            <code>
+              email, firstName, lastName, employeeNumber, jobTitle, departmentCode, teamCode, managerEmail, joiningDate
+            </code>
             <span>Use department codes shown in Organization → Departments.</span>
           </div>
           <label className="csv-file-control">
@@ -980,6 +1107,9 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
                 <span className={preview.invalid ? 'invalid' : ''}>
                   <b>{preview.invalid}</b>Need attention
                 </span>
+                <span>
+                  <b>{preview.warnings}</b>Warnings
+                </span>
               </div>
               <div className="import-preview-table" role="region" aria-label="CSV import preview" tabIndex={0}>
                 <table>
@@ -988,7 +1118,8 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
                       <th>Row</th>
                       <th>Employee</th>
                       <th>Department</th>
-                      <th>Access</th>
+                      <th>Team / manager</th>
+                      <th>Joining</th>
                       <th>Status</th>
                     </tr>
                   </thead>
@@ -1006,11 +1137,14 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
                         </td>
                         <td>{row.departmentName || row.departmentCode || '—'}</td>
                         <td>
-                          {row.roleCode} · {row.scopeType}
+                          {row.teamName || 'No team'} · {row.managerEmail || 'No manager'}
                         </td>
+                        <td>{row.joinedAt || 'Import date'}</td>
                         <td>
                           {row.errors.length ? (
                             <span className="row-errors">{row.errors.join(' · ')}</span>
+                          ) : row.warnings.length ? (
+                            <span className="row-valid">Ready · {row.warnings.join(' · ')}</span>
                           ) : (
                             <span className="row-valid">
                               <CheckCircle2 size={15} /> Ready
@@ -1034,6 +1168,74 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
           )}
         </section>
       </div>
+      <form className="invite-form-card company-access-authority" onSubmit={updateAccess}>
+        <div>
+          <p className="panel-kicker">Leadership assignment</p>
+          <h3>Account authority</h3>
+          <p>
+            Keep employment records in People. Grant HR, organization-executive or department-executive authority here.
+          </p>
+        </div>
+        <label>
+          Employee account
+          <select value={accessForm.userId} onChange={(event) => chooseAccessUser(event.target.value)} required>
+            <option value="">Choose employee</option>
+            {accessUsers.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.employee.firstName} {item.employee.lastName} · {item.email}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Authority
+          <select
+            value={accessForm.roleCode}
+            onChange={(event) => {
+              const roleCode = event.target.value;
+              setAccessForm({
+                ...accessForm,
+                roleCode,
+                scopeType: roleCode === 'EMPLOYEE' ? 'SELF' : roleCode === 'HR' ? 'ORGANIZATION' : 'DEPARTMENT',
+              });
+            }}
+          >
+            <option value="EMPLOYEE">Employee · Self</option>
+            <option value="HR">HR · Organization</option>
+            <option value="EXECUTIVE">Executive</option>
+          </select>
+        </label>
+        {accessForm.roleCode === 'EXECUTIVE' && (
+          <label>
+            Executive scope
+            <select
+              value={accessForm.scopeType}
+              onChange={(event) => setAccessForm({ ...accessForm, scopeType: event.target.value })}
+            >
+              <option value="DEPARTMENT">Department (HOD)</option>
+              <option value="ORGANIZATION">Organization (CEO)</option>
+            </select>
+          </label>
+        )}
+        {accessForm.scopeType === 'DEPARTMENT' && (
+          <label>
+            Authorized department
+            <select
+              value={accessForm.departmentId}
+              onChange={(event) => setAccessForm({ ...accessForm, departmentId: event.target.value })}
+              required
+            >
+              <option value="">Choose department</option>
+              {departments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <AppButton disabled={loading || !accessForm.userId}>Save authority</AppButton>
+      </form>
       <section className="invitation-list">
         <header>
           <div>
@@ -1065,9 +1267,11 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
               </div>
               <strong>{item.status}</strong>
               <time>Expires {new Date(item.expiresAt).toLocaleString()}</time>
-              {['PENDING', 'EXPIRED'].includes(item.status) && (
+              {['PENDING', 'EXPIRED', 'REVOKED'].includes(item.status) && (
                 <div>
-                  <button onClick={() => action(item.id, 'resend')}>Resend</button>
+                  <button onClick={() => action(item.id, 'resend')}>
+                    {item.status === 'REVOKED' ? 'Reissue' : 'Resend'}
+                  </button>
                   {item.status === 'PENDING' && <button onClick={() => action(item.id, 'revoke')}>Revoke</button>}
                 </div>
               )}
@@ -1132,6 +1336,7 @@ export default function AccessibleWorkspace({
     | { view: 'Recruitment Demand'; id?: string }
     | null
   >(null);
+  const [hrSectionTarget, setHrSectionTarget] = useState<string | undefined>();
   const [restrictedView, setRestrictedView] = useState('');
   const [workspaceLens, setWorkspaceLens] = useState<'personal' | 'role'>(role === 'Employee' ? 'personal' : 'role');
   const [menu, setMenu] = useState(false);
@@ -1257,8 +1462,33 @@ export default function AccessibleWorkspace({
           : view === 'Recruitment Demand'
             ? { view: 'Recruitment Demand' as const, id: recordId }
             : null;
+    const hrSections: Record<string, [string, string]> = {
+      Recruitment: ['Talent', 'recruitment'],
+      Onboarding: ['Talent', 'onboarding'],
+      Performance: ['Talent', 'performance'],
+      Learning: ['Talent', 'learning'],
+      Engagement: ['Talent', 'engagement'],
+      Offboarding: ['Talent', 'offboarding'],
+      'Payroll & Compensation': ['Operations', 'payroll'],
+      Documents: ['Operations', 'documents'],
+      'HR Operations': ['Operations', 'email'],
+      'Employee Relations': ['Operations', 'relations'],
+      Benefits: ['Operations', 'benefits'],
+      'Assets & Expenses': ['Operations', 'assets'],
+      Insights: ['Insights & Reports', 'insights'],
+      Reports: ['Insights & Reports', 'reports'],
+      'Organization Structure': ['Administration', 'organization'],
+      'Policies & Compliance': ['Administration', 'policies'],
+      'Company Access': ['Administration', 'access'],
+      'Audit Logs': ['Administration', 'audit'],
+      Settings: ['Administration', 'settings'],
+    };
+    const section = role === 'HR' ? hrSections[view] : undefined;
+    setHrSectionTarget(section?.[1]);
     const canonicalView =
-      role === 'HR' && ['Scenarios', 'Workforce Plans', 'Recruitment Demand'].includes(view) ? 'Planning' : view;
+      role === 'HR' && ['Scenarios', 'Workforce Plans', 'Recruitment Demand'].includes(view)
+        ? 'Planning'
+        : (section?.[0] ?? view);
     setDecisionTarget(nextDecisionTarget);
     setRestrictedView('');
     if (role !== 'Employee' && !['Notifications', 'Help center'].includes(canonicalView))
@@ -1420,13 +1650,18 @@ export default function AccessibleWorkspace({
             },
             {
               id: 'activity',
-              label: 'Notifications & Activity',
-              content: <LiveWorkflowPage view="Notifications" role={role} onOpen={open} />,
+              label: 'Notifications',
+              content: <LiveWorkflowPage view={personalView('Notifications')} role={role} onOpen={open} />,
+            },
+            {
+              id: 'personal-activity',
+              label: 'Activity',
+              content: <LiveWorkflowPage view="Personal Activity" role={role} onOpen={open} />,
             },
             {
               id: 'engagement',
               label: 'Engagement',
-              content: <LiveWorkflowPage view="Engagement Participation" role={role} onOpen={open} />,
+              content: <LiveWorkflowPage view={personalView('Engagement Participation')} role={role} onOpen={open} />,
             },
           ]}
         />
@@ -1434,7 +1669,10 @@ export default function AccessibleWorkspace({
     if (role === 'HR' && active === 'Talent')
       return (
         <WorkspaceSectionTabs
+          key={`talent-${hrSectionTarget ?? 'default'}`}
           label="Talent"
+          className="hr-talent-tabs dense-workspace-tabs"
+          initialTab={hrSectionTarget}
           tabs={['Recruitment', 'Onboarding', 'Performance', 'Learning', 'Engagement', 'Offboarding'].map((view) => ({
             id: routeForView(view),
             label: view,
@@ -1445,7 +1683,10 @@ export default function AccessibleWorkspace({
     if (role === 'HR' && active === 'Operations')
       return (
         <WorkspaceSectionTabs
+          key={`operations-${hrSectionTarget ?? 'default'}`}
           label="Operations"
+          className="hr-operations-tabs dense-workspace-tabs"
+          initialTab={hrSectionTarget}
           tabs={[
             ['payroll', 'Payroll', 'Payroll & Compensation'],
             ['documents', 'Documents', 'Documents'],
@@ -1463,7 +1704,9 @@ export default function AccessibleWorkspace({
     if (role === 'HR' && active === 'Insights & Reports')
       return (
         <WorkspaceSectionTabs
+          key={`insights-reports-${hrSectionTarget ?? 'default'}`}
           label="Insights and reports"
+          initialTab={hrSectionTarget}
           tabs={[
             {
               id: 'insights',
@@ -1481,6 +1724,7 @@ export default function AccessibleWorkspace({
             decisionTarget?.view === 'Workforce Plans' ? (decisionTarget.scenarioId ?? '') : ''
           }`}
           label="Planning"
+          className="hr-planning-tabs"
           initialTab={
             decisionTarget?.view === 'Scenarios'
               ? 'scenarios'
@@ -1524,7 +1768,10 @@ export default function AccessibleWorkspace({
     if (role === 'HR' && active === 'Administration')
       return (
         <WorkspaceSectionTabs
+          key={`administration-${hrSectionTarget ?? 'default'}`}
           label="Administration"
+          className="hr-administration-tabs dense-workspace-tabs"
+          initialTab={hrSectionTarget}
           tabs={[
             {
               id: 'organization',
@@ -1540,7 +1787,7 @@ export default function AccessibleWorkspace({
             {
               id: 'audit',
               label: 'Audit Logs',
-              content: <LiveWorkflowPage view="Audit Logs" role={role} onOpen={open} />,
+              content: <AuditLogsPage />,
             },
             {
               id: 'settings',
@@ -1687,7 +1934,13 @@ export default function AccessibleWorkspace({
             !apiDashboard ? (
               workflowLoading()
             ) : (
-              <PersonalSpace role={role} profile={profile} apiDashboard={apiDashboard} open={open} />
+              <PersonalSpace
+                role={role}
+                profile={profile}
+                apiDashboard={apiDashboard}
+                open={open}
+                refresh={refreshWorkspace}
+              />
             )
           ) : isOverview ? (
             apiDashboard && (role === 'HR' || role === 'Executive') ? (
@@ -1703,7 +1956,13 @@ export default function AccessibleWorkspace({
             )
           ) : active === 'Home' ? (
             apiDashboard ? (
-              <PersonalSpace role={role} profile={profile} apiDashboard={apiDashboard} open={open} />
+              <PersonalSpace
+                role={role}
+                profile={profile}
+                apiDashboard={apiDashboard}
+                open={open}
+                refresh={refreshWorkspace}
+              />
             ) : (
               workflowLoading()
             )

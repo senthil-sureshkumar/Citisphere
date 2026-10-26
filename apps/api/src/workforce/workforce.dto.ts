@@ -32,6 +32,12 @@ export class CreateDocumentDto {
   @IsString() @IsBase64() @MaxLength(33_400_000) contentBase64!: string;
 }
 
+export class UpdateProfilePhotoDto {
+  @IsString() @IsNotEmpty() @MaxLength(180) @Matches(/^[^\\/\x00-\x1f\x7f]+$/) fileName!: string;
+  @IsString() @Matches(/^image\/(png|jpeg)$/) contentType!: string;
+  @IsString() @IsBase64() @MaxLength(6_700_000) contentBase64!: string;
+}
+
 export class CreateLifecyclePlanDto {
   @IsString() @IsNotEmpty() employeeId!: string;
   @IsEnum(LifecycleType) type!: LifecycleType;

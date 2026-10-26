@@ -4,15 +4,26 @@ import { useEffect, useState } from 'react';
 import { BarChart3, Clock3, Download, ShieldCheck, SlidersHorizontal, Target, TrendingUp, Users } from 'lucide-react';
 import { apiFileUrl, apiGet } from './api';
 import { ReportCenter } from './report-center';
+import type { RoleName } from './workspace-role';
+import { WorkflowEmpty as Empty, WorkflowNotice as Notice } from './workflow-ui';
 import {
-  WorkflowEmpty as Empty,
-  WorkflowHeading as Heading,
-  WorkflowLoading as Loading,
-  WorkflowNotice as Notice,
-} from './workflow-ui';
+  AppButton,
+  ChartContainer,
+  ErrorState,
+  FormField,
+  Input,
+  LoadingState,
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  Tabs,
+} from './ui-foundation';
+
+type IntelligenceSection = 'overview' | 'workforce' | 'time' | 'performance' | 'insights' | 'history';
 
 type InsightsSummary = {
   generatedAt: string;
+  timezone: string;
   scope: string;
   range: { from: string; to: string; days: number };
   metrics: {
@@ -22,6 +33,10 @@ type InsightsSummary = {
     activeCandidates: number;
     pendingLeave: number;
     activeGoals: number;
+    goalsNotStarted: number;
+    goalsInProgress: number;
+    goalsAtRisk: number;
+    goalsCompleted: number;
     averageGoalProgress: number;
     overdueReviews: number;
     completedReviewsInRange: number;
@@ -50,7 +65,7 @@ type InsightsSummary = {
       averageRating: number | null;
     }>;
   };
-  methodology: Record<'headcount' | 'attendance' | 'leave' | 'engagement' | 'performance', string>;
+  methodology: Record<'headcount' | 'attendance' | 'leave' | 'engagement' | 'performance' | 'recruitment', string>;
   audit: Array<{ id: string; action: string; resourceType: string; createdAt: string }>;
 };
 type WorkforceHistorySeries<T> = {
@@ -126,29 +141,35 @@ function workforcePageTitle(view: string) {
   return view;
 }
 
-export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOpen?: (route: string) => void }) {
-  const defaultTo = new Date().toISOString().slice(0, 10);
-  const defaultFromDate = new Date(`${defaultTo}T00:00:00.000Z`);
-  defaultFromDate.setUTCDate(defaultFromDate.getUTCDate() - 29);
-  const defaultFrom = defaultFromDate.toISOString().slice(0, 10);
+export function WorkforceIntelligencePage({
+  view,
+  onOpen,
+  role,
+}: {
+  view: string;
+  onOpen?: (route: string) => void;
+  role?: RoleName;
+}) {
   const [data, setData] = useState<InsightsSummary | null>(null);
   const [history, setHistory] = useState<WorkforceHistory | null>(null);
   const [explainable, setExplainable] = useState<ExplainableInsights | null>(null);
   const [message, setMessage] = useState('');
-  const [range, setRange] = useState({ from: defaultFrom, to: defaultTo });
+  const [range, setRange] = useState({ from: '', to: '' });
   const [draftRange, setDraftRange] = useState(range);
+  const [section, setSection] = useState<IntelligenceSection>(view === 'Insights' ? 'insights' : 'overview');
+  useEffect(() => setSection(view === 'Insights' ? 'insights' : 'overview'), [view]);
   useEffect(() => {
     let cancelled = false;
-    const query = `from=${range.from}&to=${range.to}`;
+    const query = range.from && range.to ? `?from=${range.from}&to=${range.to}` : '';
     setData(null);
     setHistory(null);
     setExplainable(null);
     setMessage('');
     Promise.all([
-      apiGet<InsightsSummary>(`/insights/workforce?${query}`),
-      apiGet<WorkforceHistory['headcount']>(`/insights/history/headcount?${query}`),
-      apiGet<WorkforceHistory['joinsExits']>(`/insights/history/joins-exits?${query}`),
-      apiGet<WorkforceHistory['movements']>(`/insights/history/movements?${query}`),
+      apiGet<InsightsSummary>(`/insights/workforce${query}`),
+      apiGet<WorkforceHistory['headcount']>(`/insights/history/headcount${query}`),
+      apiGet<WorkforceHistory['joinsExits']>(`/insights/history/joins-exits${query}`),
+      apiGet<WorkforceHistory['movements']>(`/insights/history/movements${query}`),
       apiGet<ExplainableInsights>('/insights/explainable'),
     ])
       .then(([result, headcount, joinsExits, movements, explainableResult]) => {
@@ -156,6 +177,7 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
         setData(result);
         setHistory({ headcount, joinsExits, movements });
         setExplainable(explainableResult);
+        if (!range.from || !range.to) setDraftRange({ from: result.range.from, to: result.range.to });
         setMessage('');
       })
       .catch((error) => {
@@ -248,40 +270,53 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
   };
   if (!data)
     return (
-      <section className="page-surface connected-page">
-        <Heading
+      <section className="page-surface connected-page workforce-intelligence-page">
+        <PageHeader
           eyebrow="Governed workforce intelligence"
           title={workforcePageTitle(view)}
-          copy="Loading live organization metrics within your assigned access scope."
+          description="Loading live organization metrics within your assigned access scope."
         />
         <Notice text={message} />
         {message ? (
-          <div className="connected-empty" role="alert">
-            <BarChart3 size={23} />
-            <b>Workforce data could not be loaded</b>
-            <span>Retry the authorized metrics for the selected date range.</span>
-            <button type="button" className="button small" onClick={() => setRange({ ...range })}>
-              Try again
-            </button>
-          </div>
+          <ErrorState
+            title="Workforce data could not be loaded"
+            description="Retry the authorized metrics for the selected date range."
+            action={
+              <AppButton type="button" variant="secondary" onClick={() => setRange({ ...range })}>
+                Try again
+              </AppButton>
+            }
+          />
         ) : (
-          <Loading />
+          <LoadingState
+            title="Loading workforce intelligence"
+            description="Calculating real metrics inside your authorized scope."
+          />
         )}
       </section>
     );
   const common: Array<[string, string | number, string]> = [
-    ['Headcount', data.metrics.headcount, 'People'],
+    ['Headcount', data.metrics.headcount, 'Employment records'],
+    ['Active workforce', data.metrics.active, 'Active or on leave'],
     ['Open roles', data.metrics.openRoles, 'Recruiting'],
-    ['Candidates', data.metrics.activeCandidates, 'Active'],
+    ['Candidates', data.metrics.activeCandidates, 'Distinct active pipeline'],
     ['Pending leave', data.metrics.pendingLeave, 'Requests'],
-    ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Average'],
+    [
+      'Goal progress',
+      `${data.metrics.averageGoalProgress}%`,
+      `${data.metrics.goalsAtRisk} at risk · ${data.metrics.goalsCompleted} completed`,
+    ],
     ['Reviews due', data.metrics.overdueReviews, 'Open'],
   ];
   const tailored: Record<string, Array<[string, string | number, string]>> = {
     Workload: [
       ['Attendance records', data.metrics.attendanceRecordsInRange, `${data.range.days}-day range`],
       ['Leave requests', data.metrics.leaveRequestsInRange, 'Started in range'],
-      ['Active goals', data.metrics.activeGoals, 'Current recorded goals'],
+      [
+        'Active goals',
+        data.metrics.activeGoals,
+        `${data.metrics.goalsNotStarted} not started · ${data.metrics.goalsAtRisk} at risk`,
+      ],
       ['Reviews completed', data.metrics.completedReviewsInRange, 'Completed in range'],
     ],
     Compensation: [
@@ -292,16 +327,24 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
     ],
     Hiring: [
       ['Open roles', data.metrics.openRoles, 'Approved demand'],
-      ['Candidates', data.metrics.activeCandidates, 'Active pipeline'],
+      ['Candidates', data.metrics.activeCandidates, 'Distinct active pipeline'],
       ['Headcount', data.metrics.headcount, 'Current baseline'],
       ['Active workforce', data.metrics.active, 'In role'],
     ],
-    Reports: [
-      ['Headcount', data.metrics.headcount, 'People report'],
-      ['Attendance', data.metrics.attendanceRecordsInRange, `${data.range.days}-day records`],
-      ['Payroll records', data.metrics.payrollRecords, 'Pay report'],
-      ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Performance report'],
-    ],
+    Reports:
+      role === 'Executive'
+        ? [
+            ['Headcount', data.metrics.headcount, 'Workforce report'],
+            ['Departments', data.departments.length, 'Authorized scope'],
+            ['Attendance', data.metrics.attendanceRecordsInRange, `${data.range.days}-day records`],
+            ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Performance context'],
+          ]
+        : [
+            ['Headcount', data.metrics.headcount, 'People report'],
+            ['Attendance', data.metrics.attendanceRecordsInRange, `${data.range.days}-day records`],
+            ['Payroll records', data.metrics.payrollRecords, 'Pay report'],
+            ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Performance report'],
+          ],
     Team: [
       ['Team members', data.metrics.headcount, 'Permitted scope'],
       ['Pending leave', data.metrics.pendingLeave, 'Awaiting action'],
@@ -334,7 +377,7 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
     distribution: 'Department distribution',
     activity: 'Recent governed activity',
   };
-  const metrics = tailored[view] ?? common;
+  const metrics = (tailored[view] ?? common).slice(0, 6);
   const max = Math.max(1, ...data.departments.map((item) => item.count));
   const teamMax = Math.max(1, ...data.teams.map((item) => item.count));
   const risk = view === 'Risk & Forecasting';
@@ -347,24 +390,27 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
     HIRING_GAP: 'Hiring pipeline gap',
   };
   const pageHeading = (
-    <Heading
+    <PageHeader
       eyebrow={`${presentation.eyebrow} · ${data.scope}`}
       title={workforcePageTitle(view)}
-      copy={`${presentation.copy} ${data.range.from} to ${data.range.to}. Refreshed ${new Date(data.generatedAt).toLocaleString()}.`}
+      description={`${presentation.copy} ${data.range.from} to ${data.range.to} in ${data.timezone}. ${view === 'Hiring' ? `${data.methodology.recruitment} ` : ''}Refreshed ${new Date(data.generatedAt).toLocaleString()}.`}
       action={
         <div className="connected-heading-actions">
           {onOpen && ['Workforce', 'Insights', 'Risk & Forecasting'].includes(view) && (
             <>
-              <button className="button small" onClick={() => onOpen('Scenarios')}>
+              <AppButton onClick={() => onOpen('Scenarios')}>
                 <SlidersHorizontal size={16} /> Build scenario
-              </button>
-              <button className="button small" onClick={() => onOpen('Workforce Plans')}>
+              </AppButton>
+              <AppButton variant="secondary" onClick={() => onOpen('Workforce Plans')}>
                 <Target size={16} /> Open plans
-              </button>
+              </AppButton>
             </>
           )}
           {view !== 'Reports' && (
-            <a className="button small" href={apiFileUrl(`/insights/report.csv?from=${range.from}&to=${range.to}`)}>
+            <a
+              className="ui-button ui-button-secondary"
+              href={apiFileUrl(`/insights/report.csv?from=${data.range.from}&to=${data.range.to}`)}
+            >
               <Download size={16} /> Export CSV
             </a>
           )}
@@ -374,33 +420,29 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
   );
   const rangeControls = (
     <form
-      className="live-form live-form-grid"
+      className="live-form live-form-grid workforce-range-controls"
       onSubmit={(event) => {
         event.preventDefault();
         setRange(draftRange);
       }}
     >
-      <label>
-        Trend from
-        <input
+      <FormField label="Trend from">
+        <Input
           type="date"
           value={draftRange.from}
           max={draftRange.to}
           onChange={(event) => setDraftRange((current) => ({ ...current, from: event.target.value }))}
         />
-      </label>
-      <label>
-        Trend to
-        <input
+      </FormField>
+      <FormField label="Trend to">
+        <Input
           type="date"
           value={draftRange.to}
           min={draftRange.from}
           onChange={(event) => setDraftRange((current) => ({ ...current, to: event.target.value }))}
         />
-      </label>
-      <button className="button small" type="submit">
-        Apply date range
-      </button>
+      </FormField>
+      <AppButton type="submit">Apply date range</AppButton>
     </form>
   );
   if (view === 'Reports')
@@ -408,27 +450,56 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
       <section className="page-surface connected-page">
         {pageHeading}
         {rangeControls}
-        <ReportCenter data={data} history={history} />
+        <ReportCenter data={data} history={history} audience={role === 'Executive' ? 'EXECUTIVE' : 'HR'} />
       </section>
     );
   return (
-    <section className="page-surface connected-page">
+    <section className="page-surface connected-page workforce-intelligence-page">
       {pageHeading}
       {rangeControls}
-      <div className="live-summary">
+      <div className="live-summary workforce-kpi-grid">
         {metrics.map(([label, value, note], index) => (
-          <article key={String(label)}>
-            <span className={['blue', 'green', 'orange'][index % 3]}>
-              <BarChart3 size={18} />
-            </span>
-            <small>{label}</small>
-            <b>{value}</b>
-            <em>{note}</em>
-          </article>
+          <StatCard
+            key={String(label)}
+            label={String(label)}
+            value={value}
+            note={note}
+            icon={<BarChart3 size={18} />}
+            tone={(['info', 'success', 'warning'] as const)[index % 3]}
+          />
         ))}
       </div>
-      {history && (
-        <div className="insights-layout">
+      {explainable?.insights[0] && section === 'overview' && (
+        <section className="workforce-top-condition" aria-label="Top workforce condition">
+          <div>
+            <small>Top workforce condition</small>
+            <b>{insightLabels[explainable.insights[0].type]}</b>
+            <p>{explainable.insights[0].explanation}</p>
+          </div>
+          <span className="ui-status-pair">
+            <StatusBadge status={explainable.insights[0].severity} />
+            <StatusBadge status={explainable.insights[0].status} />
+          </span>
+          <AppButton type="button" variant="ghost" onClick={() => setSection('insights')}>
+            View evidence
+          </AppButton>
+        </section>
+      )}
+      <Tabs
+        label="Workforce intelligence sections"
+        value={section}
+        onChange={setSection}
+        tabs={[
+          { value: 'overview', label: 'Overview' },
+          { value: 'workforce', label: 'Workforce' },
+          { value: 'time', label: 'Attendance & Leave' },
+          { value: 'performance', label: 'Performance & Engagement' },
+          { value: 'insights', label: 'Insights', count: explainable?.insights.length ?? 0 },
+          { value: 'history', label: 'History & Methodology' },
+        ]}
+      />
+      {history && section === 'history' && (
+        <div className="insights-layout workforce-history-grid">
           <section className="security-card">
             <header>
               <span>
@@ -441,7 +512,11 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
             </header>
             {!history.headcount.range.complete && (
               <Notice
-                text={`History begins ${history.headcount.range.coverageFrom}; earlier dates were not reconstructed.`}
+                text={
+                  history.headcount.range.coverageFrom
+                    ? `History begins ${history.headcount.range.coverageFrom}; earlier dates were not reconstructed.`
+                    : 'No effective-dated workforce fact coverage is available for this scope and period.'
+                }
               />
             )}
             <div className="audit-brief">
@@ -491,7 +566,7 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
           </section>
         </div>
       )}
-      {explainable && (
+      {explainable && section === 'insights' && (
         <section className={`decision-register explainable-register ${risk ? 'risk-register' : ''}`}>
           <header>
             <div>
@@ -499,33 +574,48 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
               <h3>Evidence-backed insights</h3>
               <p>{explainable.methodology}</p>
             </div>
-            <span>
+            <span className="explainable-scope">
               <ShieldCheck size={17} />
               {explainable.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}
             </span>
           </header>
           <div>
             {explainable.insights.map((insight, index) => (
-              <article key={insight.id}>
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <b>{insightLabels[insight.type]}</b>
+              <article className="explainable-card" key={insight.id}>
+                <span className="explainable-index">{String(index + 1).padStart(2, '0')}</span>
+                <div className="explainable-card-body">
+                  <div className="explainable-card-heading">
+                    <b>{insightLabels[insight.type]}</b>
+                    <span className="ui-status-pair">
+                      <StatusBadge status={insight.severity} />
+                      <StatusBadge status={insight.status} />
+                    </span>
+                  </div>
                   <p>{insight.explanation}</p>
-                  <small>
-                    Scope: {data.scope} · Observed {insight.evidence.window.from} to {insight.evidence.window.to}
-                  </small>
-                  <small>Rule: {insight.evidence.rule}</small>
-                  <small>
-                    Evidence:{' '}
-                    {Object.entries(insight.evidence.metrics)
-                      .map(([label, value]) => `${evidenceLabel(label)}: ${String(value)}`)
-                      .join(' · ') || 'No numeric evidence recorded'}
-                  </small>
-                  <small>
-                    Source records:{' '}
-                    {evidenceSources(insight.evidence.references) || 'No individual references required'}
-                  </small>
-                  <small>
+                  <details className="explainable-evidence-disclosure">
+                    <summary>Evidence, rule and source</summary>
+                    <div className="explainable-card-meta">
+                      <small>
+                        <b>Scope &amp; period</b>
+                        {data.scope} · {insight.evidence.window.from} to {insight.evidence.window.to}
+                      </small>
+                      <small>
+                        <b>Rule</b>
+                        {insight.evidence.rule}
+                      </small>
+                      <small>
+                        <b>Evidence</b>
+                        {Object.entries(insight.evidence.metrics)
+                          .map(([label, value]) => `${evidenceLabel(label)}: ${String(value)}`)
+                          .join(' · ') || 'No numeric evidence recorded'}
+                      </small>
+                      <small>
+                        <b>Sources</b>
+                        {evidenceSources(insight.evidence.references) || 'No individual references required'}
+                      </small>
+                    </div>
+                  </details>
+                  <small className="explainable-detected">
                     Detected {new Date(insight.detectedAt).toLocaleString()}
                     {insight.resolvedAt ? ` · resolved ${new Date(insight.resolvedAt).toLocaleString()}` : ''}
                   </small>
@@ -535,151 +625,154 @@ export function WorkforceIntelligencePage({ view, onOpen }: { view: string; onOp
                     </button>
                   )}
                 </div>
-                <strong className={insight.severity === 'HIGH' ? 'attention' : ''}>
-                  {insight.severity} · {insight.status}
-                </strong>
               </article>
             ))}
             {!explainable.insights.length && <Empty label="No workforce conditions currently meet a governed rule" />}
           </div>
         </section>
       )}
-      <div className="insights-layout">
-        <section className="security-card">
-          <header>
-            <span>
-              <BarChart3 size={20} />
-            </span>
-            <div>
-              <h3>{presentation.distribution}</h3>
-              <p>Only records inside the active access scope</p>
+      {(section === 'overview' || section === 'workforce') && (
+        <div className="insights-layout workforce-chart-grid">
+          <ChartContainer
+            title={presentation.distribution}
+            description="Active workforce inside the authorized scope"
+            empty={!data.departments.length ? <Empty label="No department records in scope" /> : undefined}
+            summary={<span>{data.methodology.headcount}</span>}
+          >
+            <div className="department-bars">
+              {data.departments.map((item) => (
+                <div key={item.name}>
+                  <span>{item.name}</span>
+                  <i>
+                    <b style={{ width: `${(item.count / max) * 100}%` }} />
+                  </i>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
             </div>
-          </header>
-          <div className="department-bars">
-            {data.departments.map((item) => (
-              <div key={item.name}>
-                <span>{item.name}</span>
-                <i>
-                  <b style={{ width: `${(item.count / max) * 100}%` }} />
-                </i>
-                <strong>{item.count}</strong>
+          </ChartContainer>
+          <ChartContainer
+            title="Workforce by team"
+            description="Active workforce grouped by current team"
+            empty={!data.teams.length ? <Empty label="No team records in scope" /> : undefined}
+          >
+            <div className="department-bars">
+              {data.teams.map((item) => (
+                <div key={item.id ?? item.name}>
+                  <span>{item.name}</span>
+                  <i>
+                    <b style={{ width: `${(item.count / teamMax) * 100}%` }} />
+                  </i>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+            </div>
+          </ChartContainer>
+        </div>
+      )}
+      {(section === 'time' || section === 'performance') && (
+        <div className="insights-layout workforce-signal-grid is-single-section">
+          {section === 'time' && (
+            <section className="security-card">
+              <header>
+                <span>
+                  <Clock3 size={20} />
+                </span>
+                <div>
+                  <h3>Attendance and leave trend</h3>
+                  <p>
+                    {data.methodology.attendance} {data.methodology.leave}
+                  </p>
+                </div>
+              </header>
+              <div className="audit-brief">
+                {data.trends.attendance.map((item) => (
+                  <article key={`attendance-${item.date}`}>
+                    <span>{item.date}</span>
+                    <small>
+                      {item.records} records · {item.completed} completed
+                    </small>
+                  </article>
+                ))}
+                {data.trends.leave.map((item) => (
+                  <article key={`leave-${item.date}`}>
+                    <span>{item.date} leave</span>
+                    <small>
+                      {item.requests} requests · {item.approvedDays} approved days · {item.pendingDays} pending days
+                    </small>
+                  </article>
+                ))}
+                {!data.trends.attendance.length && !data.trends.leave.length && (
+                  <Empty label="No time records in range" />
+                )}
               </div>
-            ))}
-            {!data.departments.length && <Empty label="No department records in scope" />}
-          </div>
-        </section>
-        <section className="security-card">
-          <header>
-            <span>
-              <Users size={20} />
-            </span>
-            <div>
-              <h3>Workforce by team</h3>
-              <p>{data.methodology.headcount}</p>
-            </div>
-          </header>
-          <div className="department-bars">
-            {data.teams.map((item) => (
-              <div key={item.id ?? item.name}>
-                <span>{item.name}</span>
-                <i>
-                  <b style={{ width: `${(item.count / teamMax) * 100}%` }} />
-                </i>
-                <strong>{item.count}</strong>
+            </section>
+          )}
+          {section === 'performance' && (
+            <section className="security-card">
+              <header>
+                <span>
+                  <TrendingUp size={20} />
+                </span>
+                <div>
+                  <h3>Engagement and performance trend</h3>
+                  <p>
+                    {data.methodology.engagement} {data.methodology.performance}
+                  </p>
+                </div>
+              </header>
+              <div className="audit-brief">
+                {data.trends.engagement.map((item) => (
+                  <article key={item.pulseId}>
+                    <span>{item.title}</span>
+                    <small>
+                      {item.date} · {item.averageScore}/5 · {item.responseCount} protected responses
+                    </small>
+                  </article>
+                ))}
+                {data.trends.performance.map((item) => (
+                  <article key={`performance-${item.date}`}>
+                    <span>{item.date} reviews</span>
+                    <small>
+                      {item.completedReviews} completed · {item.ratedReviews} rated · average{' '}
+                      {item.averageRating ?? '—'}
+                    </small>
+                  </article>
+                ))}
+                {!data.trends.engagement.length && !data.trends.performance.length && (
+                  <Empty label="No protected engagement or completed review trend in range" />
+                )}
               </div>
-            ))}
-            {!data.teams.length && <Empty label="No team records in scope" />}
-          </div>
-        </section>
-      </div>
-      <div className="insights-layout">
-        <section className="security-card">
-          <header>
-            <span>
-              <Clock3 size={20} />
-            </span>
-            <div>
-              <h3>Attendance and leave trend</h3>
-              <p>{data.methodology.attendance}</p>
+            </section>
+          )}
+        </div>
+      )}
+      {section === 'history' && (
+        <div className="insights-layout workforce-activity-grid">
+          <section className="security-card">
+            <header>
+              <span>
+                <ShieldCheck size={20} />
+              </span>
+              <div>
+                <h3>{presentation.activity}</h3>
+                <p>Traceable changes from the audit ledger</p>
+              </div>
+            </header>
+            <div className="audit-brief">
+              {data.audit.map((item) => (
+                <article key={item.id}>
+                  <span>{item.action.replaceAll('_', ' ')}</span>
+                  <small>
+                    {item.resourceType} · {new Date(item.createdAt).toLocaleString()}
+                  </small>
+                </article>
+              ))}
+              {!data.audit.length && <Empty label="No governed activity in this scope" />}
             </div>
-          </header>
-          <div className="audit-brief">
-            {data.trends.attendance.map((item) => (
-              <article key={`attendance-${item.date}`}>
-                <span>{item.date}</span>
-                <small>
-                  {item.records} records · {item.completed} completed
-                </small>
-              </article>
-            ))}
-            {data.trends.leave.map((item) => (
-              <article key={`leave-${item.date}`}>
-                <span>{item.date} leave</span>
-                <small>
-                  {item.requests} requests · {item.approvedDays} approved days · {item.pendingDays} pending days
-                </small>
-              </article>
-            ))}
-            {!data.trends.attendance.length && !data.trends.leave.length && <Empty label="No time records in range" />}
-          </div>
-        </section>
-        <section className="security-card">
-          <header>
-            <span>
-              <TrendingUp size={20} />
-            </span>
-            <div>
-              <h3>Engagement and performance trend</h3>
-              <p>{data.methodology.engagement}</p>
-            </div>
-          </header>
-          <div className="audit-brief">
-            {data.trends.engagement.map((item) => (
-              <article key={item.pulseId}>
-                <span>{item.title}</span>
-                <small>
-                  {item.date} · {item.averageScore}/5 · {item.responseCount} protected responses
-                </small>
-              </article>
-            ))}
-            {data.trends.performance.map((item) => (
-              <article key={`performance-${item.date}`}>
-                <span>{item.date} reviews</span>
-                <small>
-                  {item.completedReviews} completed · {item.ratedReviews} rated · average {item.averageRating ?? '—'}
-                </small>
-              </article>
-            ))}
-            {!data.trends.engagement.length && !data.trends.performance.length && (
-              <Empty label="No protected engagement or completed review trend in range" />
-            )}
-          </div>
-        </section>
-      </div>
-      <div className="insights-layout">
-        <section className="security-card">
-          <header>
-            <span>
-              <ShieldCheck size={20} />
-            </span>
-            <div>
-              <h3>{presentation.activity}</h3>
-              <p>Traceable changes from the audit ledger</p>
-            </div>
-          </header>
-          <div className="audit-brief">
-            {data.audit.map((item) => (
-              <article key={item.id}>
-                <span>{item.action.replaceAll('_', ' ')}</span>
-                <small>
-                  {item.resourceType} · {new Date(item.createdAt).toLocaleString()}
-                </small>
-              </article>
-            ))}
-            {!data.audit.length && <Empty label="No governed activity in this scope" />}
-          </div>
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

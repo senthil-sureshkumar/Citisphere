@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -35,6 +35,7 @@ export class EmailOperationsService {
   async retry(auth: AuthContext, id: string) {
     const message = await this.prisma.emailOutbox.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!message) throw new NotFoundException('Email delivery record not found');
+    if (message.status === 'SENT') throw new BadRequestException('Sent email cannot be retried');
     const updated = await this.prisma.emailOutbox.update({
       where: { id },
       data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date(), lastError: null },

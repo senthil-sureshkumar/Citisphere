@@ -1,6 +1,8 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import type { OtpChallenge, Prisma } from '../generated/prisma/client';
+import { workforceFactData } from '../insights/workforce-history.fact';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ActivateDto,
@@ -8,15 +10,201 @@ import {
   ForgotPasswordDto,
   LoginDto,
   MfaPreferenceDto,
+  ResendOtpDto,
   ResetPasswordDto,
+  VerifyEmailOtpDto,
   VerifyMfaDto,
+  VerifyPasswordResetOtpDto,
 } from './auth.dto';
+
+type OtpPurpose = 'LOGIN_VERIFICATION' | 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
+
+const OTP_TTL_MS = 10 * 60_000;
+const OTP_RESEND_COOLDOWN_MS = 60_000;
+const OTP_MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
   private digest(token: string) {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  private codeHash(purpose: OtpPurpose, challengeToken: string, code: string) {
+    return this.digest(`${purpose}:${challengeToken}:${code}`);
+  }
+
+  private otpEmail(purpose: OtpPurpose) {
+    if (purpose === 'EMAIL_VERIFICATION')
+      return { template: 'EMAIL_VERIFICATION', subject: 'Verify your CitiSphere email' };
+    if (purpose === 'PASSWORD_RESET')
+      return { template: 'PASSWORD_RESET_OTP', subject: 'Your CitiSphere password reset code' };
+    return { template: 'LOGIN_VERIFICATION', subject: 'Your CitiSphere login verification code' };
+  }
+
+  private async issueOtp(input: {
+    organizationId: string;
+    userId: string;
+    email: string;
+    firstName: string;
+    organizationName: string;
+    purpose: OtpPurpose;
+    enforceCooldown: boolean;
+    resent?: boolean;
+  }) {
+    const now = new Date();
+    const latest = await this.prisma.otpChallenge.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        purpose: input.purpose,
+        usedAt: null,
+      },
+      orderBy: { lastSentAt: 'desc' },
+    });
+    if (input.enforceCooldown && latest) {
+      const retryAfterSeconds = Math.ceil(
+        Math.max(0, latest.lastSentAt.getTime() + OTP_RESEND_COOLDOWN_MS - now.getTime()) / 1_000,
+      );
+      if (retryAfterSeconds > 0)
+        throw new HttpException(
+          { message: 'Please wait before requesting another code', retryAfterSeconds },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+    }
+
+    const challengeToken = randomBytes(32).toString('base64url');
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+    const resendAvailableAt = new Date(now.getTime() + OTP_RESEND_COOLDOWN_MS);
+    const email = this.otpEmail(input.purpose);
+    let challenge: OtpChallenge;
+    try {
+      challenge = await this.prisma.$transaction(async (tx) => {
+        await tx.otpChallenge.updateMany({
+          where: {
+            organizationId: input.organizationId,
+            userId: input.userId,
+            purpose: input.purpose,
+            usedAt: null,
+          },
+          data: { usedAt: now },
+        });
+        const created = await tx.otpChallenge.create({
+          data: {
+            organizationId: input.organizationId,
+            userId: input.userId,
+            purpose: input.purpose,
+            challengeTokenHash: this.digest(challengeToken),
+            codeHash: this.codeHash(input.purpose, challengeToken, code),
+            expiresAt,
+            maxAttempts: OTP_MAX_ATTEMPTS,
+            lastSentAt: now,
+          },
+        });
+        await tx.emailOutbox.create({
+          data: {
+            organizationId: input.organizationId,
+            recipient: input.email,
+            template: email.template,
+            subject: email.subject,
+            payload: {
+              firstName: input.firstName,
+              organizationName: input.organizationName,
+              code,
+              expiresInMinutes: OTP_TTL_MS / 60_000,
+            },
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId: input.organizationId,
+            actorUserId: input.userId,
+            action: input.resent ? 'OTP_RESENT' : 'OTP_REQUESTED',
+            resourceType: 'OtpChallenge',
+            resourceId: created.id,
+            metadata: { purpose: input.purpose },
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2002')
+        throw new HttpException(
+          { message: 'Please wait before requesting another code', retryAfterSeconds: 1 },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      throw error;
+    }
+    return { challenge, challengeToken, expiresAt, resendAvailableAt };
+  }
+
+  private async validateOtp(
+    input: VerifyMfaDto,
+    expectedPurpose: OtpPurpose,
+    binding?: { userId: string; organizationId: string },
+  ) {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { challengeTokenHash: this.digest(input.challengeToken) },
+      include: { user: { include: { employee: true, assignments: true, organization: true } } },
+    });
+    const invalidBinding =
+      binding && (challenge?.userId !== binding.userId || challenge?.organizationId !== binding.organizationId);
+    if (
+      !challenge ||
+      invalidBinding ||
+      challenge.purpose !== expectedPurpose ||
+      challenge.usedAt ||
+      challenge.expiresAt <= new Date() ||
+      challenge.attempts >= challenge.maxAttempts
+    )
+      throw new UnauthorizedException('Verification code is invalid or expired');
+    if (
+      ['LOGIN_VERIFICATION', 'PASSWORD_RESET'].includes(expectedPurpose) &&
+      (challenge.user.status !== 'ACTIVE' ||
+        challenge.user.organization.status !== 'ACTIVE' ||
+        !challenge.user.employee ||
+        !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(challenge.user.employee.status))
+    )
+      throw new UnauthorizedException('Verification code is invalid or expired');
+
+    const expectedCodeHash = Buffer.from(challenge.codeHash, 'hex');
+    const submittedCodeHash = Buffer.from(this.codeHash(expectedPurpose, input.challengeToken, input.code), 'hex');
+    if (!timingSafeEqual(expectedCodeHash, submittedCodeHash)) {
+      const attempts = challenge.attempts + 1;
+      await this.prisma.$transaction(async (tx) => {
+        await tx.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
+        if (attempts >= challenge.maxAttempts)
+          await tx.auditLog.create({
+            data: {
+              organizationId: challenge.organizationId,
+              actorUserId: challenge.userId,
+              action: 'OTP_VERIFICATION_BLOCKED',
+              resourceType: 'OtpChallenge',
+              resourceId: challenge.id,
+              metadata: { purpose: expectedPurpose },
+            },
+          });
+      });
+      throw new UnauthorizedException('Verification code is invalid or expired');
+    }
+    return challenge;
+  }
+
+  private async consumeOtp(
+    tx: Prisma.TransactionClient,
+    challenge: { id: string; attempts: number; maxAttempts: number },
+  ) {
+    const consumed = await tx.otpChallenge.updateMany({
+      where: {
+        id: challenge.id,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: challenge.maxAttempts },
+      },
+      data: { usedAt: new Date() },
+    });
+    if (consumed.count !== 1) throw new UnauthorizedException('Verification code is invalid or expired');
   }
 
   async login(input: LoginDto, metadata: { ipAddress?: string; userAgent?: string } = {}) {
@@ -34,6 +222,7 @@ export class AuthService {
     if (
       !user?.passwordHash ||
       !user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(user.employee.status) ||
       user.status !== 'ACTIVE' ||
       !(await verify(user.passwordHash, input.password))
     ) {
@@ -51,45 +240,21 @@ export class AuthService {
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
     if (user.mfaEnabled) {
-      const challengeToken = randomBytes(32).toString('base64url');
-      const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
-      const expiresAt = new Date(Date.now() + 10 * 60_000);
-      await this.prisma.$transaction([
-        this.prisma.mfaChallenge.deleteMany({ where: { userId: user.id, usedAt: null } }),
-        this.prisma.mfaChallenge.create({
-          data: {
-            organizationId: organization.id,
-            userId: user.id,
-            challengeTokenHash: this.digest(challengeToken),
-            codeHash: this.digest(`${challengeToken}:${code}`),
-            expiresAt,
-          },
-        }),
-        this.prisma.emailOutbox.create({
-          data: {
-            organizationId: organization.id,
-            recipient: user.email,
-            template: 'LOGIN_VERIFICATION',
-            subject: 'Your CitiSphere verification code',
-            payload: {
-              firstName: user.employee.firstName,
-              organizationName: organization.name,
-              code,
-              expiresInMinutes: 10,
-            },
-          },
-        }),
-        this.prisma.auditLog.create({
-          data: {
-            organizationId: organization.id,
-            actorUserId: user.id,
-            action: 'MFA_CHALLENGE_CREATED',
-            resourceType: 'User',
-            resourceId: user.id,
-          },
-        }),
-      ]);
-      return { mfaRequired: true as const, challengeToken, expiresAt };
+      const issued = await this.issueOtp({
+        organizationId: organization.id,
+        userId: user.id,
+        email: user.email,
+        firstName: user.employee.firstName,
+        organizationName: organization.name,
+        purpose: 'LOGIN_VERIFICATION',
+        enforceCooldown: true,
+      });
+      return {
+        mfaRequired: true as const,
+        challengeToken: issued.challengeToken,
+        expiresAt: issued.expiresAt,
+        resendAvailableAt: issued.resendAvailableAt,
+      };
     }
     const token = randomBytes(48).toString('base64url');
     const ttlDays = Number(process.env.SESSION_TTL_DAYS ?? 7);
@@ -117,23 +282,12 @@ export class AuthService {
   }
 
   async verifyMfa(input: VerifyMfaDto, metadata: { ipAddress?: string; userAgent?: string } = {}) {
-    const challenge = await this.prisma.mfaChallenge.findUnique({
-      where: { challengeTokenHash: this.digest(input.challengeToken) },
-      include: { user: { include: { employee: true, assignments: true, organization: true } } },
-    });
-    if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date() || challenge.attempts >= 5)
-      throw new UnauthorizedException('Verification code is invalid or expired');
-    const expectedCodeHash = Buffer.from(challenge.codeHash, 'hex');
-    const submittedCodeHash = Buffer.from(this.digest(`${input.challengeToken}:${input.code}`), 'hex');
-    if (!timingSafeEqual(expectedCodeHash, submittedCodeHash)) {
-      await this.prisma.mfaChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
-      throw new UnauthorizedException('Verification code is invalid or expired');
-    }
+    const challenge = await this.validateOtp(input, 'LOGIN_VERIFICATION');
     const token = randomBytes(48).toString('base64url');
     const ttlDays = Number(process.env.SESSION_TTL_DAYS ?? 7);
     const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
     const session = await this.prisma.$transaction(async (tx) => {
-      await tx.mfaChallenge.update({ where: { id: challenge.id }, data: { usedAt: new Date() } });
+      await this.consumeOtp(tx, challenge);
       const created = await tx.session.create({
         data: {
           organizationId: challenge.organizationId,
@@ -149,9 +303,20 @@ export class AuthService {
         data: {
           organizationId: challenge.organizationId,
           actorUserId: challenge.userId,
+          action: 'OTP_VERIFICATION_SUCCEEDED',
+          resourceType: 'OtpChallenge',
+          resourceId: challenge.id,
+          metadata: { purpose: 'LOGIN_VERIFICATION' },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: challenge.organizationId,
+          actorUserId: challenge.userId,
           action: 'MFA_LOGIN_VERIFIED',
           resourceType: 'Session',
           resourceId: created.id,
+          metadata: { purpose: 'LOGIN_VERIFICATION' },
         },
       });
       return created;
@@ -163,24 +328,114 @@ export class AuthService {
     };
   }
 
+  async resendLoginOtp(input: ResendOtpDto) {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { challengeTokenHash: this.digest(input.challengeToken) },
+      include: { user: { include: { employee: true, organization: true } } },
+    });
+    if (
+      !challenge ||
+      challenge.purpose !== 'LOGIN_VERIFICATION' ||
+      challenge.usedAt ||
+      challenge.expiresAt <= new Date() ||
+      !challenge.user.mfaEnabled ||
+      challenge.user.status !== 'ACTIVE' ||
+      challenge.user.organization.status !== 'ACTIVE' ||
+      !challenge.user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(challenge.user.employee.status)
+    )
+      throw new UnauthorizedException('Verification challenge is invalid or expired');
+    const issued = await this.issueOtp({
+      organizationId: challenge.organizationId,
+      userId: challenge.userId,
+      email: challenge.user.email,
+      firstName: challenge.user.employee?.firstName ?? 'there',
+      organizationName: challenge.user.organization.name,
+      purpose: 'LOGIN_VERIFICATION',
+      enforceCooldown: true,
+      resent: true,
+    });
+    return {
+      mfaRequired: true as const,
+      challengeToken: issued.challengeToken,
+      expiresAt: issued.expiresAt,
+      resendAvailableAt: issued.resendAvailableAt,
+    };
+  }
+
   async activate(input: ActivateDto) {
-    const invitation = await this.prisma.invitation.findUnique({ where: { tokenHash: this.digest(input.token) } });
-    if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt <= new Date())
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { tokenHash: this.digest(input.token) },
+      include: { organization: { select: { status: true } } },
+    });
+    if (
+      !invitation ||
+      invitation.organization.status !== 'ACTIVE' ||
+      invitation.status !== 'PENDING' ||
+      invitation.expiresAt <= new Date()
+    )
       throw new BadRequestException('Activation link is invalid or expired');
     const user = await this.prisma.user.findUnique({
       where: { organizationId_email: { organizationId: invitation.organizationId, email: invitation.email } },
+      include: {
+        employee: {
+          include: { department: { select: { name: true } }, team: { select: { name: true } } },
+        },
+      },
     });
-    if (!user) throw new BadRequestException('Invitation account is unavailable');
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    if (!user?.employee || user.employee.status === 'OFFBOARDED')
+      throw new BadRequestException('Invitation account is unavailable');
+    const employee = user.employee;
+    const activatedAt = new Date();
+    const passwordHash = await hash(input.password);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
         where: { id: user.id },
-        data: { passwordHash: await hash(input.password), status: 'ACTIVE' },
-      }),
-      this.prisma.invitation.update({
+        data: { passwordHash, status: 'ACTIVE', emailVerifiedAt: activatedAt },
+      });
+      await tx.invitation.update({
         where: { id: invitation.id },
-        data: { status: 'ACCEPTED', acceptedAt: new Date() },
-      }),
-      this.prisma.auditLog.create({
+        data: { status: 'ACCEPTED', acceptedAt: activatedAt },
+      });
+      if (employee.status === 'PREBOARDING' && employee.joinedAt <= activatedAt) {
+        const activatedEmployee = await tx.employee.update({
+          where: { id: employee.id },
+          data: { status: 'ACTIVE' },
+          include: { department: { select: { name: true } }, team: { select: { name: true } } },
+        });
+        const change = await tx.employeeChange.create({
+          data: {
+            organizationId: invitation.organizationId,
+            employeeId: activatedEmployee.id,
+            actorUserId: user.id,
+            changeType: 'STATUS',
+            reason: 'Account invitation activated',
+            before: {
+              status: employee.status,
+              departmentId: employee.departmentId,
+              teamId: employee.teamId,
+            },
+            after: {
+              status: activatedEmployee.status,
+              departmentId: activatedEmployee.departmentId,
+              teamId: activatedEmployee.teamId,
+            },
+            effectiveAt: activatedAt,
+          },
+        });
+        await tx.employeeWorkforceFact.create({
+          data: workforceFactData({
+            employee: activatedEmployee,
+            previous: employee,
+            eventType: 'STATUS_CHANGE',
+            effectiveAt: activatedAt,
+            source: 'INVITATION_ACTIVATION',
+            sourceKey: `employee-change:${change.id}:activation`,
+            recordedByUserId: user.id,
+          }),
+        });
+      }
+      await tx.auditLog.create({
         data: {
           organizationId: invitation.organizationId,
           actorUserId: user.id,
@@ -188,17 +443,22 @@ export class AuthService {
           resourceType: 'User',
           resourceId: user.id,
         },
-      }),
-    ]);
+      });
+    });
     return { message: 'Account activated. You can now log in.' };
   }
 
   async invitation(token: string) {
     const invitation = await this.prisma.invitation.findUnique({
       where: { tokenHash: this.digest(token) },
-      include: { organization: { select: { name: true, primaryColor: true } } },
+      include: { organization: { select: { name: true, primaryColor: true, status: true } } },
     });
-    if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt <= new Date())
+    if (
+      !invitation ||
+      invitation.organization.status !== 'ACTIVE' ||
+      invitation.status !== 'PENDING' ||
+      invitation.expiresAt <= new Date()
+    )
       throw new BadRequestException('Activation link is invalid or expired');
     const user = await this.prisma.user.findUnique({
       where: { organizationId_email: { organizationId: invitation.organizationId, email: invitation.email } },
@@ -207,9 +467,225 @@ export class AuthService {
     return {
       email: invitation.email,
       firstName: user?.employee?.firstName ?? '',
-      organization: invitation.organization,
+      organization: {
+        name: invitation.organization.name,
+        primaryColor: invitation.organization.primaryColor,
+      },
       expiresAt: invitation.expiresAt,
     };
+  }
+
+  async requestEmailVerification(userId: string, organizationId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, organizationId, status: 'ACTIVE' },
+      include: { employee: true, organization: true },
+    });
+    if (!user) throw new UnauthorizedException('Authenticated account is unavailable');
+    if (user.emailVerifiedAt)
+      return { alreadyVerified: true, emailVerifiedAt: user.emailVerifiedAt, message: 'Email is already verified.' };
+    const issued = await this.issueOtp({
+      organizationId,
+      userId,
+      email: user.email,
+      firstName: user.employee?.firstName ?? 'there',
+      organizationName: user.organization.name,
+      purpose: 'EMAIL_VERIFICATION',
+      enforceCooldown: true,
+    });
+    return {
+      alreadyVerified: false,
+      challengeToken: issued.challengeToken,
+      expiresAt: issued.expiresAt,
+      resendAvailableAt: issued.resendAvailableAt,
+      message: 'A verification code has been queued for delivery.',
+    };
+  }
+
+  async resendEmailVerification(userId: string, organizationId: string, input: ResendOtpDto) {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { challengeTokenHash: this.digest(input.challengeToken) },
+      include: { user: { include: { employee: true, organization: true } } },
+    });
+    if (
+      !challenge ||
+      challenge.userId !== userId ||
+      challenge.organizationId !== organizationId ||
+      challenge.purpose !== 'EMAIL_VERIFICATION' ||
+      challenge.usedAt ||
+      challenge.expiresAt <= new Date() ||
+      challenge.user.emailVerifiedAt
+    )
+      throw new UnauthorizedException('Email verification challenge is invalid or expired');
+    const issued = await this.issueOtp({
+      organizationId,
+      userId,
+      email: challenge.user.email,
+      firstName: challenge.user.employee?.firstName ?? 'there',
+      organizationName: challenge.user.organization.name,
+      purpose: 'EMAIL_VERIFICATION',
+      enforceCooldown: true,
+      resent: true,
+    });
+    return {
+      challengeToken: issued.challengeToken,
+      expiresAt: issued.expiresAt,
+      resendAvailableAt: issued.resendAvailableAt,
+      message: 'A new email verification code has been queued.',
+    };
+  }
+
+  async verifyEmail(userId: string, organizationId: string, input: VerifyEmailOtpDto) {
+    const current = await this.prisma.user.findFirst({ where: { id: userId, organizationId } });
+    if (!current) throw new UnauthorizedException('Authenticated account is unavailable');
+    const challenge = await this.validateOtp(input, 'EMAIL_VERIFICATION', { userId, organizationId });
+    const emailVerifiedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await this.consumeOtp(tx, challenge);
+      await tx.user.update({ where: { id: userId }, data: { emailVerifiedAt } });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId: userId,
+          action: 'OTP_VERIFICATION_SUCCEEDED',
+          resourceType: 'OtpChallenge',
+          resourceId: challenge.id,
+          metadata: { purpose: 'EMAIL_VERIFICATION' },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorUserId: userId,
+          action: 'EMAIL_VERIFIED',
+          resourceType: 'User',
+          resourceId: userId,
+        },
+      });
+    });
+    return { alreadyVerified: false, emailVerifiedAt, message: 'Email verified.' };
+  }
+
+  async requestPasswordResetOtp(input: ForgotPasswordDto) {
+    const challengeToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+    const resendAvailableAt = new Date(Date.now() + OTP_RESEND_COOLDOWN_MS);
+    const generic = {
+      message: 'If that account exists, a password reset code has been queued.',
+      challengeToken,
+      expiresAt,
+      resendAvailableAt,
+    };
+    const organization = await this.prisma.organization.findUnique({
+      where: { slug: input.organizationSlug.trim().toLowerCase() },
+    });
+    if (!organization || organization.status !== 'ACTIVE') return generic;
+    const user = await this.prisma.user.findUnique({
+      where: { organizationId_email: { organizationId: organization.id, email: input.email.trim().toLowerCase() } },
+      include: { employee: true },
+    });
+    if (
+      !user ||
+      user.status !== 'ACTIVE' ||
+      !user.passwordHash ||
+      !user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(user.employee.status)
+    )
+      return generic;
+    try {
+      const issued = await this.issueOtp({
+        organizationId: organization.id,
+        userId: user.id,
+        email: user.email,
+        firstName: user.employee?.firstName ?? 'there',
+        organizationName: organization.name,
+        purpose: 'PASSWORD_RESET',
+        enforceCooldown: true,
+      });
+      return {
+        ...generic,
+        challengeToken: issued.challengeToken,
+        expiresAt: issued.expiresAt,
+        resendAvailableAt: issued.resendAvailableAt,
+      };
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === HttpStatus.TOO_MANY_REQUESTS) return generic;
+      throw error;
+    }
+  }
+
+  async resendPasswordResetOtp(input: ResendOtpDto) {
+    const challenge = await this.prisma.otpChallenge.findUnique({
+      where: { challengeTokenHash: this.digest(input.challengeToken) },
+      include: { user: { include: { employee: true, organization: true } } },
+    });
+    if (
+      !challenge ||
+      challenge.purpose !== 'PASSWORD_RESET' ||
+      challenge.usedAt ||
+      challenge.expiresAt <= new Date() ||
+      challenge.user.status !== 'ACTIVE' ||
+      challenge.user.organization.status !== 'ACTIVE' ||
+      !challenge.user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(challenge.user.employee.status)
+    )
+      throw new UnauthorizedException('Password reset challenge is invalid or expired');
+    const issued = await this.issueOtp({
+      organizationId: challenge.organizationId,
+      userId: challenge.userId,
+      email: challenge.user.email,
+      firstName: challenge.user.employee?.firstName ?? 'there',
+      organizationName: challenge.user.organization.name,
+      purpose: 'PASSWORD_RESET',
+      enforceCooldown: true,
+      resent: true,
+    });
+    return {
+      challengeToken: issued.challengeToken,
+      expiresAt: issued.expiresAt,
+      resendAvailableAt: issued.resendAvailableAt,
+      message: 'A new password reset code has been queued.',
+    };
+  }
+
+  async verifyPasswordResetOtp(input: VerifyPasswordResetOtpDto) {
+    const challenge = await this.validateOtp(input, 'PASSWORD_RESET');
+    const resetToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 15 * 60_000);
+    await this.prisma.$transaction(async (tx) => {
+      await this.consumeOtp(tx, challenge);
+      await tx.passwordResetToken.updateMany({
+        where: { userId: challenge.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      const authorization = await tx.passwordResetToken.create({
+        data: {
+          organizationId: challenge.organizationId,
+          userId: challenge.userId,
+          tokenHash: this.digest(resetToken),
+          expiresAt,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: challenge.organizationId,
+          actorUserId: challenge.userId,
+          action: 'OTP_VERIFICATION_SUCCEEDED',
+          resourceType: 'OtpChallenge',
+          resourceId: challenge.id,
+          metadata: { purpose: 'PASSWORD_RESET' },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: challenge.organizationId,
+          actorUserId: challenge.userId,
+          action: 'PASSWORD_RESET_OTP_VERIFIED',
+          resourceType: 'PasswordResetToken',
+          resourceId: authorization.id,
+        },
+      });
+    });
+    return { resetToken, expiresAt };
   }
 
   async forgotPassword(input: ForgotPasswordDto) {
@@ -222,7 +698,14 @@ export class AuthService {
       where: { organizationId_email: { organizationId: organization.id, email: input.email.trim().toLowerCase() } },
       include: { employee: true },
     });
-    if (!user || user.status !== 'ACTIVE' || !user.passwordHash) return generic;
+    if (
+      !user ||
+      user.status !== 'ACTIVE' ||
+      !user.passwordHash ||
+      !user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(user.employee.status)
+    )
+      return generic;
     const token = randomBytes(32).toString('base64url');
     const tokenHash = this.digest(token);
     const webOrigin = (process.env.WEB_ORIGIN || 'http://localhost:3000').split(',')[0]!.trim();
@@ -268,13 +751,32 @@ export class AuthService {
   }
 
   async resetPassword(input: ResetPasswordDto) {
-    const record = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash: this.digest(input.token) } });
-    if (!record || record.usedAt || record.expiresAt <= new Date())
+    const record = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash: this.digest(input.token) },
+      include: { user: { include: { employee: true, organization: true } } },
+    });
+    if (
+      !record ||
+      record.usedAt ||
+      record.expiresAt <= new Date() ||
+      record.user.status !== 'ACTIVE' ||
+      record.user.organization.status !== 'ACTIVE' ||
+      !record.user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(record.user.employee.status)
+    )
       throw new BadRequestException('Password reset link is invalid or expired');
     const passwordHash = await hash(input.password);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash, status: 'ACTIVE' } }),
+      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
       this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: record.userId, id: { not: record.id }, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.otpChallenge.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
       this.prisma.session.deleteMany({ where: { userId: record.userId } }),
       this.prisma.auditLog.create({
         data: {
@@ -318,6 +820,7 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
       this.prisma.session.deleteMany({ where: { userId, id: { not: currentSessionId } } }),
+      this.prisma.otpChallenge.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } }),
       this.prisma.auditLog.create({
         data: {
           organizationId,
@@ -332,7 +835,10 @@ export class AuthService {
   }
 
   async mfaStatus(userId: string) {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mfaEnabled: true } });
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { mfaEnabled: true, emailVerifiedAt: true },
+    });
     return user;
   }
 
@@ -345,17 +851,17 @@ export class AuthService {
       throw new UnauthorizedException('Current password is incorrect');
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: userId }, data: { mfaEnabled: input.enabled } }),
-      this.prisma.mfaChallenge.deleteMany({ where: { userId, usedAt: null } }),
+      this.prisma.otpChallenge.updateMany({ where: { userId, usedAt: null }, data: { usedAt: new Date() } }),
       this.prisma.emailOutbox.create({
         data: {
           organizationId,
           recipient: user.email,
           template: 'SECURITY_NOTICE',
-          subject: `CitiSphere email verification ${input.enabled ? 'enabled' : 'disabled'}`,
+          subject: `CitiSphere two-step verification ${input.enabled ? 'enabled' : 'disabled'}`,
           payload: {
             firstName: user.employee?.firstName ?? 'there',
             organizationName: user.organization.name,
-            action: `Email verification was ${input.enabled ? 'enabled' : 'disabled'} for your account.`,
+            action: `Two-step verification was ${input.enabled ? 'enabled' : 'disabled'} for your account.`,
           },
         },
       }),

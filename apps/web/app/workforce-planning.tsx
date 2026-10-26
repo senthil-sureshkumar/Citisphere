@@ -270,101 +270,110 @@ export function WorkforcePlanningPage({
         </div>
       ) : (
         <>
-          <form className="live-form live-form-grid scenario-create-form" onSubmit={createPlan}>
-            <label>
-              Plan name
-              <input name="name" maxLength={120} required placeholder="Engineering FY27 workforce plan" />
-            </label>
-            <label>
-              Source
-              <select
-                value={scenarioId}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  setScenarioId(id);
-                  const scenario = options?.scenarios.find((item) => item.id === id);
-                  if (scenario) setDepartmentId(scenario.departmentId || '');
-                }}
-              >
-                <option value="">Direct historical baseline</option>
-                {options?.scenarios.map((scenario) => (
-                  <option key={scenario.id} value={scenario.id}>
-                    {scenario.name} · v{scenario.version} · {scenario.department?.name ?? 'Organization'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Scope
-              <select
-                value={departmentId}
-                disabled={Boolean(scenarioId) || options?.scope === 'DEPARTMENT'}
-                onChange={(event) => setDepartmentId(event.target.value)}
-              >
-                {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
-                {options?.departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Planning period start
-              <input
-                name="planningPeriodStart"
-                type="date"
-                defaultValue={periodStart}
-                min={chosenScenario?.baselineTo.slice(0, 10)}
-                required
-              />
-            </label>
-            <label>
-              Planning period end
-              <input name="planningPeriodEnd" type="date" defaultValue={addMonths(periodStart, 6)} required />
-            </label>
-            {!scenarioId && (
+          <details className="scenario-create-disclosure">
+            <summary>
+              <ClipboardCheck size={16} />
+              <span>
+                <b>Create workforce plan</b>
+                <small>Start a governed plan from history or a reviewed scenario</small>
+              </span>
+            </summary>
+            <form className="live-form live-form-grid scenario-create-form" onSubmit={createPlan}>
               <label>
-                Baseline date
-                <input name="baselineDate" type="date" max={today()} defaultValue={today()} required />
+                Plan name
+                <input name="name" maxLength={120} required placeholder="Engineering FY27 workforce plan" />
               </label>
-            )}
-            {!scenarioId && (
               <label>
-                Target headcount
-                <input name="targetHeadcount" type="number" min="0" max="1000000" required />
+                Source
+                <select
+                  value={scenarioId}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    setScenarioId(id);
+                    const scenario = options?.scenarios.find((item) => item.id === id);
+                    if (scenario) setDepartmentId(scenario.departmentId || '');
+                  }}
+                >
+                  <option value="">Direct historical baseline</option>
+                  {options?.scenarios.map((scenario) => (
+                    <option key={scenario.id} value={scenario.id}>
+                      {scenario.name} · v{scenario.version} · {scenario.department?.name ?? 'Organization'}
+                    </option>
+                  ))}
+                </select>
               </label>
-            )}
-            <label>
-              Plan owner
-              <select name="ownerUserId" required defaultValue={options?.owners[0]?.id || ''}>
-                {options?.owners.map((owner) => (
-                  <option key={owner.id} value={owner.id}>
-                    {ownerName(owner)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="wide-field">
-              Description
-              <textarea
-                name="description"
-                maxLength={1000}
-                placeholder="Planning objective, constraints, and review context"
-              />
-            </label>
-            {chosenScenario && (
-              <div className="plan-source-summary">
-                <b>Scenario baseline: {chosenScenario.result.baselineHeadcount}</b>
-                <span>
-                  Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}
-                </span>
-              </div>
-            )}
-            <button className="button small" type="submit">
-              <ClipboardCheck size={16} /> Create workforce plan
-            </button>
-          </form>
+              <label>
+                Scope
+                <select
+                  value={departmentId}
+                  disabled={Boolean(scenarioId) || options?.scope === 'DEPARTMENT'}
+                  onChange={(event) => setDepartmentId(event.target.value)}
+                >
+                  {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
+                  {options?.departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Planning period start
+                <input
+                  name="planningPeriodStart"
+                  type="date"
+                  defaultValue={periodStart}
+                  min={chosenScenario?.baselineTo.slice(0, 10)}
+                  required
+                />
+              </label>
+              <label>
+                Planning period end
+                <input name="planningPeriodEnd" type="date" defaultValue={addMonths(periodStart, 6)} required />
+              </label>
+              {!scenarioId && (
+                <label>
+                  Baseline date
+                  <input name="baselineDate" type="date" max={today()} defaultValue={today()} required />
+                </label>
+              )}
+              {!scenarioId && (
+                <label>
+                  Target headcount
+                  <input name="targetHeadcount" type="number" min="0" max="1000000" required />
+                </label>
+              )}
+              <label>
+                Plan owner
+                <select name="ownerUserId" required defaultValue={options?.owners[0]?.id || ''}>
+                  {options?.owners.map((owner) => (
+                    <option key={owner.id} value={owner.id}>
+                      {ownerName(owner)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="wide-field">
+                Description
+                <textarea
+                  name="description"
+                  maxLength={1000}
+                  placeholder="Planning objective, constraints, and review context"
+                />
+              </label>
+              {chosenScenario && (
+                <div className="plan-source-summary">
+                  <b>Scenario baseline: {chosenScenario.result.baselineHeadcount}</b>
+                  <span>
+                    Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}
+                  </span>
+                </div>
+              )}
+              <button className="button small" type="submit">
+                <ClipboardCheck size={16} /> Create workforce plan
+              </button>
+            </form>
+          </details>
 
           <div className="scenario-workspace">
             <aside className="scenario-list" aria-label="Workforce plans">

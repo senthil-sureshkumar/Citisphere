@@ -22,17 +22,21 @@ import {
   WalletCards,
 } from 'lucide-react';
 import {
+  ApiRequestError,
   ApiSession,
+  MfaChallenge,
   apiActivate,
-  apiForgotPassword,
   apiInvitation,
   apiLogin,
   apiRequest,
+  apiResendLoginOtp,
   apiResetPassword,
   apiVerifyMfa,
   restoreSession,
   storeSession,
 } from './api';
+import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
+import { PasswordResetFlow } from './password-reset-flow';
 
 const AccessibleWorkspace = dynamic(() => import('./workspace'), {
   loading: () => (
@@ -151,6 +155,7 @@ function ProductPreview({ onOpen }: { onOpen: () => void }) {
 }
 function Marketing({ onLogin }: { onLogin: () => void }) {
   const [billingPeriod, setBillingPeriod] = useState<'Monthly' | '6 Months' | 'Yearly'>('Monthly');
+  const accessRequestEmail = process.env.NEXT_PUBLIC_ACCESS_REQUEST_EMAIL || 'contact@citisphere.local';
   const plans = [
     {
       name: 'Team',
@@ -211,12 +216,13 @@ function Marketing({ onLogin }: { onLogin: () => void }) {
         <div className="hero-copy">
           <p className="eyebrow">Connected people operations</p>
           <h1>
-            Workforce Intelligence.
+            Operate today.
             <br />
-            Built for Better Decisions.
+            Plan tomorrow.
           </h1>
           <p className="lead">
-            Connect employee records, daily workflows and role-aware workforce insight in one trusted workspace.
+            CitiSphere turns operational HR data into explainable workforce intelligence and human-controlled workforce
+            planning.
           </p>
           <div className="hero-actions">
             <button className="button" onClick={onLogin}>
@@ -241,6 +247,42 @@ function Marketing({ onLogin }: { onLogin: () => void }) {
         <span>Auditable decisions</span>
         <span>Built for accountable use</span>
       </div>
+      <section className="section product-pillars" aria-labelledby="product-pillars-title">
+        <header className="public-section-heading">
+          <p className="eyebrow">One connected workforce system</p>
+          <h2 id="product-pillars-title">Operate, understand and plan from the same trusted record.</h2>
+          <p className="section-lead">
+            Daily people operations become governed evidence for better workforce decisions—without automated employment
+            decisions.
+          </p>
+        </header>
+        <div className="product-pillar-grid">
+          <article>
+            <span>
+              <UsersRound size={20} />
+            </span>
+            <small>01 · Operate workforce</small>
+            <h3>Keep people operations connected.</h3>
+            <p>Manage employee records, time, leave, performance, learning and lifecycle work in one place.</p>
+          </article>
+          <article>
+            <span>
+              <Sparkles size={20} />
+            </span>
+            <small>02 · Understand workforce</small>
+            <h3>See evidence, not opaque scores.</h3>
+            <p>Use scope-aware metrics and explainable conditions grounded in real operational records.</p>
+          </article>
+          <article>
+            <span>
+              <Building2 size={20} />
+            </span>
+            <small>03 · Plan workforce</small>
+            <h3>Keep people in control of decisions.</h3>
+            <p>Model scenarios, govern plans and connect approved demand to a human-led hiring workflow.</p>
+          </article>
+        </div>
+      </section>
       <section id="solution" className="section lifecycle-story">
         <div>
           <p className="eyebrow">The complete employee lifecycle</p>
@@ -307,6 +349,87 @@ function Marketing({ onLogin }: { onLogin: () => void }) {
           ))}
         </div>
       </section>
+      <section className="section intelligence-highlight" aria-labelledby="intelligence-highlight-title">
+        <div>
+          <p className="eyebrow">Workforce Intelligence</p>
+          <h2 id="intelligence-highlight-title">Every condition stays connected to its evidence.</h2>
+          <p className="section-lead">
+            Move from current workforce state to an explainable condition, a governed plan and an explicit human
+            decision without losing source context.
+          </p>
+          <button className="secondary-action" type="button" onClick={onLogin}>
+            Explore your workspace <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div className="intelligence-steps" aria-label="Workforce decision flow">
+          {[
+            ['Measure', 'Current workforce, time, leave and performance signals'],
+            ['Explain', 'Visible rule, scope, period and supporting evidence'],
+            ['Decide', 'Human-controlled scenarios, plans and approvals'],
+          ].map(([title, description], index) => (
+            <article key={title}>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <div>
+                <b>{title}</b>
+                <small>{description}</small>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="section workspace-roles" aria-labelledby="workspace-roles-title">
+        <header className="public-section-heading">
+          <p className="eyebrow">The right context for every role</p>
+          <h2 id="workspace-roles-title">Personal work stays personal. Decisions stay in scope.</h2>
+        </header>
+        <div>
+          <article>
+            <small>Employee</small>
+            <b>My Workspace</b>
+            <p>Personal time, leave, goals, learning, pay and requests.</p>
+          </article>
+          <article>
+            <small>HR</small>
+            <b>HR Workspace</b>
+            <p>Organization operations, talent, intelligence, planning and administration.</p>
+          </article>
+          <article>
+            <small>Executive</small>
+            <b>Executive Workspace</b>
+            <p>Organization or department-scoped evidence, plans and decisions.</p>
+          </article>
+        </div>
+      </section>
+      <section id="security" className="section security">
+        <div>
+          <p className="eyebrow">Trust by design</p>
+          <h2>People data deserves more than a checkbox.</h2>
+          <p>Clear permissions, visible audit trails and privacy-aware analytics are built into every decision.</p>
+        </div>
+        <div className="security-points">
+          <article>
+            <span>
+              <LockKeyhole size={22} />
+            </span>
+            <b>Role-based access</b>
+            <p>Every person sees only what their role and organizational scope allow.</p>
+          </article>
+          <article>
+            <span>
+              <History size={22} />
+            </span>
+            <b>Auditable actions</b>
+            <p>Critical decisions remain traceable and accountable.</p>
+          </article>
+          <article>
+            <span>
+              <ShieldCheck size={22} />
+            </span>
+            <b>Privacy-aware insight</b>
+            <p>Aggregate signals protect individual confidentiality.</p>
+          </article>
+        </div>
+      </section>
       <section id="pricing" className="section public-pricing">
         <header className="platform-heading">
           <div>
@@ -353,42 +476,32 @@ function Marketing({ onLogin }: { onLogin: () => void }) {
                   </li>
                 ))}
               </ul>
-              <button className={plan.name === 'Professional' ? 'button' : 'secondary-action'} onClick={onLogin}>
-                Sign in to CitiSphere
-              </button>
+              <a
+                className={plan.name === 'Professional' ? 'button' : 'secondary-action'}
+                href={`mailto:${accessRequestEmail}?subject=${encodeURIComponent(`CitiSphere ${plan.name} access request`)}&body=${encodeURIComponent(`I am interested in the ${plan.name} package with ${billingPeriod.toLowerCase()} billing. Please contact me about a controlled CitiSphere evaluation workspace.`)}`}
+              >
+                Request access
+              </a>
             </article>
           ))}
         </div>
+        <p className="pricing-access-note">
+          Selecting a plan sends an access request; no payment is taken here. CitiSphere administration provisions
+          approved evaluation workspaces and invites the initial organization administrator.
+        </p>
       </section>
-      <section id="security" className="section security">
+      <section className="section final-public-cta">
         <div>
-          <p className="eyebrow">Trust by design</p>
-          <h2>People data deserves more than a checkbox.</h2>
-          <p>Clear permissions, visible audit trails and privacy-aware analytics are built into every decision.</p>
+          <p className="eyebrow">Ready for a controlled evaluation?</p>
+          <h2>Bring operations, intelligence and planning into one workforce system.</h2>
+          <p>No payment is taken online. CitiSphere administration provisions approved evaluation workspaces.</p>
         </div>
-        <div className="security-points">
-          <article>
-            <span>
-              <LockKeyhole size={22} />
-            </span>
-            <b>Role-based access</b>
-            <p>Every person sees only what their role allows.</p>
-          </article>
-          <article>
-            <span>
-              <History size={22} />
-            </span>
-            <b>Auditable actions</b>
-            <p>Critical decisions remain traceable and accountable.</p>
-          </article>
-          <article>
-            <span>
-              <ShieldCheck size={22} />
-            </span>
-            <b>Privacy-aware insight</b>
-            <p>Aggregate signals protect individual confidentiality.</p>
-          </article>
-        </div>
+        <a
+          href={`mailto:${accessRequestEmail}?subject=${encodeURIComponent('CitiSphere controlled access request')}`}
+          className="button"
+        >
+          Request access <span aria-hidden="true">→</span>
+        </a>
       </section>
       <footer>
         <Logo />
@@ -414,8 +527,10 @@ function Login({
   const [remember, setRemember] = useState(true);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
-  const [challenge, setChallenge] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null);
+  const [otpStatus, setOtpStatus] = useState<OtpUiStatus>('IDLE');
+  const [otpAttempts, setOtpAttempts] = useState(0);
+  const [recovering, setRecovering] = useState(false);
   useEffect(() => {
     const saved = window.localStorage.getItem('citisphere-remembered-email');
     const savedOrganization = window.localStorage.getItem('citisphere-organization-slug');
@@ -449,13 +564,11 @@ function Login({
     setLoading(true);
     setMessage('');
     try {
-      if (challenge) {
-        enterSession(await apiVerifyMfa(challenge, verificationCode), normalized);
-        return;
-      }
       const result = await apiLogin(normalized, password, organizationSlug.trim().toLowerCase());
       if ('mfaRequired' in result) {
-        setChallenge(result.challengeToken);
+        setChallenge(result);
+        setOtpStatus('CODE_SENT');
+        setOtpAttempts(0);
         setMessage('A six-digit verification code was sent to your work email.');
         setLoading(false);
         return;
@@ -466,26 +579,88 @@ function Login({
       setLoading(false);
     }
   }
-  async function recover() {
-    if (!email.includes('@')) {
-      setMessage('Enter your work email first.');
-      return;
-    }
+
+  async function verifyLoginOtp(code: string) {
+    if (!challenge) return;
+    setLoading(true);
+    setOtpStatus('VERIFYING');
+    setMessage('');
     try {
-      const result = await apiForgotPassword(organizationSlug.trim().toLowerCase(), email.trim().toLowerCase());
-      setMessage(result.message);
+      enterSession(await apiVerifyMfa(challenge.challengeToken, code), email.trim().toLowerCase());
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to request a reset link.');
+      const nextAttempts = otpAttempts + 1;
+      setOtpAttempts(nextAttempts);
+      setOtpStatus(nextAttempts >= 5 ? 'ATTEMPTS_EXHAUSTED' : 'INVALID');
+      setMessage(
+        nextAttempts >= 5
+          ? 'This code can no longer be used. Request a new code to continue.'
+          : error instanceof Error
+            ? error.message
+            : 'The verification code is invalid or expired.',
+      );
+      setLoading(false);
     }
   }
+
+  async function resendLoginOtp() {
+    if (!challenge) return;
+    setOtpStatus('SENDING');
+    setMessage('');
+    try {
+      const result = await apiResendLoginOtp(challenge.challengeToken);
+      setChallenge(result);
+      setOtpAttempts(0);
+      setOtpStatus('CODE_SENT');
+      setMessage('A new verification code was sent. The previous code is no longer valid.');
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.retryAfterSeconds) {
+        setChallenge({
+          ...challenge,
+          resendAvailableAt: new Date(Date.now() + error.retryAfterSeconds * 1_000).toISOString(),
+        });
+        setOtpStatus('COOLDOWN');
+      } else setOtpStatus('ERROR');
+      setMessage(error instanceof Error ? error.message : 'Unable to resend the verification code.');
+    }
+  }
+
+  if (recovering)
+    return (
+      <main className="login-view signin-view">
+        <section className="login-story signin-story">
+          <Logo />
+          <div>
+            <p className="eyebrow">Secure recovery</p>
+            <h1>
+              Recover access.
+              <br />
+              Keep your account protected.
+            </h1>
+            <p>A purpose-bound verification code confirms identity before a password can be changed.</p>
+          </div>
+        </section>
+        <section className="login-panel auth-login">
+          <PasswordResetFlow
+            initialOrganizationSlug={organizationSlug}
+            initialEmail={email}
+            onBack={() => {
+              setRecovering(false);
+              setMessage('');
+            }}
+          />
+        </section>
+      </main>
+    );
+
   if (challenge)
     return (
       <main className="login-view signin-view">
         <button
           className="back-home"
           onClick={() => {
-            setChallenge('');
-            setVerificationCode('');
+            setChallenge(null);
+            setOtpStatus('IDLE');
+            setOtpAttempts(0);
             setMessage('');
           }}
         >
@@ -494,7 +669,7 @@ function Login({
         <section className="login-story signin-story">
           <Logo />
           <div>
-            <p className="eyebrow">Email verification</p>
+            <p className="eyebrow">Two-step verification</p>
             <h1>
               One more step.
               <br />
@@ -511,37 +686,20 @@ function Login({
               </span>
               <div>
                 <b>Two-step verification</b>
-                <small>{email}</small>
+                <small>{maskEmail(email)}</small>
               </div>
             </div>
-            <p className="eyebrow">Secure sign-in</p>
-            <h2>Enter your verification code</h2>
-            <p className="login-help">Use the six-digit code sent to your work email. It expires after ten minutes.</p>
-            <form onSubmit={submit}>
-              <label htmlFor="verification-code">Verification code</label>
-              <div className="form-field">
-                <LockKeyhole size={18} />
-                <input
-                  id="verification-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={verificationCode}
-                  onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                  autoFocus
-                  required
-                />
-              </div>
-              {message && (
-                <div className="auth-message" role="status" aria-live="polite">
-                  {message}
-                </div>
-              )}
-              <button className="button sign-in" disabled={loading || verificationCode.length !== 6}>
-                {loading ? 'Verifying…' : 'Verify and enter workspace →'}
-              </button>
-            </form>
+            <OtpVerification
+              description={`We sent a six-digit code to ${maskEmail(email)}. It expires after ten minutes.`}
+              status={otpStatus}
+              message={message}
+              expiresAt={challenge.expiresAt}
+              resendAvailableAt={challenge.resendAvailableAt}
+              resetKey={challenge.challengeToken}
+              verifyLabel="Verify and enter workspace"
+              onVerify={verifyLoginOtp}
+              onResend={resendLoginOtp}
+            />
           </div>
         </section>
       </main>
@@ -623,7 +781,7 @@ function Login({
             </div>
             <div className="password-label">
               <label htmlFor="work-password">Password</label>
-              <button type="button" onClick={recover}>
+              <button type="button" onClick={() => setRecovering(true)}>
                 Forgot password?
               </button>
             </div>
@@ -1179,6 +1337,10 @@ export default function Home() {
         window.setTimeout(() => document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth' }), 0);
         return;
       }
+      if (parts[0] === '#platform-operations') {
+        setView('platform');
+        return;
+      }
       if (parts[0] === '#activate' && parts[1]) {
         setAccessToken(parts[1]);
         setView('activate');
@@ -1222,7 +1384,16 @@ export default function Home() {
     setView('home');
   }
   if (view === 'login')
-    return <Login onBack={() => setView('home')} onEnter={enterWorkspace} onPlatform={() => setView('platform')} />;
+    return (
+      <Login
+        onBack={() => setView('home')}
+        onEnter={enterWorkspace}
+        onPlatform={() => {
+          window.history.pushState({}, '', '#platform-operations');
+          setView('platform');
+        }}
+      />
+    );
   if (view === 'workspace' && session)
     return (
       <AccessibleWorkspace
@@ -1234,8 +1405,25 @@ export default function Home() {
       />
     );
   if (view === 'workspace')
-    return <Login onBack={() => setView('home')} onEnter={enterWorkspace} onPlatform={() => setView('platform')} />;
-  if (view === 'platform') return <PlatformAdminPage onBack={() => setView('login')} />;
+    return (
+      <Login
+        onBack={() => setView('home')}
+        onEnter={enterWorkspace}
+        onPlatform={() => {
+          window.history.pushState({}, '', '#platform-operations');
+          setView('platform');
+        }}
+      />
+    );
+  if (view === 'platform')
+    return (
+      <PlatformAdminPage
+        onBack={() => {
+          window.history.replaceState({}, '', window.location.pathname);
+          setView('login');
+        }}
+      />
+    );
   if (view === 'activate' || view === 'reset')
     return (
       <AccountAccessPage

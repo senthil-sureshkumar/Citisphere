@@ -10,9 +10,12 @@ export class ServiceRequestsService {
     return auth.roles.some((entry) => entry.role === 'HR');
   }
 
-  list(auth: AuthContext) {
+  list(auth: AuthContext, selfOnly = false) {
     return this.prisma.serviceRequest.findMany({
-      where: { organizationId: auth.organizationId, ...(this.isHr(auth) ? {} : { requesterUserId: auth.userId }) },
+      where: {
+        organizationId: auth.organizationId,
+        ...(this.isHr(auth) && !selfOnly ? {} : { requesterUserId: auth.userId }),
+      },
       include: {
         requester: {
           select: { id: true, email: true, employee: { select: { firstName: true, lastName: true, jobTitle: true } } },

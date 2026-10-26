@@ -18,10 +18,86 @@ export class WorkforceHistoryService {
     return value.toISOString().slice(0, 10);
   }
 
-  private range(input: WorkforceAnalyticsRangeDto) {
-    const now = new Date();
-    const defaultTo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const to = input.to ? new Date(`${input.to.slice(0, 10)}T00:00:00.000Z`) : defaultTo;
+  private dateKeyInTimezone(value: Date, timezone: string) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(value);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  }
+
+  private instantAtOrganizationBoundary(date: Date, timezone: string, endOfDay = false) {
+    const hour = endOfDay ? 23 : 0;
+    const minute = endOfDay ? 59 : 0;
+    const second = endOfDay ? 59 : 0;
+    const wanted = Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      hour,
+      minute,
+      second,
+      endOfDay ? 999 : 0,
+    );
+    let timestamp = wanted;
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const parts = formatter.formatToParts(new Date(timestamp));
+      const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)?.value);
+      const rendered = Date.UTC(
+        part('year'),
+        part('month') - 1,
+        part('day'),
+        part('hour'),
+        part('minute'),
+        part('second'),
+        endOfDay ? 999 : 0,
+      );
+      timestamp += wanted - rendered;
+    }
+    return new Date(timestamp);
+  }
+
+  private async organizationWorkDate(organizationId: string, instant = new Date()) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    if (!organization) throw new BadRequestException('Organization not found');
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: organization.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(instant);
+      const part = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(parts.find((datePart) => datePart.type === type)?.value);
+      return {
+        date: new Date(Date.UTC(part('year'), part('month') - 1, part('day'))),
+        timezone: organization.timezone,
+      };
+    } catch {
+      throw new BadRequestException('The organization timezone is not configured correctly');
+    }
+  }
+
+  private async range(organizationId: string, input: WorkforceAnalyticsRangeDto) {
+    const organizationContext = await this.organizationWorkDate(organizationId);
+    const defaultTo = organizationContext.date;
+    const to = input.to ? new Date(`${input.to.slice(0, 10)}T00:00:00.000Z`) : defaultTo!;
     const from = input.from ? new Date(`${input.from.slice(0, 10)}T00:00:00.000Z`) : new Date(to);
     if (!input.from) from.setUTCDate(from.getUTCDate() - 29);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to)
@@ -30,7 +106,15 @@ export class WorkforceHistoryService {
     if (days > 366) throw new BadRequestException('Workforce history supports a maximum range of 366 days');
     const through = new Date(to);
     through.setUTCHours(23, 59, 59, 999);
-    return { from, to, through, days };
+    return {
+      from,
+      to,
+      through,
+      days,
+      timezone: organizationContext.timezone,
+      instantFrom: this.instantAtOrganizationBoundary(from, organizationContext.timezone),
+      instantThrough: this.instantAtOrganizationBoundary(to, organizationContext.timezone, true),
+    };
   }
 
   private access(auth: AuthContext, departmentId?: string): HistoryAccess {
@@ -69,13 +153,12 @@ export class WorkforceHistoryService {
     return { access, facts };
   }
 
-  private coverage(facts: WorkforceFact[], requestedFrom: Date) {
+  private coverage(facts: WorkforceFact[], requestedFrom: Date, timezone: string) {
     const baselines = facts.filter((fact) => fact.eventType === 'BASELINE').map((fact) => fact.effectiveAt.getTime());
     const firstKnown = facts.length ? Math.min(...facts.map((fact) => fact.effectiveAt.getTime())) : null;
     const completeFrom = baselines.length ? Math.max(...baselines) : firstKnown;
-    if (completeFrom === null) return { coverageFrom: null, from: requestedFrom, complete: true };
-    const coverageDate = new Date(completeFrom);
-    coverageDate.setUTCHours(0, 0, 0, 0);
+    if (completeFrom === null) return { coverageFrom: null, from: requestedFrom, complete: false };
+    const coverageDate = new Date(`${this.dateKeyInTimezone(new Date(completeFrom), timezone)}T00:00:00.000Z`);
     return {
       coverageFrom: this.dateKey(coverageDate),
       from: requestedFrom < coverageDate ? coverageDate : requestedFrom,
@@ -85,7 +168,7 @@ export class WorkforceHistoryService {
 
   private responseMeta(
     access: HistoryAccess,
-    requested: ReturnType<WorkforceHistoryService['range']>,
+    requested: Awaited<ReturnType<WorkforceHistoryService['range']>>,
     coverage: ReturnType<WorkforceHistoryService['coverage']>,
     actualFrom = coverage.from,
   ) {
@@ -109,14 +192,17 @@ export class WorkforceHistoryService {
   }
 
   private async headcountForAccess(access: HistoryAccess, input: WorkforceAnalyticsRangeDto) {
-    const requested = this.range(input);
-    const { facts } = await this.scopedFacts(access, requested.through);
-    const coverage = this.coverage(facts, requested.from);
+    const requested = await this.range(access.organizationId, input);
+    const { facts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(facts, requested.from, requested.timezone);
     const grouped = this.factsByEmployee(facts);
     const points: Array<{ date: string; headcount: number; inactive: number }> = [];
-    for (const day = new Date(coverage.from); day <= requested.to; day.setUTCDate(day.getUTCDate() + 1)) {
-      const through = new Date(day);
-      through.setUTCHours(23, 59, 59, 999);
+    for (
+      const day = new Date(coverage.from);
+      facts.length && day <= requested.to;
+      day.setUTCDate(day.getUTCDate() + 1)
+    ) {
+      const through = this.instantAtOrganizationBoundary(day, requested.timezone, true);
       let headcount = 0;
       let inactive = 0;
       for (const employeeFacts of grouped.values()) {
@@ -144,16 +230,16 @@ export class WorkforceHistoryService {
   }
 
   async joinsExits(auth: AuthContext, input: WorkforceAnalyticsRangeDto = {}) {
-    const requested = this.range(input);
     const access = this.access(auth);
-    const { facts } = await this.scopedFacts(access, requested.through);
-    const coverage = this.coverage(facts, requested.from);
+    const requested = await this.range(access.organizationId, input);
+    const { facts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(facts, requested.from, requested.timezone);
     const byDay = new Map<string, { date: string; joins: number; exits: number }>();
     for (const fact of facts) {
-      if (fact.effectiveAt < requested.from || fact.effectiveAt > requested.through) continue;
+      if (fact.effectiveAt < requested.instantFrom || fact.effectiveAt > requested.instantThrough) continue;
       if (access.kind === 'DEPARTMENT' && fact.departmentId !== access.departmentId) continue;
       if (fact.eventType !== 'EMPLOYMENT_START' && fact.eventType !== 'EMPLOYMENT_END') continue;
-      const date = this.dateKey(fact.effectiveAt);
+      const date = this.dateKeyInTimezone(fact.effectiveAt, requested.timezone);
       const point = byDay.get(date) ?? { date, joins: 0, exits: 0 };
       if (fact.eventType === 'EMPLOYMENT_START') point.joins += 1;
       if (fact.eventType === 'EMPLOYMENT_END') point.exits += 1;
@@ -168,16 +254,16 @@ export class WorkforceHistoryService {
   }
 
   async movements(auth: AuthContext, input: WorkforceAnalyticsRangeDto = {}) {
-    const requested = this.range(input);
     const access = this.access(auth);
-    const { facts } = await this.scopedFacts(access, requested.through);
-    const coverage = this.coverage(facts, requested.from);
+    const requested = await this.range(access.organizationId, input);
+    const { facts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(facts, requested.from, requested.timezone);
     const byDay = new Map<
       string,
       { date: string; departmentMoves: number; teamMoves: number; inbound: number; outbound: number }
     >();
     for (const fact of facts) {
-      if (fact.effectiveAt < requested.from || fact.effectiveAt > requested.through) continue;
+      if (fact.effectiveAt < requested.instantFrom || fact.effectiveAt > requested.instantThrough) continue;
       if (fact.eventType !== 'ASSIGNMENT_CHANGE') continue;
       const departmentMoved = fact.previousDepartmentId !== fact.departmentId;
       const teamMoved = fact.previousTeamId !== fact.teamId;
@@ -186,7 +272,7 @@ export class WorkforceHistoryService {
         fact.departmentId === access.departmentId ||
         fact.previousDepartmentId === access.departmentId;
       if (!relevant || (!departmentMoved && !teamMoved)) continue;
-      const date = this.dateKey(fact.effectiveAt);
+      const date = this.dateKeyInTimezone(fact.effectiveAt, requested.timezone);
       const point = byDay.get(date) ?? { date, departmentMoves: 0, teamMoves: 0, inbound: 0, outbound: 0 };
       if (departmentMoved) point.departmentMoves += 1;
       if (teamMoved) point.teamMoves += 1;

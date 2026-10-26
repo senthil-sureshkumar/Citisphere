@@ -1,4 +1,4 @@
-import { Info, Search } from 'lucide-react';
+import { EmptyState, FeedbackSurface, LoadingState, PageHeader } from './ui-foundation';
 
 export function WorkflowHeading({
   eyebrow,
@@ -12,42 +12,23 @@ export function WorkflowHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="connected-heading">
-      <div>
-        <p className="panel-kicker">{eyebrow}</p>
-        <h2>{title}</h2>
-        <p>{copy}</p>
-      </div>
-      {action}
-    </div>
+    <PageHeader eyebrow={eyebrow} title={title} description={copy} action={action} className="connected-heading" />
   );
 }
 
 export function WorkflowLoading({ label = 'Loading live workspace' }: { label?: string }) {
-  return (
-    <div className="connected-empty">
-      <span className="live-spinner" />
-      <b>{label}</b>
-      <span>Reading your permitted company records.</span>
-    </div>
-  );
+  return <LoadingState title={label} description="Reading your permitted company records." />;
 }
 
 export function WorkflowEmpty({ label }: { label: string }) {
   return (
-    <div className="connected-empty">
-      <Search size={23} />
-      <b>{label}</b>
-      <span>No records are available in this view. Use the available actions or check again later.</span>
-    </div>
+    <EmptyState
+      title={label}
+      description="No records are available in this view. Use the available actions or check again later."
+    />
   );
 }
 
 export function WorkflowNotice({ text }: { text: string }) {
-  return text ? (
-    <div className="inline-feedback" role="status" aria-live="polite">
-      <Info size={17} />
-      {text}
-    </div>
-  ) : null;
+  return <FeedbackSurface message={text} />;
 }

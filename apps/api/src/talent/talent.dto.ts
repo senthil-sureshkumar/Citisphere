@@ -1,9 +1,16 @@
 import { IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { CourseStatus, ReviewStatus } from '../generated/prisma/enums';
 export class CreateGoalDto {
-  @IsOptional() @IsString() employeeId?: string;
+  @IsString() @IsNotEmpty() employeeId!: string;
   @IsString() @IsNotEmpty() @MaxLength(160) title!: string;
   @IsString() @IsNotEmpty() @MaxLength(1500) description!: string;
+  @IsOptional() @IsString() @MaxLength(1500) successCriteria?: string;
+  @IsDateString() targetDate!: string;
+}
+export class CreateMyGoalDto {
+  @IsString() @IsNotEmpty() @MaxLength(160) title!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1500) description!: string;
+  @IsString() @IsNotEmpty() @MaxLength(1500) successCriteria!: string;
   @IsDateString() targetDate!: string;
 }
 export class UpdateGoalDto {

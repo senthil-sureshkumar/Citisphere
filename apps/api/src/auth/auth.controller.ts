@@ -8,8 +8,11 @@ import {
   ForgotPasswordDto,
   LoginDto,
   MfaPreferenceDto,
+  ResendOtpDto,
   ResetPasswordDto,
+  VerifyEmailOtpDto,
   VerifyMfaDto,
+  VerifyPasswordResetOtpDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
 
@@ -51,6 +54,13 @@ export class AuthController {
     return { user: result.user };
   }
 
+  @Public()
+  @Post('login/resend')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  resendLoginOtp(@Body() input: ResendOtpDto) {
+    return this.auth.resendLoginOtp(input);
+  }
+
   @Public() @Post('activate') @Throttle({ default: { limit: 8, ttl: 60_000 } }) activate(@Body() input: ActivateDto) {
     return this.auth.activate(input);
   }
@@ -69,6 +79,30 @@ export class AuthController {
   ) {
     return this.auth.resetPassword(input);
   }
+  @Public()
+  @Post('password-reset/request')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  requestPasswordResetOtp(@Body() input: ForgotPasswordDto) {
+    return this.auth.requestPasswordResetOtp(input);
+  }
+  @Public()
+  @Post('password-reset/resend')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  resendPasswordResetOtp(@Body() input: ResendOtpDto) {
+    return this.auth.resendPasswordResetOtp(input);
+  }
+  @Public()
+  @Post('password-reset/verify')
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  verifyPasswordResetOtp(@Body() input: VerifyPasswordResetOtpDto) {
+    return this.auth.verifyPasswordResetOtp(input);
+  }
+  @Public()
+  @Post('password-reset/complete')
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  completePasswordReset(@Body() input: ResetPasswordDto) {
+    return this.auth.resetPassword(input);
+  }
   @Get('me') me(@Req() request: Request) {
     return { user: request.auth };
   }
@@ -83,6 +117,21 @@ export class AuthController {
   }
   @Post('mfa') setMfa(@Req() request: Request, @Body() input: MfaPreferenceDto) {
     return this.auth.setMfa(request.auth!.userId, request.auth!.organizationId, input);
+  }
+  @Post('email-verification/request')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  requestEmailVerification(@Req() request: Request) {
+    return this.auth.requestEmailVerification(request.auth!.userId, request.auth!.organizationId);
+  }
+  @Post('email-verification/resend')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  resendEmailVerification(@Req() request: Request, @Body() input: ResendOtpDto) {
+    return this.auth.resendEmailVerification(request.auth!.userId, request.auth!.organizationId, input);
+  }
+  @Post('email-verification/verify')
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  verifyEmail(@Req() request: Request, @Body() input: VerifyEmailOtpDto) {
+    return this.auth.verifyEmail(request.auth!.userId, request.auth!.organizationId, input);
   }
   @Post('sessions/:id/revoke') revokeSession(@Req() request: Request, @Param('id') id: string) {
     return this.auth.revokeSession(request.auth!.userId, id);

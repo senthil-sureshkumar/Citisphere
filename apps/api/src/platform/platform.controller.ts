@@ -19,8 +19,8 @@ export class PlatformController {
     @Headers('authorization') authorization: string | undefined,
     @Body() input: CreateOrganizationDto,
   ) {
-    this.platform.authorize(authorization);
-    return this.platform.create(input);
+    const operator = this.platform.authorize(authorization);
+    return this.platform.create(input, operator);
   }
   @Patch('organizations/:id') update(
     @Headers('authorization') authorization: string | undefined,

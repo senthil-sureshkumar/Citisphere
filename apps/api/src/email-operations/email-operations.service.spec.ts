@@ -9,4 +9,15 @@ describe('EmailOperationsService', () => {
     expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: 'org-a' } }));
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: 'org-a' } }));
   });
+
+  it('does not requeue an already-sent message whose sensitive payload may be redacted', async () => {
+    const update = jest.fn();
+    const service = new EmailOperationsService({
+      emailOutbox: { findFirst: jest.fn().mockResolvedValue({ id: 'email-1', status: 'SENT' }), update },
+    } as never);
+    await expect(service.retry({ organizationId: 'org-a' } as never, 'email-1')).rejects.toThrow(
+      'Sent email cannot be retried',
+    );
+    expect(update).not.toHaveBeenCalled();
+  });
 });

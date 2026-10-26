@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
 import { PearlDateInput } from './pearl-controls';
+import { AppButton, ErrorState } from './ui-foundation';
 import './talent-lifecycle.css';
 
 type Person = {
@@ -105,9 +106,11 @@ export function ConnectedRecruitmentPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selected, setSelected] = useState<Application | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const [j, a, d, p, t] = await Promise.all([
         apiGet<Job[]>('/recruitment/jobs'),
@@ -124,6 +127,7 @@ export function ConnectedRecruitmentPage() {
       setError(false);
     } catch (reason) {
       setError(true);
+      setLoadFailed(true);
       setMessage(reason instanceof Error ? reason.message : 'Unable to load recruitment');
     } finally {
       setLoading(false);
@@ -208,6 +212,12 @@ export function ConnectedRecruitmentPage() {
       </div>
       {loading ? (
         <Loading />
+      ) : loadFailed ? (
+        <ErrorState
+          title="Recruitment could not be loaded"
+          description={message}
+          action={<AppButton onClick={() => void load()}>Try again</AppButton>}
+        />
       ) : (
         <>
           <div className="job-context">
@@ -390,8 +400,10 @@ export function LifecycleOperationsPage({
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [error, setError] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const [p, t, e] = await Promise.all([
         apiGet<Plan[]>('/lifecycle/plans'),
@@ -404,6 +416,7 @@ export function LifecycleOperationsPage({
       setError(false);
     } catch (reason) {
       setError(true);
+      setLoadFailed(true);
       setMessage(reason instanceof Error ? reason.message : 'Unable to load lifecycle operations');
     } finally {
       setLoading(false);
@@ -532,6 +545,12 @@ export function LifecycleOperationsPage({
       </div>
       {loading ? (
         <Loading />
+      ) : loadFailed ? (
+        <ErrorState
+          title={`${type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding'} could not be loaded`}
+          description={message}
+          action={<AppButton onClick={() => void load()}>Try again</AppButton>}
+        />
       ) : tab === 'plans' ? (
         <div className="lifecycle-plan-grid">
           {visiblePlans.map((plan) => {

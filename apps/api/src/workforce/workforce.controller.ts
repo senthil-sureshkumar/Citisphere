@@ -1,4 +1,17 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Roles } from '../common/roles.decorator';
 import { RoleCode } from '../generated/prisma/enums';
@@ -11,6 +24,7 @@ import {
   CreateLifecycleTemplateDto,
   UpdateLifecycleTaskDto,
   UpdateLifecycleTemplateDto,
+  UpdateProfilePhotoDto,
 } from './workforce.dto';
 import { WorkforceService } from './workforce.service';
 
@@ -20,8 +34,37 @@ export class WorkforceController {
   @Get('profile/me') profile(@Req() request: Request) {
     return this.workforce.profile(request.auth!);
   }
-  @Get('attendance') attendance(@Req() request: Request) {
-    return this.workforce.attendance(request.auth!);
+  @Get('profile/photo') async profilePhoto(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    return this.sendProfilePhoto(request, response);
+  }
+  @Get('profile/photo/:employeeId') async scopedProfilePhoto(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('employeeId') employeeId: string,
+  ) {
+    return this.sendProfilePhoto(request, response, employeeId);
+  }
+  @Put('profile/photo') updateProfilePhoto(@Req() request: Request, @Body() input: UpdateProfilePhotoDto) {
+    return this.workforce.updateProfilePhoto(request.auth!, input);
+  }
+  @Delete('profile/photo') deleteProfilePhoto(@Req() request: Request) {
+    return this.workforce.deleteProfilePhoto(request.auth!);
+  }
+  private async sendProfilePhoto(request: Request, response: Response, employeeId?: string) {
+    const result = await this.workforce.profilePhotoContent(request.auth!, employeeId);
+    response.setHeader('Content-Type', result.photo.contentType);
+    response.setHeader('Content-Disposition', 'inline');
+    response.setHeader('Content-Length', result.content.length);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    return new StreamableFile(result.content);
+  }
+  @Get('attendance') attendance(@Req() request: Request, @Query() range: AttendanceRangeDto) {
+    return this.workforce.attendance(request.auth!, range);
+  }
+  @Get('activity/me') personalActivity(@Req() request: Request) {
+    return this.workforce.personalActivity(request.auth!);
   }
   @Get('attendance/today') today(@Req() request: Request) {
     return this.workforce.attendanceToday(request.auth!);
@@ -42,8 +85,8 @@ export class WorkforceController {
   ) {
     return this.workforce.adjustAttendance(request.auth!, id, input);
   }
-  @Get('documents') documents(@Req() request: Request) {
-    return this.workforce.documents(request.auth!);
+  @Get('documents') documents(@Req() request: Request, @Query('scope') scope?: string) {
+    return this.workforce.documents(request.auth!, scope === 'mine');
   }
   @Post('documents') createDocument(@Req() request: Request, @Body() input: CreateDocumentDto) {
     return this.workforce.createDocument(request.auth!, input);
@@ -55,12 +98,14 @@ export class WorkforceController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
     @Param('id') id: string,
+    @Query('preview') preview?: string,
   ) {
     const result = await this.workforce.documentContent(request.auth!, id);
+    const previewable = /^(application\/pdf|image\/(png|jpeg)|text\/plain)$/.test(result.document.contentType);
     response.setHeader('Content-Type', result.document.contentType);
     response.setHeader(
       'Content-Disposition',
-      `attachment; filename="${result.document.fileName.replace(/["\\\r\n]/g, '_')}"`,
+      `${preview === '1' && previewable ? 'inline' : 'attachment'}; filename="${result.document.fileName.replace(/["\\\r\n]/g, '_')}"`,
     );
     response.setHeader('Content-Length', result.content.length);
     response.setHeader('X-Content-Type-Options', 'nosniff');

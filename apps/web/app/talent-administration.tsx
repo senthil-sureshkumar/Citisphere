@@ -9,6 +9,7 @@ import {
   WorkflowLoading as Loading,
   WorkflowNotice as Notice,
 } from './workflow-ui';
+import { AppButton, ErrorState } from './ui-foundation';
 
 type Person = {
   id: string;
@@ -22,6 +23,7 @@ type Goal = {
   id: string;
   title: string;
   description: string;
+  successCriteria?: string | null;
   progress: number;
   status: string;
   targetDate: string;
@@ -83,9 +85,11 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       if (view === 'Performance') {
         const [employeeRows, goalRows, reviewRows] = await Promise.all([
@@ -105,6 +109,7 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
         setCourses(courseRows);
       }
     } catch (error) {
+      setLoadFailed(true);
       setMessage(error instanceof Error ? error.message : `Unable to load ${view.toLowerCase()} administration`);
     } finally {
       setLoading(false);
@@ -220,10 +225,18 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
   }
 
   if (loading) return <Loading label={`Loading ${view.toLowerCase()} administration`} />;
+  if (loadFailed)
+    return (
+      <ErrorState
+        title={`${view} administration could not be loaded`}
+        description={message}
+        action={<AppButton onClick={() => void load()}>Try again</AppButton>}
+      />
+    );
 
   if (view === 'Learning') {
     return (
-      <section className="page-surface connected-page">
+      <section className="page-surface connected-page talent-administration-page">
         <Heading
           eyebrow="Learning administration"
           title="Courses and enrollment"
@@ -314,7 +327,7 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
   }
 
   return (
-    <section className="page-surface connected-page">
+    <section className="page-surface connected-page talent-administration-page">
       <Heading
         eyebrow="Performance administration"
         title="Goals and review cycles"
@@ -361,6 +374,10 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
           <label>
             Description
             <textarea name="description" maxLength={1500} required />
+          </label>
+          <label>
+            Success criteria / target
+            <textarea name="successCriteria" maxLength={1500} required />
           </label>
           <button className="button small">
             <Target size={16} /> Create goal
@@ -426,6 +443,7 @@ export function TalentAdministrationPage({ view }: { view: 'Performance' | 'Lear
             <small>{goal.status}</small>
             <h3>{goal.title}</h3>
             <p>{goal.description}</p>
+            {goal.successCriteria && <p>Success criteria: {goal.successCriteria}</p>}
             <b>
               {goal.employee.firstName} {goal.employee.lastName} · {goal.progress}%
             </b>

@@ -88,18 +88,30 @@ export class PlatformService {
   list() {
     return this.prisma.organization.findMany({
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        status: true,
+        timezone: true,
+        locale: true,
+        currency: true,
+        createdAt: true,
+        updatedAt: true,
+        deletionRequestedAt: true,
+        purgeAfter: true,
         subscriptions: {
           where: { status: { in: ['TRIALING', 'ACTIVE', 'PAST_DUE'] } },
           orderBy: { createdAt: 'desc' },
           take: 1,
+          select: { plan: true, status: true, employeeLimit: true, currentPeriodStart: true, currentPeriodEnd: true },
         },
         _count: { select: { employees: true, users: true, invitations: { where: { status: 'PENDING' } } } },
       },
     });
   }
 
-  async create(input: CreateOrganizationDto) {
+  async create(input: CreateOrganizationDto, operatorEmail?: string) {
     const slug = input.slug.trim().toLowerCase();
     const email = input.adminEmail.trim().toLowerCase();
     if (await this.prisma.organization.findUnique({ where: { slug } }))
@@ -112,88 +124,107 @@ export class PlatformService {
     const periodStart = new Date();
     const periodEnd = new Date(periodStart);
     periodEnd.setUTCFullYear(periodEnd.getUTCFullYear() + 1);
-    const result = await this.prisma.$transaction(async (tx) => {
-      const organization = await tx.organization.create({ data: { name: input.name.trim(), slug } });
-      const people = await tx.department.create({
-        data: { organizationId: organization.id, code: 'PEOPLE', name: 'People Operations' },
-      });
-      await tx.department.create({ data: { organizationId: organization.id, code: 'GENERAL', name: 'General' } });
-      const user = await tx.user.create({ data: { organizationId: organization.id, email, status: 'INVITED' } });
-      const joinedAt = new Date();
-      const employee = await tx.employee.create({
-        data: {
-          organizationId: organization.id,
-          userId: user.id,
-          employeeNumber: 'OWNER-001',
-          firstName: input.adminFirstName.trim(),
-          lastName: input.adminLastName.trim(),
-          workEmail: email,
-          jobTitle: input.adminJobTitle.trim(),
-          departmentId: people.id,
-          status: 'PREBOARDING',
-          joinedAt,
-        },
-        include: { department: { select: { name: true } }, team: { select: { name: true } } },
-      });
-      await tx.employeeWorkforceFact.create({
-        data: workforceFactData({
-          employee,
-          eventType: 'EMPLOYMENT_START',
-          effectiveAt: joinedAt,
-          source: 'ORGANIZATION_CREATE',
-          sourceKey: `employee:${employee.id}:start`,
-        }),
-      });
-      await tx.roleAssignment.create({
-        data: { organizationId: organization.id, userId: user.id, role: 'HR', scope: 'ORGANIZATION' },
-      });
-      const invitation = await tx.invitation.create({
-        data: {
-          organizationId: organization.id,
-          email,
-          tokenHash,
-          role: 'HR',
-          scope: 'ORGANIZATION',
-          expiresAt: new Date(Date.now() + 72 * 3_600_000),
-        },
-      });
-      const subscription = await tx.subscription.create({
-        data: {
-          organizationId: organization.id,
-          plan: input.plan,
-          status: 'TRIALING',
-          employeeLimit,
-          currentPeriodStart: periodStart,
-          currentPeriodEnd: periodEnd,
-        },
-      });
-      await tx.emailOutbox.create({
-        data: {
-          organizationId: organization.id,
-          recipient: email,
-          template: 'EMPLOYEE_ACTIVATION',
-          subject: `Activate your ${organization.name} CitiSphere workspace`,
-          payload: {
+    const result = await this.prisma
+      .$transaction(async (tx) => {
+        const organization = await tx.organization.create({ data: { name: input.name.trim(), slug } });
+        const people = await tx.department.create({
+          data: { organizationId: organization.id, code: 'PEOPLE', name: 'People Operations' },
+        });
+        await tx.department.create({ data: { organizationId: organization.id, code: 'GENERAL', name: 'General' } });
+        const user = await tx.user.create({ data: { organizationId: organization.id, email, status: 'INVITED' } });
+        const joinedAt = new Date();
+        const employee = await tx.employee.create({
+          data: {
+            organizationId: organization.id,
+            userId: user.id,
+            employeeNumber: 'OWNER-001',
             firstName: input.adminFirstName.trim(),
-            organizationName: organization.name,
-            organizationSlug: slug,
-            activationUrl,
-            expiresInHours: 72,
+            lastName: input.adminLastName.trim(),
+            workEmail: email,
+            jobTitle: input.adminJobTitle.trim(),
+            departmentId: people.id,
+            status: 'PREBOARDING',
+            joinedAt,
           },
-        },
+          include: { department: { select: { name: true } }, team: { select: { name: true } } },
+        });
+        await tx.employeeWorkforceFact.create({
+          data: workforceFactData({
+            employee,
+            eventType: 'EMPLOYMENT_START',
+            effectiveAt: joinedAt,
+            source: 'ORGANIZATION_CREATE',
+            sourceKey: `employee:${employee.id}:start`,
+          }),
+        });
+        await tx.roleAssignment.create({
+          data: { organizationId: organization.id, userId: user.id, role: 'EMPLOYEE', scope: 'SELF' },
+        });
+        await tx.roleAssignment.create({
+          data: { organizationId: organization.id, userId: user.id, role: 'HR', scope: 'ORGANIZATION' },
+        });
+        const invitation = await tx.invitation.create({
+          data: {
+            organizationId: organization.id,
+            email,
+            tokenHash,
+            role: 'HR',
+            scope: 'ORGANIZATION',
+            expiresAt: new Date(Date.now() + 72 * 3_600_000),
+          },
+        });
+        const subscription = await tx.subscription.create({
+          data: {
+            organizationId: organization.id,
+            plan: input.plan,
+            status: 'TRIALING',
+            employeeLimit,
+            currentPeriodStart: periodStart,
+            currentPeriodEnd: periodEnd,
+          },
+        });
+        await tx.emailOutbox.create({
+          data: {
+            organizationId: organization.id,
+            recipient: email,
+            template: 'EMPLOYEE_ACTIVATION',
+            subject: `Activate your ${organization.name} CitiSphere workspace`,
+            payload: {
+              firstName: input.adminFirstName.trim(),
+              organizationName: organization.name,
+              organizationSlug: slug,
+              activationUrl,
+              expiresInHours: 72,
+            },
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId: organization.id,
+            actorUserId: user.id,
+            action: 'ORGANIZATION_PROVISIONED',
+            resourceType: 'Organization',
+            resourceId: organization.id,
+            metadata: { plan: input.plan, ownerEmail: email, operatorEmail },
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            organizationId: organization.id,
+            actorUserId: user.id,
+            action: 'INITIAL_ADMIN_PROVISIONED',
+            resourceType: 'User',
+            resourceId: user.id,
+            metadata: { role: 'HR', scope: 'ORGANIZATION', operatorEmail },
+          },
+        });
+        return { organization, employee, invitation, subscription };
+      })
+      .catch((error: unknown) => {
+        if ((error as { code?: string }).code === 'P2002')
+          throw new ConflictException('That company code or initial administrator identity is already in use');
+        throw error;
       });
-      await tx.auditLog.create({
-        data: {
-          organizationId: organization.id,
-          actorUserId: user.id,
-          action: 'ORGANIZATION_PROVISIONED',
-          resourceType: 'Organization',
-          resourceId: organization.id,
-          metadata: { plan: input.plan, ownerEmail: email },
-        },
-      });
-      return { organization, employee, invitation, subscription };
-    });
     return {
       ...result,
       invitation: {

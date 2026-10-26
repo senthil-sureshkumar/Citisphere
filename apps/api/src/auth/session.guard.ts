@@ -31,7 +31,8 @@ export class SessionGuard implements CanActivate {
       session.expiresAt <= new Date() ||
       session.organization.status !== 'ACTIVE' ||
       session.user.status !== 'ACTIVE' ||
-      !session.user.employee
+      !session.user.employee ||
+      !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(session.user.employee.status)
     ) {
       throw new UnauthorizedException('Session is invalid or expired');
     }

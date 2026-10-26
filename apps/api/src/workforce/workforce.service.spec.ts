@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { WorkforceService } from './workforce.service';
 
@@ -130,6 +130,25 @@ describe('WorkforceService attendance', () => {
     await expect(service.attendanceToday(auth)).rejects.toThrow('timezone is not configured correctly');
   });
 
+  it('returns the complete requested personal attendance range instead of truncating it to recent rows', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new WorkforceService({ attendanceEntry: { findMany } } as never, {} as never);
+
+    await service.attendance(auth, { from: '2026-08-01', to: '2026-08-31' });
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        organizationId: 'org',
+        employeeId: 'employee',
+        workDate: {
+          gte: new Date('2026-08-01T00:00:00.000Z'),
+          lte: new Date('2026-08-31T23:59:59.999Z'),
+        },
+      },
+      orderBy: { workDate: 'desc' },
+    });
+  });
+
   it('protects lifecycle template creation from employee accounts', async () => {
     const create = jest.fn();
     const service = new WorkforceService({ lifecycleTemplate: { create } } as never, {} as never);
@@ -188,6 +207,83 @@ describe('WorkforceService attendance', () => {
     expect(findMany).toHaveBeenCalledWith({ where: { organizationId: 'org' }, select: { id: true } });
   });
 
+  it('limits organization HR to its own documents when personal scope is requested', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 'employee' }]);
+    const service = new WorkforceService(
+      { employee: { findMany }, employeeDocument: { findMany: jest.fn().mockResolvedValue([]) } } as never,
+      {} as never,
+    );
+
+    await service.documents({ ...auth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] }, true);
+
+    expect(findMany).toHaveBeenCalledWith({
+      where: { organizationId: 'org', id: 'employee' },
+      select: { id: true },
+    });
+  });
+
+  it('prevents executives from reading another employee profile photo', async () => {
+    const findFirst = jest.fn();
+    const service = new WorkforceService({ employeeProfilePhoto: { findFirst } } as never, {} as never);
+    const executive = {
+      ...auth,
+      roles: [{ role: 'EXECUTIVE', scope: 'ORGANIZATION', departmentId: null }],
+    } as AuthContext;
+
+    await expect(service.profilePhotoContent(executive, 'another-employee')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(findFirst).not.toHaveBeenCalled();
+  });
+
+  it('keeps HR profile photo reads inside its organization', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const service = new WorkforceService(
+      { employeeProfilePhoto: { findFirst } } as never,
+      { read: jest.fn() } as never,
+    );
+    const hr = { ...auth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] } as AuthContext;
+
+    await expect(service.profilePhotoContent(hr, 'employee-b')).rejects.toThrow('Profile photo not found');
+    expect(findFirst).toHaveBeenCalledWith({ where: { organizationId: 'org', employeeId: 'employee-b' } });
+  });
+
+  it('builds personal activity only from tenant-bound self records and safe audit fields', async () => {
+    const now = new Date('2026-10-12T08:00:00.000Z');
+    const attendanceFindMany = jest
+      .fn()
+      .mockResolvedValue([{ id: 'attendance', checkInAt: now, checkOutAt: null, status: 'OPEN' }]);
+    const auditFindMany = jest.fn().mockResolvedValue([{ id: 'audit', action: 'EMAIL_VERIFIED', createdAt: now }]);
+    const service = new WorkforceService(
+      {
+        attendanceEntry: { findMany: attendanceFindMany },
+        leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        performanceGoal: { findMany: jest.fn().mockResolvedValue([]) },
+        employeeDocument: { findMany: jest.fn().mockResolvedValue([]) },
+        serviceRequest: { findMany: jest.fn().mockResolvedValue([]) },
+        auditLog: { findMany: auditFindMany },
+      } as never,
+      {} as never,
+    );
+
+    const result = await service.personalActivity(auth);
+
+    expect(attendanceFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org', employeeId: 'employee' } }),
+    );
+    expect(auditFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organizationId: 'org', actorUserId: 'user' }),
+        select: { id: true, action: true, createdAt: true },
+      }),
+    );
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'attendance-in-attendance', href: 'Attendance' }),
+        expect.objectContaining({ id: 'account-audit', title: 'Email verified' }),
+      ]),
+    );
+    expect(JSON.stringify(result)).not.toContain('metadata');
+  });
+
   it('prevents attendance correction across company boundaries', async () => {
     const update = jest.fn();
     const service = new WorkforceService(
@@ -230,13 +326,20 @@ describe('WorkforceService attendance', () => {
     tx.lifecycleTask.count.mockResolvedValue(0);
     const service = new WorkforceService(
       {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
         lifecycleTask: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'task',
             organizationId: 'org',
             assigneeUserId: 'user',
             planId: 'plan',
-            plan: { id: 'plan', employeeId: 'employee', type: 'ONBOARDING', status: 'IN_PROGRESS' },
+            plan: {
+              id: 'plan',
+              employeeId: 'employee',
+              type: 'ONBOARDING',
+              status: 'IN_PROGRESS',
+              targetDate: new Date('2026-01-01T00:00:00.000Z'),
+            },
           }),
         },
         $transaction: jest.fn((callback) => callback(tx)),
@@ -254,5 +357,148 @@ describe('WorkforceService attendance', () => {
         source: 'LIFECYCLE_COMPLETION',
       }),
     });
+  });
+
+  it('atomically offboards employment, revokes access and records the exit fact on the effective date', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-20T06:00:00.000Z'));
+    const employee = {
+      id: 'employee',
+      userId: 'employee-user',
+      organizationId: 'org',
+      status: 'ACTIVE',
+      departmentId: 'engineering',
+      teamId: 'platform',
+      department: { name: 'Engineering' },
+      team: { name: 'Platform' },
+    };
+    const userUpdate = jest.fn();
+    const sessionDeleteMany = jest.fn().mockResolvedValue({ count: 2 });
+    const factCreate = jest.fn();
+    const auditCreate = jest.fn();
+    const tx = {
+      lifecycleTask: {
+        update: jest.fn().mockResolvedValue({ id: 'task', status: 'COMPLETE' }),
+        count: jest.fn(() => 0),
+      },
+      lifecyclePlan: { update: jest.fn() },
+      employee: {
+        findFirst: jest.fn().mockResolvedValue(employee),
+        update: jest.fn().mockResolvedValue({ ...employee, status: 'OFFBOARDED' }),
+      },
+      employeeChange: { create: jest.fn().mockResolvedValue({ id: 'exit-change' }) },
+      employeeWorkforceFact: { create: factCreate },
+      user: { update: userUpdate },
+      session: { deleteMany: sessionDeleteMany },
+      passwordResetToken: { updateMany: jest.fn() },
+      otpChallenge: { updateMany: jest.fn() },
+      auditLog: { create: auditCreate },
+    };
+    const transaction = jest.fn((callback) => callback(tx));
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        lifecycleTask: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'task',
+            status: 'IN_PROGRESS',
+            assigneeUserId: 'user',
+            planId: 'plan',
+            plan: {
+              id: 'plan',
+              employeeId: 'employee',
+              type: 'OFFBOARDING',
+              status: 'IN_PROGRESS',
+              targetDate: new Date('2026-10-20T00:00:00.000Z'),
+            },
+          }),
+        },
+        $transaction: transaction,
+      } as never,
+      {} as never,
+    );
+
+    await service.updateLifecycleTask(
+      { ...auth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] },
+      'task',
+      { status: 'COMPLETE' },
+    );
+
+    expect(userUpdate).toHaveBeenCalledWith({ where: { id: 'employee-user' }, data: { status: 'SUSPENDED' } });
+    expect(sessionDeleteMany).toHaveBeenCalledWith({ where: { userId: 'employee-user' } });
+    expect(factCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ eventType: 'EMPLOYMENT_END', active: false, source: 'LIFECYCLE_COMPLETION' }),
+    });
+    expect(auditCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'OFFBOARDING_ACCESS_REVOKED',
+        metadata: expect.objectContaining({ sessionsRevoked: 2 }),
+      }),
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not finalize an offboarding plan before its organization-local effective date', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-10-20T06:00:00.000Z'));
+    const employeeUpdate = jest.fn();
+    const service = new WorkforceService(
+      {
+        organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Asia/Kolkata' }) },
+        lifecycleTask: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'task',
+            status: 'IN_PROGRESS',
+            assigneeUserId: 'user',
+            planId: 'plan',
+            plan: {
+              employeeId: 'employee',
+              type: 'OFFBOARDING',
+              status: 'IN_PROGRESS',
+              targetDate: new Date('2026-10-21T00:00:00.000Z'),
+            },
+          }),
+        },
+        $transaction: jest.fn((callback) =>
+          callback({
+            lifecycleTask: { update: jest.fn(), count: jest.fn(() => 0) },
+            employee: { update: employeeUpdate },
+          }),
+        ),
+      } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.updateLifecycleTask(
+        { ...auth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] },
+        'task',
+        { status: 'COMPLETE' },
+      ),
+    ).rejects.toThrow('effective date');
+    expect(employeeUpdate).not.toHaveBeenCalled();
+  });
+
+  it('treats repeated completion of a completed lifecycle task as an idempotent no-op', async () => {
+    const transaction = jest.fn();
+    const service = new WorkforceService(
+      {
+        lifecycleTask: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'task',
+            status: 'COMPLETE',
+            assigneeUserId: 'user',
+            planId: 'plan',
+            plan: { employeeId: 'employee', type: 'OFFBOARDING', status: 'COMPLETE' },
+          }),
+        },
+        $transaction: transaction,
+      } as never,
+      {} as never,
+    );
+
+    await expect(service.updateLifecycleTask(auth, 'task', { status: 'COMPLETE' })).resolves.toMatchObject({
+      id: 'task',
+      status: 'COMPLETE',
+    });
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

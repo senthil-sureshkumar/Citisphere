@@ -31,6 +31,14 @@ export class VerifyMfaDto {
   @IsString() @Matches(/^\d{6}$/) code!: string;
 }
 
+export class ResendOtpDto {
+  @IsString() @Length(32, 200) challengeToken!: string;
+}
+
+export class VerifyEmailOtpDto extends VerifyMfaDto {}
+
+export class VerifyPasswordResetOtpDto extends VerifyMfaDto {}
+
 export class MfaPreferenceDto {
   @IsBoolean() enabled!: boolean;
   @IsString() @MinLength(10) currentPassword!: string;

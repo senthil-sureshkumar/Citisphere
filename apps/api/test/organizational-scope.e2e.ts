@@ -630,6 +630,11 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       ]),
     );
     expect(hrDocuments.body.some((document: { id: string }) => document.id === foreignEmployeeDocumentId)).toBe(false);
+    const hrPersonalDocuments = await request(server)
+      .get('/api/v1/documents?scope=mine')
+      .set('Cookie', hrCookie)
+      .expect(200);
+    expect(hrPersonalDocuments.body).toEqual([]);
     await request(server)
       .get(`/api/v1/documents/${departmentBEmployeeDocumentId}/download-url`)
       .set('Cookie', hrCookie)
@@ -638,6 +643,32 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .get(`/api/v1/documents/${foreignEmployeeDocumentId}/download-url`)
       .set('Cookie', hrCookie)
       .expect(404);
+  });
+
+  it('keeps profile photos private to self and organization HR', async () => {
+    const employeeCookie = await login(employee);
+    const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]);
+    await request(server)
+      .put('/api/v1/profile/photo')
+      .set('Cookie', employeeCookie)
+      .send({ fileName: 'profile.png', contentType: 'image/png', contentBase64: image.toString('base64') })
+      .expect(200);
+    await request(server).get('/api/v1/profile/photo').set('Cookie', employeeCookie).expect(200);
+
+    const hrCookie = await login(hr);
+    await request(server).get(`/api/v1/profile/photo/${employee.employeeId}`).set('Cookie', hrCookie).expect(200);
+    await request(server).get(`/api/v1/profile/photo/${foreignEmployeeId}`).set('Cookie', hrCookie).expect(404);
+
+    for (const executive of [departmentExecutive, organizationExecutive]) {
+      const executiveCookie = await login(executive);
+      await request(server)
+        .get(`/api/v1/profile/photo/${employee.employeeId}`)
+        .set('Cookie', executiveCookie)
+        .expect(403);
+    }
+
+    await request(server).delete('/api/v1/profile/photo').set('Cookie', employeeCookie).expect(200);
+    expect(await prisma.employeeProfilePhoto.findUnique({ where: { employeeId: employee.employeeId } })).toBeNull();
   });
 
   it('keeps candidate application PII restricted to organization HR', async () => {
@@ -1254,6 +1285,19 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     expect(list.body.some((entry: { id: string }) => entry.id === departmentBEmployeeId)).toBe(true);
     expect(list.body.some((entry: { id: string }) => entry.id === foreignEmployeeId)).toBe(false);
     await request(server).get(`/api/v1/people/${foreignEmployeeId}`).set('Cookie', cookie).expect(404);
+    const access = await request(server).get('/api/v1/invitations/users/access').set('Cookie', cookie).expect(200);
+    expect(access.body.every((entry: { employee: { id: string } }) => entry.employee.id !== foreignEmployeeId)).toBe(
+      true,
+    );
+    const foreignUser = await prisma.employee.findUniqueOrThrow({
+      where: { id: foreignEmployeeId },
+      select: { userId: true },
+    });
+    await request(server)
+      .put(`/api/v1/invitations/users/${foreignUser.userId}/access`)
+      .set('Cookie', cookie)
+      .send({ roleCode: 'EXECUTIVE', scopeType: 'ORGANIZATION' })
+      .expect(404);
     await request(server)
       .get(`/api/v1/engagement/pulses/${foreignPulseId}/analytics`)
       .set('Cookie', cookie)
@@ -1456,12 +1500,18 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     });
     expect(openingAudit).not.toBeNull();
 
+    await request(server)
+      .patch(`/api/v1/recruitment/jobs/${opening.body.id as string}`)
+      .set('Cookie', cookie)
+      .send({ status: 'OPEN' })
+      .expect(200);
+
     const linkedDemands = await request(server).get('/api/v1/recruitment/demands').set('Cookie', cookie).expect(200);
     expect(linkedDemands.body).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: demand.body.id,
-          jobOpening: expect.objectContaining({ id: opening.body.id, headcount: 3, status: 'DRAFT' }),
+          jobOpening: expect.objectContaining({ id: opening.body.id, headcount: 3, status: 'OPEN' }),
         }),
       ]),
     );
@@ -1513,6 +1563,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
         .expect(200);
       expect(response.body.stage).toBe(stage);
     }
+    const workforceBeforeHire = await request(server).get('/api/v1/insights/summary').set('Cookie', cookie).expect(200);
     const conversion = await request(server)
       .post(`/api/v1/recruitment/applications/${application.body.id as string}/convert`)
       .set('Cookie', cookie)
@@ -1528,6 +1579,23 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       employeeNumber: 'ONE-RELEASE-HIRE',
       departmentId: departmentAId,
       status: 'PREBOARDING',
+    });
+    const workforceAfterHire = await request(server).get('/api/v1/insights/summary').set('Cookie', cookie).expect(200);
+    expect(workforceAfterHire.body.metrics.headcount).toBe(workforceBeforeHire.body.metrics.headcount + 1);
+    expect(workforceAfterHire.body.metrics.active).toBe(workforceBeforeHire.body.metrics.active);
+    expect(
+      await prisma.employeeWorkforceFact.findUnique({
+        where: { sourceKey: `employee:${conversion.body.employee.id as string}:start` },
+      }),
+    ).toMatchObject({
+      organizationId: org1Id,
+      employeeId: conversion.body.employee.id,
+      eventType: 'EMPLOYMENT_START',
+      status: 'PREBOARDING',
+      active: false,
+      departmentId: departmentAId,
+      effectiveAt: new Date('2026-12-14T00:00:00.000Z'),
+      source: 'RECRUITMENT_CONVERSION',
     });
     const persistedApplication = await prisma.jobApplication.findUniqueOrThrow({
       where: { id: application.body.id as string },
@@ -1546,6 +1614,36 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
         },
       }),
     ).toBeGreaterThanOrEqual(5);
+  });
+
+  it('keeps personal service-request lists self-scoped for HR while preserving the HR operational view', async () => {
+    const employeeCookie = await login(employee);
+    const hrCookie = await login(hr);
+    const created = await request(server)
+      .post('/api/v1/service-requests')
+      .set('Cookie', employeeCookie)
+      .send({
+        category: 'Profile correction',
+        subject: 'Correct my personal details',
+        description: 'Please review the spelling of my personal contact details.',
+        priority: 'NORMAL',
+      })
+      .expect(201);
+
+    const employeePersonal = await request(server)
+      .get('/api/v1/service-requests?scope=mine')
+      .set('Cookie', employeeCookie)
+      .expect(200);
+    expect(employeePersonal.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.body.id })]));
+
+    const hrOperational = await request(server).get('/api/v1/service-requests').set('Cookie', hrCookie).expect(200);
+    expect(hrOperational.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.body.id })]));
+
+    const hrPersonal = await request(server)
+      .get('/api/v1/service-requests?scope=mine')
+      .set('Cookie', hrCookie)
+      .expect(200);
+    expect(hrPersonal.body).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: created.body.id })]));
   });
 
   it.each([
@@ -1619,5 +1717,239 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
         where: { organizationId: org1Id, employeeId: departmentBEmployeeId, workDate: persistedCheckIn.workDate },
       }),
     ).toBe(0);
+  });
+
+  it.each([
+    ['Employee', 'employee'],
+    ['HR', 'hr'],
+    ['Department Executive', 'departmentExecutive'],
+    ['Organization Executive', 'organizationExecutive'],
+  ] as const)('%s receives only their own tenant-bound personal activity projection', async (_label, principalKey) => {
+    const principal = { employee, hr, departmentExecutive, organizationExecutive }[principalKey];
+    const cookie = await login(principal);
+    const ownAttendance = await prisma.attendanceEntry.findMany({
+      where: { organizationId: org1Id, employeeId: principal.employeeId },
+      select: { id: true },
+    });
+    const otherAttendance = await prisma.attendanceEntry.findMany({
+      where: { organizationId: org1Id, employeeId: { not: principal.employeeId } },
+      select: { id: true },
+    });
+
+    const response = await request(server).get('/api/v1/activity/me').set('Cookie', cookie).expect(200);
+    const activityIds = (response.body as Array<{ id: string }>).map((item) => item.id);
+
+    expect(activityIds).toEqual(expect.arrayContaining(ownAttendance.map((item) => `attendance-in-${item.id}`)));
+    for (const entry of otherAttendance) {
+      expect(activityIds).not.toContain(`attendance-in-${entry.id}`);
+      expect(activityIds).not.toContain(`attendance-out-${entry.id}`);
+    }
+    expect(response.body).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ metadata: expect.anything() })]),
+    );
+  });
+
+  it.each([
+    ['Employee', 'employee'],
+    ['HR personal workspace', 'hr'],
+    ['Department Executive personal workspace', 'departmentExecutive'],
+    ['Organization Executive personal workspace', 'organizationExecutive'],
+  ] as const)(
+    '%s creates a personal goal only for their authenticated employee identity',
+    async (_label, principalKey) => {
+      const principal = { employee, hr, departmentExecutive, organizationExecutive }[principalKey];
+      const cookie = await login(principal);
+      const response = await request(server)
+        .post('/api/v1/talent/goals/mine')
+        .set('Cookie', cookie)
+        .send({
+          title: `${_label} personal goal`,
+          description: 'A self-owned goal created through the personal workspace.',
+          successCriteria: 'Complete the stated outcome by the due date.',
+          targetDate: '2030-12-01',
+        })
+        .expect(201);
+
+      expect(response.body).toMatchObject({
+        organizationId: org1Id,
+        employeeId: principal.employeeId,
+        source: 'PERSONAL',
+        status: 'NOT_STARTED',
+        progress: 0,
+      });
+      expect(await prisma.performanceGoal.findUnique({ where: { id: response.body.id as string } })).toMatchObject({
+        organizationId: org1Id,
+        employeeId: principal.employeeId,
+        source: 'PERSONAL',
+      });
+    },
+  );
+
+  it('rejects client-selected ownership and preserves HR assigned-goal administration', async () => {
+    const employeeCookie = await login(employee);
+    await request(server)
+      .post('/api/v1/talent/goals/mine')
+      .set('Cookie', employeeCookie)
+      .send({
+        employeeId: departmentBEmployeeId,
+        title: 'Invalid ownership attempt',
+        description: 'This request must be rejected by DTO validation.',
+        successCriteria: 'It must never be created.',
+        targetDate: '2030-12-01',
+      })
+      .expect(400);
+    await request(server)
+      .post('/api/v1/talent/goals')
+      .set('Cookie', employeeCookie)
+      .send({
+        employeeId: employee.employeeId,
+        title: 'Invalid assigned goal',
+        description: 'Employees cannot use the HR assignment endpoint.',
+        targetDate: '2030-12-01',
+      })
+      .expect(403);
+
+    const hrCookie = await login(hr);
+    const assigned = await request(server)
+      .post('/api/v1/talent/goals')
+      .set('Cookie', hrCookie)
+      .send({
+        employeeId: departmentBEmployeeId,
+        title: 'HR assigned goal',
+        description: 'Existing HR administration remains available.',
+        targetDate: '2030-12-01',
+      })
+      .expect(201);
+    expect(assigned.body).toMatchObject({ employeeId: departmentBEmployeeId, source: 'ASSIGNED' });
+
+    await request(server)
+      .post('/api/v1/talent/goals')
+      .set('Cookie', hrCookie)
+      .send({
+        employeeId: foreignEmployeeId,
+        title: 'Cross-tenant assigned goal',
+        description: 'This must not cross the organization boundary.',
+        targetDate: '2030-12-01',
+      })
+      .expect(404);
+
+    await request(server)
+      .patch(`/api/v1/talent/goals/${assigned.body.id as string}`)
+      .set('Cookie', employeeCookie)
+      .send({ progress: 50 })
+      .expect(403);
+  });
+
+  it('serializes competing final hires without exceeding approved opening capacity', async () => {
+    const cookie = await login(hr);
+    const plan = await prisma.workforcePlan.create({
+      data: {
+        organizationId: org1Id,
+        departmentId: departmentAId,
+        name: 'Concurrency capacity plan',
+        planningPeriodStart: new Date('2027-01-01T00:00:00.000Z'),
+        planningPeriodEnd: new Date('2027-12-31T00:00:00.000Z'),
+        baselineDate: new Date('2026-10-19T00:00:00.000Z'),
+        currentHeadcount: 1,
+        targetHeadcount: 2,
+        requiredChange: 1,
+        workforceGap: 1,
+        baselineSnapshot: { source: 'concurrency-e2e' },
+        ownerUserId: hr.userId,
+        createdByUserId: hr.userId,
+        status: 'APPROVED',
+        approvalState: 'APPROVED',
+        decisionByUserId: organizationExecutive.userId,
+        decisionAt: new Date(),
+      },
+    });
+    const demand = await prisma.recruitmentDemand.create({
+      data: {
+        organizationId: org1Id,
+        departmentId: departmentAId,
+        workforcePlanId: plan.id,
+        requiredHeadcount: 1,
+        createdByUserId: hr.userId,
+      },
+    });
+    const opening = await prisma.jobOpening.create({
+      data: {
+        organizationId: org1Id,
+        departmentId: departmentAId,
+        recruitmentDemandId: demand.id,
+        title: 'Capacity Engineer',
+        description: 'Controlled concurrency regression opening',
+        location: 'Remote',
+        employmentType: 'Full-time',
+        headcount: 1,
+        status: 'OPEN',
+        createdByUserId: hr.userId,
+      },
+    });
+    const candidates = await Promise.all(
+      ['one', 'two'].map((suffix) =>
+        prisma.candidate.create({
+          data: {
+            organizationId: org1Id,
+            firstName: 'Capacity',
+            lastName: suffix,
+            email: `capacity-${suffix}@scope-one.test`,
+            source: 'Concurrency E2E',
+          },
+        }),
+      ),
+    );
+    const applications = await Promise.all(
+      candidates.map((candidate) =>
+        prisma.jobApplication.create({
+          data: {
+            organizationId: org1Id,
+            jobOpeningId: opening.id,
+            candidateId: candidate.id,
+            stage: 'OFFER',
+          },
+        }),
+      ),
+    );
+
+    const responses = await Promise.all(
+      applications.map((application, index) =>
+        request(server)
+          .post(`/api/v1/recruitment/applications/${application.id}/convert`)
+          .set('Cookie', cookie)
+          .send({
+            employeeNumber: `ONE-CAPACITY-${index + 1}`,
+            startDate: '2027-01-06',
+            departmentId: departmentAId,
+            jobTitle: 'Capacity Engineer',
+          }),
+      ),
+    );
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(responses.find((response) => response.status === 409)?.body.message).toMatch(/capacity|headcount/i);
+    expect(await prisma.jobOpening.findUniqueOrThrow({ where: { id: opening.id } })).toMatchObject({
+      status: 'CLOSED',
+      headcount: 1,
+    });
+    expect(await prisma.recruitmentDemand.findUniqueOrThrow({ where: { id: demand.id } })).toMatchObject({
+      status: 'FULFILLED',
+      requiredHeadcount: 1,
+    });
+    expect(await prisma.jobApplication.count({ where: { jobOpeningId: opening.id, stage: 'HIRED' } })).toBe(1);
+    expect(
+      await prisma.employee.count({ where: { workEmail: { in: candidates.map((candidate) => candidate.email) } } }),
+    ).toBe(1);
+    expect(await prisma.user.count({ where: { email: { in: candidates.map((candidate) => candidate.email) } } })).toBe(
+      1,
+    );
+    expect(
+      await prisma.invitation.count({ where: { email: { in: candidates.map((candidate) => candidate.email) } } }),
+    ).toBe(1);
+    expect(
+      await prisma.lifecyclePlan.count({
+        where: { employee: { workEmail: { in: candidates.map((candidate) => candidate.email) } } },
+      }),
+    ).toBe(1);
   });
 });

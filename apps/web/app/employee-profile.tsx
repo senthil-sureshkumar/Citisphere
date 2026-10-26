@@ -6,7 +6,9 @@ import { apiGet, apiRequest } from './api';
 import type { Person } from './admin-types';
 import { Feedback, Loading, PageHeading, formatStatus } from './admin-workflow-ui';
 
-export function MyProfilePage({
+export { EmployeeCoreProfilePage as MyProfilePage } from './employee-profile-core';
+
+export function LegacyMyProfilePage({
   onOpen,
   documentsRoute = 'Documents',
 }: {

@@ -35,6 +35,7 @@ export type Person = {
   jobTitle: string;
   status: string;
   joinedAt: string;
+  dateOfBirth?: string | null;
   departmentId?: string | null;
   managerId?: string | null;
   locationId?: string | null;
@@ -57,6 +58,8 @@ export type Person = {
   location?: { id: string; name: string } | null;
   team?: { id: string; name: string } | null;
   manager: { id: string; firstName: string; lastName: string } | null;
+  organization?: { id: string; name: string };
+  profilePhoto?: { id: string; contentType: string; sizeBytes: number; updatedAt: string } | null;
   changes?: Change[];
 };
 export type Settings = {

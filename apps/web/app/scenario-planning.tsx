@@ -44,8 +44,8 @@ type ScenarioResult = {
         change: number;
         explanation: string;
       };
-  explanation: string[];
-  decisionNotice: string;
+  explanation?: string[];
+  decisionNotice?: string;
 };
 type Scenario = {
   id: string;
@@ -247,71 +247,87 @@ export function ScenarioPlanningPage({
         </div>
       ) : (
         <>
-          <form className="live-form live-form-grid scenario-create-form" onSubmit={createScenario}>
-            <label>
-              Scenario name
-              <input name="name" maxLength={120} required placeholder="Engineering capacity option" />
-            </label>
-            <label>
-              Scope
-              <select
-                value={departmentId}
-                disabled={options?.scope === 'DEPARTMENT'}
-                onChange={(event) => setDepartmentId(event.target.value)}
-              >
-                {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
-                {options?.departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Status
-              <select name="status" defaultValue="DRAFT">
-                <option value="DRAFT">Draft</option>
-                <option value="READY">Ready for review</option>
-              </select>
-            </label>
-            <label>
-              Baseline from
-              <input name="baselineFrom" type="date" max={today()} defaultValue={today()} required />
-            </label>
-            <label>
-              Baseline to
-              <input name="baselineTo" type="date" max={today()} defaultValue={today()} required />
-            </label>
-            <label>
-              Add employees
-              <input name="addEmployees" type="number" min="0" max="100000" defaultValue="0" required />
-            </label>
-            <label>
-              Remove employees
-              <input name="removeEmployees" type="number" min="0" max="100000" defaultValue="0" required />
-            </label>
-            <label>
-              Hiring target adjustment
-              <input name="hiringTargetAdjustment" type="number" min="-100000" max="100000" defaultValue="0" required />
-            </label>
-            {departmentId && (
+          <details className="scenario-create-disclosure">
+            <summary>
+              <Plus size={16} />
+              <span>
+                <b>Create scenario</b>
+                <small>Record a new hypothetical workforce option</small>
+              </span>
+            </summary>
+            <form className="live-form live-form-grid scenario-create-form" onSubmit={createScenario}>
               <label>
-                Department headcount target
-                <input name="departmentHeadcountTarget" type="number" min="0" max="100000" placeholder="Optional" />
+                Scenario name
+                <input name="name" maxLength={120} required placeholder="Engineering capacity option" />
               </label>
-            )}
-            <label className="wide-field">
-              Description
-              <textarea
-                name="description"
-                maxLength={1000}
-                placeholder="Decision being explored and constraints to remember"
-              />
-            </label>
-            <button className="button small" type="submit">
-              <Plus size={16} /> Create scenario
-            </button>
-          </form>
+              <label>
+                Scope
+                <select
+                  value={departmentId}
+                  disabled={options?.scope === 'DEPARTMENT'}
+                  onChange={(event) => setDepartmentId(event.target.value)}
+                >
+                  {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
+                  {options?.departments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select name="status" defaultValue="DRAFT">
+                  <option value="DRAFT">Draft</option>
+                  <option value="READY">Ready for review</option>
+                </select>
+              </label>
+              <label>
+                Baseline from
+                <input name="baselineFrom" type="date" max={today()} defaultValue={today()} required />
+              </label>
+              <label>
+                Baseline to
+                <input name="baselineTo" type="date" max={today()} defaultValue={today()} required />
+              </label>
+              <label>
+                Add employees
+                <input name="addEmployees" type="number" min="0" max="100000" defaultValue="0" required />
+              </label>
+              <label>
+                Remove employees
+                <input name="removeEmployees" type="number" min="0" max="100000" defaultValue="0" required />
+              </label>
+              <label>
+                Hiring target adjustment
+                <input
+                  name="hiringTargetAdjustment"
+                  type="number"
+                  min="-100000"
+                  max="100000"
+                  defaultValue="0"
+                  required
+                />
+              </label>
+              {departmentId && (
+                <label>
+                  Department headcount target
+                  <input name="departmentHeadcountTarget" type="number" min="0" max="100000" placeholder="Optional" />
+                </label>
+              )}
+              <label className="wide-field">
+                Description
+                <textarea
+                  name="description"
+                  maxLength={1000}
+                  placeholder="Decision being explored and constraints to remember"
+                />
+              </label>
+              <button className="button small" type="submit">
+                <Plus size={16} /> Create scenario
+              </button>
+            </form>
+          </details>
 
           <div className="scenario-workspace">
             <aside className="scenario-list" aria-label="Workforce scenarios">
@@ -368,10 +384,10 @@ export function ScenarioPlanningPage({
                 </div>
                 <section className="scenario-explanation">
                   <h4>How this result was calculated</h4>
-                  {selected.result.explanation.map((line) => (
+                  {(selected.result.explanation ?? []).map((line) => (
                     <p key={line}>{line}</p>
                   ))}
-                  <small>{selected.result.decisionNotice}</small>
+                  {selected.result.decisionNotice && <small>{selected.result.decisionNotice}</small>}
                 </section>
                 {comparison && (
                   <section className="scenario-comparison">

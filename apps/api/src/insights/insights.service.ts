@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { resolveOrganizationalAccess } from '../auth/organization-scope';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { isActiveWorkforceStatus } from './workforce-history.fact';
 import type { WorkforceAnalyticsRangeDto } from './insights.dto';
 
 type DailyAttendance = { date: string; records: number; completed: number };
@@ -16,9 +17,97 @@ export class InsightsService {
     return value.toISOString().slice(0, 10);
   }
 
-  private range(input: WorkforceAnalyticsRangeDto) {
-    const now = new Date();
-    const defaultTo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  private dateKeyInTimezone(value: Date, timezone: string) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(value);
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  }
+
+  private instantAtOrganizationBoundary(date: Date, timezone: string, endOfDay = false) {
+    const target = {
+      year: date.getUTCFullYear(),
+      month: date.getUTCMonth() + 1,
+      day: date.getUTCDate(),
+      hour: endOfDay ? 23 : 0,
+      minute: endOfDay ? 59 : 0,
+      second: endOfDay ? 59 : 0,
+    };
+    let timestamp = Date.UTC(
+      target.year,
+      target.month - 1,
+      target.day,
+      target.hour,
+      target.minute,
+      target.second,
+      endOfDay ? 999 : 0,
+    );
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const parts = formatter.formatToParts(new Date(timestamp));
+      const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)?.value);
+      const rendered = Date.UTC(
+        part('year'),
+        part('month') - 1,
+        part('day'),
+        part('hour'),
+        part('minute'),
+        part('second'),
+        endOfDay ? 999 : 0,
+      );
+      const wanted = Date.UTC(
+        target.year,
+        target.month - 1,
+        target.day,
+        target.hour,
+        target.minute,
+        target.second,
+        endOfDay ? 999 : 0,
+      );
+      timestamp += wanted - rendered;
+    }
+    return new Date(timestamp);
+  }
+
+  private async organizationWorkDate(organizationId: string, instant = new Date()) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    if (!organization) throw new BadRequestException('Organization not found');
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: organization.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(instant);
+      const part = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(parts.find((datePart) => datePart.type === type)?.value);
+      return {
+        date: new Date(Date.UTC(part('year'), part('month') - 1, part('day'))),
+        timezone: organization.timezone,
+      };
+    } catch {
+      throw new BadRequestException('The organization timezone is not configured correctly');
+    }
+  }
+
+  private range(input: WorkforceAnalyticsRangeDto, organizationToday: Date) {
+    const defaultTo = organizationToday;
     const to = input.to ? new Date(`${input.to.slice(0, 10)}T00:00:00.000Z`) : defaultTo;
     const from = input.from ? new Date(`${input.from.slice(0, 10)}T00:00:00.000Z`) : new Date(to);
     if (!input.from) from.setUTCDate(from.getUTCDate() - 29);
@@ -57,11 +146,11 @@ export class InsightsService {
     return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  private performanceTrend(rows: Array<{ completedAt: Date | null; rating: number | null }>) {
+  private performanceTrend(rows: Array<{ completedAt: Date | null; rating: number | null }>, timezone: string) {
     const byDay = new Map<string, DailyPerformance & { ratingTotal: number }>();
     for (const row of rows) {
       if (!row.completedAt) continue;
-      const date = this.dateKey(row.completedAt);
+      const date = this.dateKeyInTimezone(row.completedAt, timezone);
       const point = byDay.get(date) ?? {
         date,
         completedReviews: 0,
@@ -84,7 +173,9 @@ export class InsightsService {
 
   async summary(auth: AuthContext, input: WorkforceAnalyticsRangeDto = {}) {
     const access = resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
-    const selectedRange = this.range(input);
+    const organizationContext = await this.organizationWorkDate(access.organizationId);
+    const organizationToday = organizationContext.date;
+    const selectedRange = this.range(input, organizationToday);
     const departmentId = access.kind === 'DEPARTMENT' ? access.departmentId : undefined;
     const employeeWhere = { organizationId: access.organizationId, ...(departmentId ? { departmentId } : {}) };
     const employees = await this.prisma.employee.findMany({
@@ -93,6 +184,10 @@ export class InsightsService {
     });
     const employeeIds = employees.map((entry) => entry.id);
     const rangeWhere = { gte: selectedRange.from, lte: selectedRange.through };
+    const instantRangeWhere = {
+      gte: this.instantAtOrganizationBoundary(selectedRange.from, organizationContext.timezone),
+      lte: this.instantAtOrganizationBoundary(selectedRange.to, organizationContext.timezone, true),
+    };
     const [
       departments,
       teams,
@@ -101,9 +196,9 @@ export class InsightsService {
       engagementPulses,
       completedReviews,
       openings,
-      applications,
+      applicationCandidates,
       leavePending,
-      goals,
+      goalRows,
       overdueReviews,
       payroll,
       audit,
@@ -129,14 +224,14 @@ export class InsightsService {
       this.prisma.engagementPulse.findMany({
         where: {
           organizationId: access.organizationId,
-          responses: { some: { createdAt: rangeWhere, ...(departmentId ? { departmentId } : {}) } },
+          responses: { some: { createdAt: instantRangeWhere, ...(departmentId ? { departmentId } : {}) } },
         },
         select: {
           id: true,
           title: true,
           minimumResponses: true,
           responses: {
-            where: { createdAt: rangeWhere, ...(departmentId ? { departmentId } : {}) },
+            where: { createdAt: instantRangeWhere, ...(departmentId ? { departmentId } : {}) },
             select: { score: true, createdAt: true },
             orderBy: { createdAt: 'asc' },
           },
@@ -147,7 +242,7 @@ export class InsightsService {
           organizationId: access.organizationId,
           employeeId: { in: employeeIds },
           status: 'COMPLETE',
-          completedAt: rangeWhere,
+          completedAt: instantRangeWhere,
         },
         select: { completedAt: true, rating: true },
         orderBy: { completedAt: 'asc' },
@@ -159,38 +254,45 @@ export class InsightsService {
           ...(departmentId ? { departmentId } : {}),
         },
       }),
-      this.prisma.jobApplication.count({
+      this.prisma.jobApplication.findMany({
         where: {
           organizationId: access.organizationId,
           stage: { notIn: ['HIRED', 'REJECTED'] },
-          ...(departmentId ? { jobOpening: { departmentId } } : {}),
+          jobOpening: { status: 'OPEN', ...(departmentId ? { departmentId } : {}) },
         },
+        select: { candidateId: true },
+        distinct: ['candidateId'],
       }),
       this.prisma.leaveRequest.count({
         where: { organizationId: access.organizationId, employeeId: { in: employeeIds }, status: 'PENDING' },
       }),
-      this.prisma.performanceGoal.aggregate({
-        where: { organizationId: access.organizationId, employeeId: { in: employeeIds }, status: 'ACTIVE' },
-        _avg: { progress: true },
-        _count: { _all: true },
+      this.prisma.performanceGoal.findMany({
+        where: {
+          organizationId: access.organizationId,
+          employeeId: { in: employeeIds },
+          status: { not: 'CANCELED' },
+        },
+        select: { progress: true, status: true, targetDate: true },
       }),
       this.prisma.performanceReview.count({
         where: {
           organizationId: access.organizationId,
           employeeId: { in: employeeIds },
           status: { not: 'COMPLETE' },
-          dueDate: { lt: new Date() },
+          dueDate: { lt: organizationToday },
         },
       }),
-      this.prisma.payrollItem.aggregate({
-        where: {
-          organizationId: access.organizationId,
-          employeeId: { in: employeeIds },
-          run: { status: { in: ['APPROVED', 'PAID'] } },
-        },
-        _sum: { netPay: true },
-        _count: { _all: true },
-      }),
+      access.role === 'HR'
+        ? this.prisma.payrollItem.aggregate({
+            where: {
+              organizationId: access.organizationId,
+              employeeId: { in: employeeIds },
+              run: { status: { in: ['APPROVED', 'PAID'] } },
+            },
+            _sum: { netPay: true },
+            _count: { _all: true },
+          })
+        : Promise.resolve({ _sum: { netPay: null }, _count: { _all: 0 } }),
       departmentId
         ? Promise.resolve([])
         : this.prisma.auditLog.findMany({
@@ -201,9 +303,10 @@ export class InsightsService {
           }),
     ]);
 
+    const activeEmployees = employees.filter((employee) => isActiveWorkforceStatus(employee.status));
     const departmentCounts = new Map<string | null, number>();
     const teamCounts = new Map<string | null, number>();
-    for (const employee of employees) {
+    for (const employee of activeEmployees) {
       departmentCounts.set(employee.departmentId, (departmentCounts.get(employee.departmentId) ?? 0) + 1);
       teamCounts.set(employee.teamId, (teamCounts.get(employee.teamId) ?? 0) + 1);
     }
@@ -239,7 +342,10 @@ export class InsightsService {
       .map((pulse) => ({
         pulseId: pulse.id,
         title: pulse.title,
-        date: this.dateKey(pulse.responses[pulse.responses.length - 1]!.createdAt),
+        date: this.dateKeyInTimezone(
+          pulse.responses[pulse.responses.length - 1]!.createdAt,
+          organizationContext.timezone,
+        ),
         responseCount: pulse.responses.length,
         averageScore: Number(
           (pulse.responses.reduce((total, response) => total + response.score, 0) / pulse.responses.length).toFixed(2),
@@ -248,11 +354,28 @@ export class InsightsService {
       .sort((a, b) => a.date.localeCompare(b.date));
     const attendanceTrend = this.attendanceTrend(attendance);
     const leaveTrend = this.leaveTrend(leave);
-    const performanceTrend = this.performanceTrend(completedReviews);
+    const performanceTrend = this.performanceTrend(completedReviews, organizationContext.timezone);
     const headcount = employees.length;
-    const active = employees.filter((entry) => entry.status === 'ACTIVE').length;
+    const active = activeEmployees.length;
+    const goalStates = { NOT_STARTED: 0, IN_PROGRESS: 0, AT_RISK: 0, COMPLETED: 0 };
+    for (const goal of goalRows) {
+      const status =
+        goal.progress >= 100
+          ? 'COMPLETED'
+          : goal.targetDate < organizationToday
+            ? 'AT_RISK'
+            : goal.progress <= 0
+              ? 'NOT_STARTED'
+              : 'IN_PROGRESS';
+      goalStates[status] += 1;
+    }
+    const unfinishedGoals = goalRows.filter((goal) => goal.progress < 100);
+    const averageGoalProgress = unfinishedGoals.length
+      ? Math.round(unfinishedGoals.reduce((total, goal) => total + goal.progress, 0) / unfinishedGoals.length)
+      : 0;
     return {
       generatedAt: new Date().toISOString(),
+      timezone: organizationContext.timezone,
       scope: departmentId
         ? (departments.find((entry) => entry.id === departmentId)?.name ?? 'Assigned department')
         : 'Whole organization',
@@ -261,11 +384,15 @@ export class InsightsService {
         headcount,
         active,
         openRoles: openings,
-        activeCandidates: applications,
+        activeCandidates: applicationCandidates.length,
         pendingLeave: leavePending,
         leaveRequestsInRange: leave.length,
-        activeGoals: goals._count._all,
-        averageGoalProgress: Math.round(goals._avg.progress ?? 0),
+        activeGoals: unfinishedGoals.length,
+        goalsNotStarted: goalStates.NOT_STARTED,
+        goalsInProgress: goalStates.IN_PROGRESS,
+        goalsAtRisk: goalStates.AT_RISK,
+        goalsCompleted: goalStates.COMPLETED,
+        averageGoalProgress,
         overdueReviews,
         completedReviewsInRange: completedReviews.length,
         attendanceRecordsInRange: attendance.length,
@@ -282,12 +409,16 @@ export class InsightsService {
         performance: performanceTrend,
       },
       methodology: {
-        headcount: 'Counts employee records currently stored inside the authorized organization or department scope.',
+        headcount:
+          'Total headcount counts stored employment records in scope; active workforce and department/team distributions include ACTIVE and LEAVE OF ABSENCE records only.',
         attendance: 'Groups stored attendance entries by work date; completed means a check-out timestamp exists.',
         leave: 'Groups stored leave requests by start date and sums their recorded approved or pending day values.',
         engagement:
           'Shows pulse averages only when scoped responses in the selected range meet that pulse anonymity threshold.',
-        performance: 'Groups completed performance reviews by completion date; averages include rated reviews only.',
+        performance:
+          'Goal states derive from persisted progress and due dates; goal progress averages unfinished goals. Review trends use completed reviews and average only persisted ratings.',
+        recruitment:
+          'Open roles count open job openings. Active candidates count distinct candidates with a non-final application and expose no candidate identity.',
       },
       audit,
     };

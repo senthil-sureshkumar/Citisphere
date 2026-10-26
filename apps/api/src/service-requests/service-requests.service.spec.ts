@@ -24,4 +24,20 @@ describe('ServiceRequestsService', () => {
     } as never);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { organizationId: 'org-a' } }));
   });
+
+  it('limits HR to its own requests when personal scope is requested', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const service = new ServiceRequestsService({ serviceRequest: { findMany } } as never);
+    await service.list(
+      {
+        organizationId: 'org-a',
+        userId: 'hr-a',
+        roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }],
+      } as never,
+      true,
+    );
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-a', requesterUserId: 'hr-a' } }),
+    );
+  });
 });

@@ -1756,7 +1756,7 @@
     min-width: 0;
     padding: 1.15rem !important;
     border: 1px solid var(--cs-line) !important;
-    border-radius: 1.2rem !important;
+    border-radius: 12px !important;
     background: var(--cs-paper) !important;
     box-shadow: var(--cs-shadow) !important;
   }
@@ -2076,7 +2076,7 @@
   box-shadow: none !important;
 }
 .page-surface {
-  border-radius: var(--radius-lg) !important;
+  border-radius: 12px !important;
   padding: clamp(18px, 2vw, 28px) !important;
 }
 .page-title h2,
@@ -5454,7 +5454,7 @@ body {
   .page-surface {
     min-height: 0 !important;
     padding: 20px !important;
-    border-radius: 19px !important;
+    border-radius: 12px !important;
   }
 }
 
@@ -5862,7 +5862,7 @@ body main.pricing-page nav.site-nav > button.link-button {
     height: calc(100vh - 2rem) !important;
     min-height: 0 !important;
     border: 1px solid rgba(31, 37, 46, 0.08) !important;
-    border-radius: 1.5rem !important;
+    border-radius: 12px !important;
     box-shadow: 0 16px 40px rgba(35, 45, 57, 0.08) !important;
     overflow-y: auto;
   }
@@ -5966,7 +5966,7 @@ body main.pricing-page nav.site-nav > button.link-button {
   .role-workspace .role-content > .app-panel,
   .role-workspace .role-content > .connected-page {
     border: 1px solid rgba(31, 37, 46, 0.08) !important;
-    border-radius: 1.5rem !important;
+    border-radius: 12px !important;
     background: #ffffff !important;
     box-shadow: 0 18px 44px rgba(35, 45, 57, 0.09) !important;
   }
@@ -6207,7 +6207,7 @@ table td {
     body main.workspace-shell.role-workspace .action-strip.app-panel {
       padding: 1.15rem !important;
       border: 1px solid rgba(255, 255, 255, 0.75) !important;
-      border-radius: 1.35rem !important;
+      border-radius: 12px !important;
       background: rgba(255, 255, 255, 0.96) !important;
       box-shadow: 0 18px 44px rgba(35, 45, 57, 0.13) !important;
     }
@@ -6240,7 +6240,7 @@ table td {
     body main.workspace-shell.role-workspace .role-content > .app-panel:not(.action-strip),
     body main.workspace-shell.role-workspace .role-content > .connected-page {
       border: 1px solid rgba(32, 42, 48, 0.08) !important;
-      border-radius: 1.35rem !important;
+      border-radius: 12px !important;
       background: #ffffff !important;
       box-shadow: 0 12px 34px rgba(35, 45, 57, 0.07) !important;
     }
@@ -7366,7 +7366,7 @@ html
 
     body main.workspace-shell.role-workspace .action-strip.app-panel {
       padding: 1.1rem !important;
-      border-radius: 1.2rem !important;
+      border-radius: 12px !important;
     }
 
     body main.workspace-shell.role-workspace .action-strip > div:last-child > button {
@@ -7377,7 +7377,7 @@ html
     body main.workspace-shell.role-workspace .role-content > .page-surface,
     body main.workspace-shell.role-workspace .role-content > .app-panel:not(.action-strip),
     body main.workspace-shell.role-workspace .role-content > .connected-page {
-      border-radius: 1.2rem !important;
+      border-radius: 12px !important;
     }
   }
 
@@ -7661,7 +7661,7 @@ html
   .executive-briefing > .app-panel {
     padding: 1.1rem !important;
     border: 1px solid var(--cs-line) !important;
-    border-radius: 1.2rem !important;
+    border-radius: 12px !important;
     background: var(--cs-paper) !important;
     box-shadow: 0 7px 22px rgba(35, 45, 52, 0.045) !important;
   }

@@ -15,18 +15,24 @@ export function WorkspaceSectionTabs({
   label,
   tabs,
   initialTab,
+  className,
 }: {
   label: string;
   tabs: WorkspaceTab[];
   initialTab?: string;
+  className?: string;
 }) {
   const [activeTab, setActiveTab] = useState(initialTab ?? tabs[0]?.id ?? '');
   const selected = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
+  useEffect(() => {
+    if (initialTab && tabs.some((tab) => tab.id === initialTab)) setActiveTab(initialTab);
+  }, [initialTab, tabs]);
+
   if (!selected) return null;
 
   return (
-    <section className="workspace-section-tabs" aria-label={label}>
+    <section className={`workspace-section-tabs${className ? ` ${className}` : ''}`} aria-label={label}>
       <div className="workspace-tab-list" role="tablist" aria-label={`${label} sections`}>
         {tabs.map((tab) => (
           <button

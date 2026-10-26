@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronRight, Clock3, KeyRound, Laptop, RotateCcw, ShieldCheck, Smartphone } from 'lucide-react';
-import { apiGet, apiRequest } from './api';
+import {
+  ApiRequestError,
+  apiAccountSecurityStatus,
+  apiGet,
+  apiRequest,
+  apiRequestEmailVerification,
+  apiResendEmailVerification,
+  apiVerifyEmail,
+  type AccountSecurityStatus,
+  type OtpChallengeResponse,
+} from './api';
 import { PeopleRecordsPage } from './admin-workflows';
 import { CompanySettingsPage } from './company-settings';
 import { MyProfilePage } from './employee-profile';
@@ -10,21 +20,31 @@ import { OrganizationStructurePage } from './organization-structure';
 import { TimeAdministrationPage } from './time-administration';
 import { ConnectedRecruitmentPage, LifecycleOperationsPage } from './talent-lifecycle';
 import { EmployeeAnalyticsPage } from './employee-analytics';
+import { EmployeeAnalyticsCorePage } from './employee-analytics-core';
 import { ActivityCenterPage } from './activity-center';
+import { EmployeeEngagementPage } from './employee-engagement';
+import { EmployeeNotificationsPage } from './employee-notifications';
+import { EmployeeRequestsCorePage } from './employee-requests-core';
 import { AttendancePage, LeavePage } from './employee-time';
 import { EmployeeTalentPage } from './employee-talent';
+import { EmployeeGrowthPage } from './employee-growth';
 import { TalentAdministrationPage } from './talent-administration';
 import { DocumentsPage } from './documents-workflow';
+import { EmployeeDocumentsPage } from './employee-documents';
+import { EmployeePayrollPage } from './employee-payroll';
 import { HrDocumentsPage } from './hr-documents';
 import { PayrollPage } from './payroll-workflow';
 import { RequestsPage } from './employee-requests';
 import { PoliciesPage } from './policies-workflow';
 import { EngagementPage } from './engagement-workflow';
 import { EngagementParticipationPage } from './engagement-participation';
+import { PersonalActivityPage } from './personal-activity';
 import { BenefitsPage } from './benefits-workflow';
 import { WorkforceIntelligencePage } from './workforce-intelligence';
+import { ExecutiveDepartmentsPage } from './executive-departments';
 import { EmailOperationsPage } from './email-operations';
 import { AssetsExpensesPage } from './assets-expenses';
+import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
 import {
   WorkflowEmpty as Empty,
   WorkflowHeading as Heading,
@@ -167,20 +187,33 @@ type AccountSession = {
 };
 function AccountSecurityPage() {
   const [sessions, setSessions] = useState<AccountSession[]>([]);
-  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [securityStatus, setSecurityStatus] = useState<AccountSecurityStatus>({
+    mfaEnabled: false,
+    emailVerifiedAt: null,
+  });
+  const [email, setEmail] = useState('');
+  const [emailChallenge, setEmailChallenge] = useState<OtpChallengeResponse | null>(null);
+  const [otpStatus, setOtpStatus] = useState<OtpUiStatus>('IDLE');
+  const [otpAttempts, setOtpAttempts] = useState(0);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [mfaSaving, setMfaSaving] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, m] = await Promise.all([
+      const [s, m, profile] = await Promise.all([
         apiGet<AccountSession[]>('/auth/sessions'),
-        apiGet<{ mfaEnabled: boolean }>('/auth/mfa'),
+        apiAccountSecurityStatus(),
+        apiGet<{ workEmail: string }>('/profile/me'),
       ]);
       setSessions(s);
-      setMfaEnabled(m.mfaEnabled);
+      setSecurityStatus(m);
+      setEmail(profile.workEmail);
       setFailed(false);
+      setLoaded(true);
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : 'Unable to load account security');
@@ -200,6 +233,7 @@ function AccountSecurityPage() {
       setMessage('New passwords do not match.');
       return;
     }
+    setPasswordSaving(true);
     try {
       setFailed(false);
       const result = await apiRequest<{ message: string }>('/auth/change-password', {
@@ -212,6 +246,8 @@ function AccountSecurityPage() {
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : 'Unable to change password');
+    } finally {
+      setPasswordSaving(false);
     }
   }
   async function revoke(id: string) {
@@ -229,18 +265,95 @@ function AccountSecurityPage() {
     event.preventDefault();
     const form = event.currentTarget;
     const currentPassword = String(new FormData(form).get('currentPassword') ?? '');
+    setMfaSaving(true);
     try {
       setFailed(false);
       const result = await apiRequest<{ mfaEnabled: boolean }>('/auth/mfa', {
         method: 'POST',
-        body: JSON.stringify({ enabled: !mfaEnabled, currentPassword }),
+        body: JSON.stringify({ enabled: !securityStatus.mfaEnabled, currentPassword }),
       });
-      setMfaEnabled(result.mfaEnabled);
-      setMessage(`Email verification ${result.mfaEnabled ? 'enabled' : 'disabled'}.`);
+      setSecurityStatus((current) => ({ ...current, mfaEnabled: result.mfaEnabled }));
+      setMessage(`Two-step verification ${result.mfaEnabled ? 'enabled' : 'disabled'}.`);
       form.reset();
     } catch (error) {
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : 'Unable to update email verification');
+      setMessage(error instanceof Error ? error.message : 'Unable to update two-step verification');
+    } finally {
+      setMfaSaving(false);
+    }
+  }
+
+  async function requestEmailVerification() {
+    setOtpStatus('SENDING');
+    setFailed(false);
+    setMessage('');
+    try {
+      const result = await apiRequestEmailVerification();
+      if (result.alreadyVerified) {
+        setSecurityStatus((current) => ({ ...current, emailVerifiedAt: result.emailVerifiedAt }));
+        setOtpStatus('SUCCESS');
+        setMessage(result.message);
+        return;
+      }
+      setEmailChallenge(result);
+      setOtpAttempts(0);
+      setOtpStatus('CODE_SENT');
+      setMessage(result.message || 'A verification code has been queued for delivery.');
+    } catch (error) {
+      setFailed(true);
+      setOtpStatus(error instanceof ApiRequestError && error.retryAfterSeconds ? 'COOLDOWN' : 'ERROR');
+      setMessage(error instanceof Error ? error.message : 'Unable to request an email verification code.');
+    }
+  }
+
+  async function verifyEmail(code: string) {
+    if (!emailChallenge) return;
+    setOtpStatus('VERIFYING');
+    setFailed(false);
+    setMessage('');
+    try {
+      const result = await apiVerifyEmail(emailChallenge.challengeToken, code);
+      setSecurityStatus((current) => ({ ...current, emailVerifiedAt: result.emailVerifiedAt }));
+      setEmailChallenge(null);
+      setOtpAttempts(0);
+      setOtpStatus('SUCCESS');
+      setMessage(result.message);
+    } catch (error) {
+      const nextAttempts = otpAttempts + 1;
+      setOtpAttempts(nextAttempts);
+      setFailed(true);
+      setOtpStatus(nextAttempts >= 5 ? 'ATTEMPTS_EXHAUSTED' : 'INVALID');
+      setMessage(
+        nextAttempts >= 5
+          ? 'This code can no longer be used. Request a new code to continue.'
+          : error instanceof Error
+            ? error.message
+            : 'The verification code is invalid or expired.',
+      );
+    }
+  }
+
+  async function resendEmailVerification() {
+    if (!emailChallenge) return;
+    setOtpStatus('SENDING');
+    setFailed(false);
+    setMessage('');
+    try {
+      const result = await apiResendEmailVerification(emailChallenge.challengeToken);
+      setEmailChallenge(result);
+      setOtpAttempts(0);
+      setOtpStatus('CODE_SENT');
+      setMessage(result.message || 'A new email verification code has been queued.');
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.retryAfterSeconds) {
+        setEmailChallenge({
+          ...emailChallenge,
+          resendAvailableAt: new Date(Date.now() + error.retryAfterSeconds * 1_000).toISOString(),
+        });
+        setOtpStatus('COOLDOWN');
+      } else setOtpStatus('ERROR');
+      setFailed(true);
+      setMessage(error instanceof Error ? error.message : 'Unable to resend the verification code.');
     }
   }
   function device(userAgent?: string | null) {
@@ -253,6 +366,26 @@ function AccountSecurityPage() {
           ? 'Mac computer'
           : 'Web browser';
   }
+  if (!loaded)
+    return (
+      <section className="page-surface connected-page security-page">
+        <Heading
+          eyebrow="Account protection"
+          title="Security"
+          copy="Protect your password, require an email verification code and review every signed-in device."
+        />
+        {loading ? (
+          <Loading />
+        ) : (
+          <div className="security-notice error" role="alert">
+            <span>{message || 'Account security details could not be loaded.'}</span>
+            <button className="button small" type="button" onClick={() => void load()}>
+              Try again
+            </button>
+          </div>
+        )}
+      </section>
+    );
   return (
     <section className="page-surface connected-page security-page">
       <Heading
@@ -268,6 +401,75 @@ function AccountSecurityPage() {
       )}
       <div className="security-grid">
         <div className="security-stack">
+          <section className="security-card email-verification-card">
+            <header>
+              <span>
+                <ShieldCheck size={20} />
+              </span>
+              <div>
+                <h3>Email verification</h3>
+                <p>{email ? maskEmail(email) : 'Your signed-in work email'}</p>
+              </div>
+              <strong className={securityStatus.emailVerifiedAt ? 'healthy' : ''}>
+                {securityStatus.emailVerifiedAt ? 'VERIFIED' : 'NOT VERIFIED'}
+              </strong>
+            </header>
+            {securityStatus.emailVerifiedAt ? (
+              <p>
+                Verified {new Date(securityStatus.emailVerifiedAt).toLocaleString()}. Verification codes are sent only
+                for security-sensitive account flows.
+              </p>
+            ) : emailChallenge ? (
+              <OtpVerification
+                description={`Enter the code sent to ${maskEmail(email)}.`}
+                status={otpStatus}
+                message={message}
+                expiresAt={emailChallenge.expiresAt}
+                resendAvailableAt={emailChallenge.resendAvailableAt}
+                resetKey={emailChallenge.challengeToken}
+                onVerify={verifyEmail}
+                onResend={resendEmailVerification}
+              />
+            ) : (
+              <div className="security-action-row">
+                <p>Verify ownership of your work email with a short-lived, one-time code.</p>
+                <button
+                  className="button small"
+                  type="button"
+                  onClick={() => void requestEmailVerification()}
+                  disabled={otpStatus === 'SENDING'}
+                >
+                  {otpStatus === 'SENDING' ? 'Sending code…' : 'Verify email'}
+                </button>
+              </div>
+            )}
+          </section>
+          <form className="security-card mfa-card" onSubmit={changeMfa}>
+            <header>
+              <span>
+                <ShieldCheck size={20} />
+              </span>
+              <div>
+                <h3>Two-step verification</h3>
+                <p>Require a six-digit code after the password.</p>
+              </div>
+              <strong className={securityStatus.mfaEnabled ? 'healthy' : ''}>
+                {securityStatus.mfaEnabled ? 'ENABLED' : 'DISABLED'}
+              </strong>
+            </header>
+            <p>Codes expire after ten minutes and are delivered through the company email service.</p>
+            <label>
+              Current password
+              <input name="currentPassword" type="password" autoComplete="current-password" minLength={10} required />
+            </label>
+            <button className="button small" disabled={mfaSaving}>
+              {mfaSaving
+                ? 'Updating…'
+                : securityStatus.mfaEnabled
+                  ? 'Disable two-step verification'
+                  : 'Enable two-step verification'}
+            </button>
+          </form>
           <form className="security-card" onSubmit={changePassword}>
             <header>
               <span>
@@ -291,25 +493,9 @@ function AccountSecurityPage() {
               <input name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required />
             </label>
             <small>Use at least 12 characters. Avoid names, company details and reused passwords.</small>
-            <button className="button small">Update password securely</button>
-          </form>
-          <form className="security-card mfa-card" onSubmit={changeMfa}>
-            <header>
-              <span>
-                <ShieldCheck size={20} />
-              </span>
-              <div>
-                <h3>Email sign-in verification</h3>
-                <p>Require a six-digit code after the password.</p>
-              </div>
-              <strong className={mfaEnabled ? 'healthy' : ''}>{mfaEnabled ? 'ON' : 'OFF'}</strong>
-            </header>
-            <p>Codes expire after ten minutes and are delivered through the company email service.</p>
-            <label>
-              Current password
-              <input name="currentPassword" type="password" autoComplete="current-password" minLength={10} required />
-            </label>
-            <button className="button small">{mfaEnabled ? 'Disable verification' : 'Enable verification'}</button>
+            <button className="button small" disabled={passwordSaving}>
+              {passwordSaving ? 'Updating password…' : 'Update password securely'}
+            </button>
           </form>
         </div>
         <section className="security-card session-card">
@@ -366,17 +552,25 @@ export function LiveWorkflowPage({
   const personal = view.startsWith('My ');
   const normalized = personal ? view.slice(3) : view;
   if (view === 'My Work') return <MyWorkPage role={role} onOpen={onOpen} />;
+  if (view === 'Personal Activity') return <PersonalActivityPage onOpen={onOpen} />;
+  if (normalized === 'Notifications' && (role === 'Employee' || personal))
+    return <EmployeeNotificationsPage onOpen={onOpen} />;
   if (normalized === 'Notifications') return <ActivityCenterPage role={role} onOpen={onOpen} />;
   if (normalized === 'Profile')
     return <MyProfilePage onOpen={onOpen} documentsRoute={role === 'Employee' ? 'Documents' : 'My Documents'} />;
+  if (normalized === 'Analytics' && (role === 'Employee' || personal))
+    return <EmployeeAnalyticsCorePage onOpen={onOpen} />;
   if (normalized === 'Analytics') return <EmployeeAnalyticsPage onOpen={onOpen} useMyRoutes={role !== 'Employee'} />;
   if (normalized === 'Security') return <AccountSecurityPage />;
   if (normalized === 'Attendance') return <AttendancePage />;
   if (normalized === 'Attendance & Leave' && role !== 'Employee') return <TimeAdministrationPage role={role} />;
   if (normalized === 'Leave' || normalized === 'Attendance & Leave')
     return <LeavePage role={role} personal={personal} />;
+  if (normalized === 'Documents' && (role === 'Employee' || personal)) return <EmployeeDocumentsPage />;
   if (normalized === 'Documents') return role === 'HR' && !personal ? <HrDocumentsPage /> : <DocumentsPage />;
   if (normalized === 'Payroll & Compensation') return <PayrollPage role={role} />;
+  if ((normalized === 'Pay & Benefits' || normalized === 'Payroll') && (role === 'Employee' || personal))
+    return <EmployeePayrollPage />;
   if (normalized === 'Pay & Benefits' || normalized === 'Payroll')
     return (
       <>
@@ -387,6 +581,8 @@ export function LiveWorkflowPage({
   if (normalized === 'Benefits') return <BenefitsPage role={role} />;
   if (normalized === 'People') return <PeopleRecordsPage role={role} />;
   if (normalized === 'Organization Structure') return <OrganizationStructurePage role={role} />;
+  if (normalized === 'Departments' && role === 'Executive')
+    return <ExecutiveDepartmentsPage onOpen={(route) => onOpen?.(route)} />;
   if (normalized === 'Departments')
     return (
       <div className="department-composite">
@@ -400,6 +596,8 @@ export function LiveWorkflowPage({
   if (normalized === 'Offboarding') return <LifecycleOperationsPage initialType="OFFBOARDING" />;
   if (role === 'HR' && !personal && (normalized === 'Performance' || normalized === 'Learning'))
     return <TalentAdministrationPage view={normalized} />;
+  if ((role === 'Employee' || personal) && ['Goals', 'Performance', 'Learning'].includes(normalized))
+    return <EmployeeGrowthPage view={normalized} />;
   if (['Goals', 'Performance', 'Learning', 'Talent'].includes(normalized))
     return <EmployeeTalentPage view={normalized} />;
   if (normalized === 'HR Operations') return <EmailOperationsPage />;
@@ -407,8 +605,10 @@ export function LiveWorkflowPage({
   if (normalized === 'My Expenses' || normalized === 'Expenses')
     return <AssetsExpensesPage role={role} mode="Expenses" />;
   if (normalized === 'Assets & Expenses') return <AssetsExpensesPage role={role} mode="Combined" />;
+  if (normalized === 'Requests' && (role === 'Employee' || personal)) return <EmployeeRequestsCorePage />;
   if (['Requests', 'Employee Relations'].includes(normalized)) return <RequestsPage role={role} />;
-  if (normalized === 'Engagement Participation') return <EngagementParticipationPage />;
+  if (normalized === 'Engagement Participation')
+    return role === 'Employee' || personal ? <EmployeeEngagementPage /> : <EngagementParticipationPage />;
   if (['Policies', 'Policies & Compliance'].includes(normalized)) return <PoliciesPage role={role} />;
   if (['Engagement', 'Experience'].includes(normalized)) return <EngagementPage role={role} />;
   if (
@@ -426,6 +626,6 @@ export function LiveWorkflowPage({
       'Team',
     ].includes(normalized)
   )
-    return <WorkforceIntelligencePage view={normalized} onOpen={onOpen} />;
+    return <WorkforceIntelligencePage view={normalized} onOpen={onOpen} role={role} />;
   return null;
 }

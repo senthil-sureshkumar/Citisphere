@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -15,8 +16,9 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import type { ApiDashboard } from './api';
+import { apiGet, type ApiDashboard } from './api';
 import { ExecutiveDecisionSupport } from './executive-decision-support';
+import { AppButton, EmptyState, ErrorState, LoadingState, SectionHeader, StatusBadge, Timeline } from './ui-foundation';
 
 type PrivilegedRole = 'HR' | 'Executive';
 
@@ -57,10 +59,75 @@ export function RoleOverview({
   onOpen: (view: string) => void;
   onOpenRecord?: (view: 'Scenarios' | 'Workforce Plans', id: string) => void;
 }) {
-  if (role === 'Executive' && onOpenRecord)
-    return <ExecutiveDecisionSupport scopeLabel={scopeLabel} onOpen={onOpen} onOpenRecord={onOpenRecord} />;
   const responsibility = dashboard.responsibility;
   const actions = dashboard.actions ?? [];
+  const [auditEvents, setAuditEvents] = useState<
+    Array<{
+      id: string;
+      action: string;
+      resourceType: string;
+      createdAt: string;
+      actor?: { email: string; employee?: { firstName: string; lastName: string } | null } | null;
+    }>
+  >([]);
+  const [workItems, setWorkItems] = useState<
+    Array<{
+      id: string;
+      title: string;
+      detail: string;
+      status: string;
+      priority: string;
+      route: string;
+      action: string;
+    }>
+  >([]);
+  const [auditState, setAuditState] = useState<'loading' | 'ready' | 'error'>(role === 'HR' ? 'loading' : 'ready');
+  const [setup, setSetup] = useState<{ departments: number; teams: number; people: number; leaders: number } | null>(
+    null,
+  );
+  const [hrContextReload, setHrContextReload] = useState(0);
+
+  useEffect(() => {
+    if (role !== 'HR') return;
+    let current = true;
+    setAuditState('loading');
+    void Promise.allSettled([
+      apiGet<typeof auditEvents>('/audit'),
+      apiGet<{ items: typeof workItems }>('/dashboard/work-items'),
+      Promise.all([
+        apiGet<Array<{ id: string }>>('/organization/departments'),
+        apiGet<Array<{ id: string }>>('/organization/teams'),
+        apiGet<Array<{ id: string }>>('/people'),
+        apiGet<Array<{ assignments: Array<{ role: string }> }>>('/invitations/users/access'),
+      ]),
+    ]).then(([events, work, setupData]) => {
+      if (!current) return;
+      if (events.status === 'fulfilled') {
+        setAuditEvents(events.value.slice(0, 5));
+        setAuditState('ready');
+      } else {
+        setAuditEvents([]);
+        setAuditState('error');
+      }
+      setWorkItems(work.status === 'fulfilled' && Array.isArray(work.value.items) ? work.value.items.slice(0, 6) : []);
+      if (setupData.status === 'fulfilled') {
+        const [departments, teams, people, users] = setupData.value;
+        setSetup({
+          departments: departments.length,
+          teams: teams.length,
+          people: people.length,
+          leaders: users.filter((user) =>
+            user.assignments.some((assignment) => ['HR', 'EXECUTIVE'].includes(assignment.role)),
+          ).length,
+        });
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [hrContextReload, role]);
+  if (role === 'Executive' && onOpenRecord)
+    return <ExecutiveDecisionSupport scopeLabel={scopeLabel} onOpen={onOpen} onOpenRecord={onOpenRecord} />;
   const attendanceRate = responsibility?.people
     ? Math.round((responsibility.attendanceRecordedToday / responsibility.people) * 100)
     : 0;
@@ -117,10 +184,6 @@ export function RoleOverview({
               : 'Start with governed workforce facts, then open the supporting trends before making a decision.'}
           </p>
         </div>
-        <div className="role-overview-scope" aria-label={`Viewing ${scopeLabel}`}>
-          <small>Viewing</small>
-          <b>{scopeLabel}</b>
-        </div>
       </section>
 
       <section className="role-overview-metrics" aria-label="Current workforce measures">
@@ -138,6 +201,37 @@ export function RoleOverview({
         })}
       </section>
 
+      {role === 'HR' && setup && (setup.people <= 1 || setup.teams === 0) && (
+        <section className="app-panel role-attention-card" aria-label="Organization setup checklist">
+          <header>
+            <div>
+              <p className="panel-kicker">New workspace setup</p>
+              <h3>Build the organization in a clear order</h3>
+              <p>Use the existing governed pages; no separate setup wizard or duplicate records are created.</p>
+            </div>
+          </header>
+          <div>
+            {[
+              ['Organization profile', 'Settings', true],
+              ['Departments', 'Organization Structure', setup.departments > 0],
+              ['Teams', 'Organization Structure', setup.teams > 0],
+              ['Leadership authority', 'Company Access', setup.leaders > 0],
+              ['Employees', 'People', setup.people > 1],
+              ['Invitations and first login', 'Company Access', setup.people > 1],
+            ].map(([label, route, complete]) => (
+              <button key={label as string} onClick={() => onOpen(route as string)}>
+                <span>{complete ? <CheckCircle2 size={17} /> : <ArrowUpRight size={17} />}</span>
+                <span className="role-attention-copy">
+                  <b>{label as string}</b>
+                  <small>{complete ? 'Ready' : 'Open setup step'}</small>
+                </span>
+                <StatusBadge status={complete ? 'COMPLETE' : 'PENDING'} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="role-overview-grid">
         <article className="app-panel role-attention-card">
           <header>
@@ -145,9 +239,25 @@ export function RoleOverview({
               <p className="panel-kicker">Needs attention</p>
               <h3>{role === 'HR' ? 'Operational priorities' : 'Current review queue'}</h3>
             </div>
-            <span>{actions.length}</span>
+            <span>{workItems.length || actions.length}</span>
           </header>
-          {actions.length ? (
+          {workItems.length ? (
+            <div>
+              {workItems.map((item) => (
+                <button key={item.id} onClick={() => onOpen(item.route)}>
+                  <span>
+                    <Clock3 size={17} />
+                  </span>
+                  <span className="role-attention-copy">
+                    <b>{item.title}</b>
+                    <small title={item.detail}>{item.detail}</small>
+                  </span>
+                  <StatusBadge status={item.status} />
+                  <ArrowUpRight size={15} />
+                </button>
+              ))}
+            </div>
+          ) : actions.length ? (
             <div>
               {actions.slice(0, 4).map((action) => (
                 <button key={action} onClick={() => onOpen(routeForAction(role, action))}>
@@ -171,7 +281,9 @@ export function RoleOverview({
                 <p className="panel-kicker">Today</p>
                 <h3>Attendance and availability</h3>
               </div>
-              <button onClick={() => onOpen('Attendance & Leave')}>Review attendance</button>
+              <AppButton variant="secondary" onClick={() => onOpen('Attendance & Leave')}>
+                Review attendance
+              </AppButton>
             </header>
             <strong>{attendanceRate}%</strong>
             <p>of the current scoped workforce has an attendance record today.</p>
@@ -219,49 +331,86 @@ export function RoleOverview({
       </section>
 
       {role === 'HR' ? (
-        <section className="role-work-queues" aria-label="HR work areas">
-          {(
-            [
-              {
-                label: 'Recruitment',
-                detail: `${responsibility?.openRoles ?? 0} open roles`,
-                route: 'Recruitment',
-                icon: UserPlus,
-              },
-              {
-                label: 'Lifecycle',
-                detail: `${responsibility?.lifecycleTasks ?? 0} open tasks`,
-                route: 'Onboarding',
-                icon: Workflow,
-              },
-              {
-                label: 'Performance',
-                detail: `${responsibility?.openReviews ?? 0} open reviews`,
-                route: 'Performance',
-                icon: CalendarCheck2,
-              },
-              {
-                label: 'Payroll',
-                detail: 'Open payroll operations',
-                route: 'Payroll & Compensation',
-                icon: FileBarChart,
-              },
-            ] as Array<{ label: string; detail: string; route: string; icon: LucideIcon }>
-          ).map(({ label, detail, route, icon: Icon }) => {
-            return (
-              <button className="app-panel" key={label} onClick={() => onOpen(route)}>
-                <span>
-                  <Icon size={19} />
-                </span>
-                <div>
-                  <b>{label}</b>
-                  <small>{detail}</small>
-                </div>
-                <ArrowUpRight size={15} />
-              </button>
-            );
-          })}
-        </section>
+        <>
+          <section className="role-work-queues" aria-label="HR work areas">
+            {(
+              [
+                {
+                  label: 'Recruitment',
+                  detail: `${responsibility?.openRoles ?? 0} open roles`,
+                  route: 'Recruitment',
+                  icon: UserPlus,
+                },
+                {
+                  label: 'Lifecycle',
+                  detail: `${responsibility?.lifecycleTasks ?? 0} open tasks`,
+                  route: 'Onboarding',
+                  icon: Workflow,
+                },
+                {
+                  label: 'Performance',
+                  detail: `${responsibility?.openReviews ?? 0} open reviews`,
+                  route: 'Performance',
+                  icon: CalendarCheck2,
+                },
+                {
+                  label: 'Payroll',
+                  detail: 'Open payroll operations',
+                  route: 'Payroll & Compensation',
+                  icon: FileBarChart,
+                },
+              ] as Array<{ label: string; detail: string; route: string; icon: LucideIcon }>
+            ).map(({ label, detail, route, icon: Icon }) => {
+              return (
+                <button className="app-panel" key={label} onClick={() => onOpen(route)}>
+                  <span>
+                    <Icon size={19} />
+                  </span>
+                  <div>
+                    <b>{label}</b>
+                    <small>{detail}</small>
+                  </div>
+                  <ArrowUpRight size={15} />
+                </button>
+              );
+            })}
+          </section>
+          <section className="app-panel hr-recent-activity">
+            <SectionHeader
+              title="Latest governed HR events"
+              description="A safe summary of recent organization activity. Open Audit Logs for the complete ledger."
+              action={
+                <AppButton variant="secondary" onClick={() => onOpen('Audit Logs')}>
+                  View audit logs
+                </AppButton>
+              }
+            />
+            {auditState === 'loading' ? (
+              <LoadingState compact title="Loading recent activity" description="Reading recent organization events." />
+            ) : auditState === 'error' ? (
+              <ErrorState
+                compact
+                title="Recent activity unavailable"
+                description="The recent-event summary could not be loaded. The full ledger remains available in Audit Logs."
+                action={<AppButton onClick={() => setHrContextReload((value) => value + 1)}>Try again</AppButton>}
+              />
+            ) : auditEvents.length ? (
+              <Timeline
+                items={auditEvents.map((event) => ({
+                  id: event.id,
+                  title: event.action
+                    .replaceAll('_', ' ')
+                    .toLowerCase()
+                    .replace(/^./, (letter) => letter.toUpperCase()),
+                  detail: `${event.actor?.employee ? `${event.actor.employee.firstName} ${event.actor.employee.lastName}` : event.actor?.email || 'System'} · ${event.resourceType}`,
+                  time: new Date(event.createdAt).toLocaleString(),
+                }))}
+              />
+            ) : (
+              <EmptyState compact title="No recent HR activity" description="New governed actions will appear here." />
+            )}
+          </section>
+        </>
       ) : (
         <section className="strategic-preview app-panel">
           <header>

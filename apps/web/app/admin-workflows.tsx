@@ -1,13 +1,28 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, Clock3, PencilLine, Plus, Save, Search, UserRound } from 'lucide-react';
-import { apiGet, apiRequest } from './api';
+import { Building2, Clock3, PencilLine, Plus, Save, UserRound } from 'lucide-react';
+import { apiFileUrl, apiGet, apiRequest } from './api';
 import { PearlDateInput } from './pearl-controls';
 
 import type { Department, Location, Person, Team } from './admin-types';
-import { Feedback, Loading, PageHeading, formatStatus } from './admin-workflow-ui';
+import {
+  AppButton,
+  Avatar,
+  EmptyState,
+  ErrorState,
+  FeedbackSurface,
+  FilterBar,
+  LoadingState,
+  PageHeader,
+  ProfileSummary,
+  SearchField,
+  Select,
+  StatusBadge,
+  formatStatus,
+} from './ui-foundation';
 import type { RoleName } from './workspace-role';
+import { HrEmployeeRecords } from './hr-employee-records';
 
 export function PeopleRecordsPage({ role }: { role: RoleName }) {
   const canEdit = role === 'HR';
@@ -20,6 +35,7 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
   const [query, setQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [teamFilter, setTeamFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [sort, setSort] = useState<'name' | 'recent'>('name');
   const [page, setPage] = useState(1);
@@ -27,8 +43,10 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createDepartmentId, setCreateDepartmentId] = useState('');
   const load = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
     try {
       const [p, d, l, t] = await Promise.all([
         apiGet<Person[]>('/people'),
@@ -40,6 +58,7 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
       setDepartments(d);
       setLocations(l);
       setTeams(t);
+      setMessage('');
       if (!selectedId && p[0]) setSelectedId(p[0].id);
     } catch (error) {
       setFailed(true);
@@ -73,6 +92,7 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
               .includes(query.toLowerCase()) &&
             (!departmentFilter || person.department?.id === departmentFilter) &&
             (!teamFilter || person.team?.id === teamFilter) &&
+            (!locationFilter || person.location?.id === locationFilter) &&
             (!statusFilter || person.status === statusFilter),
         )
         .sort((a, b) =>
@@ -80,12 +100,12 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
             ? new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime()
             : `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`),
         ),
-    [people, query, departmentFilter, teamFilter, statusFilter, sort],
+    [people, query, departmentFilter, teamFilter, locationFilter, statusFilter, sort],
   );
   const pageSize = 8;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
-  useEffect(() => setPage(1), [query, departmentFilter, teamFilter, statusFilter, sort]);
+  useEffect(() => setPage(1), [query, departmentFilter, teamFilter, locationFilter, statusFilter, sort]);
   const compatibleTeams = useMemo(
     () => teams.filter((team) => team.departmentId === (selected?.departmentId ?? selected?.department?.id)),
     [teams, selected],
@@ -166,6 +186,7 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
       });
       setMessage('Employee created. Their secure activation invitation is queued.');
       setCreating(false);
+      setCreateDepartmentId('');
       event.currentTarget.reset();
       await load();
     } catch (error) {
@@ -173,23 +194,32 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
       setMessage(error instanceof Error ? error.message : 'Unable to create employee');
     }
   }
-  if (loading && !people.length) return <Loading />;
+  if (loading && !people.length)
+    return <LoadingState title="Loading people directory" description="Reading permitted employee records." />;
+  if (failed && !people.length)
+    return (
+      <ErrorState
+        title="People directory could not be loaded"
+        description={message || 'The authorized employee records are temporarily unavailable.'}
+        action={<AppButton onClick={() => void load()}>Try again</AppButton>}
+      />
+    );
   return (
     <section className="page-surface admin-workflow">
-      <PageHeading
+      <PageHeader
         eyebrow="Employee system of record"
         title="People directory"
-        copy="Search, review and maintain trusted employment records with scoped access and a complete history."
+        description="Search, review and maintain trusted employment records with scoped access and a complete history."
         action={
           canEdit ? (
-            <button className="admin-primary" onClick={() => setCreating((value) => !value)}>
+            <AppButton onClick={() => setCreating((value) => !value)}>
               <Plus size={17} />
               {creating ? 'Close form' : 'Add employee'}
-            </button>
+            </AppButton>
           ) : undefined
         }
       />
-      <Feedback message={message} error={failed} />
+      <FeedbackSurface message={message} tone={failed ? 'error' : 'success'} />
       {creating && (
         <form className="admin-form create-person" onSubmit={createEmployee}>
           <h3>Invite a new employee</h3>
@@ -216,13 +246,31 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
           </label>
           <label>
             Department
-            <select name="departmentId" required>
+            <select
+              name="departmentId"
+              value={createDepartmentId}
+              onChange={(event) => setCreateDepartmentId(event.target.value)}
+              required
+            >
               <option value="">Choose department</option>
               {departments.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
               ))}
+            </select>
+          </label>
+          <label>
+            Team
+            <select name="teamId">
+              <option value="">No team yet</option>
+              {teams
+                .filter((item) => !createDepartmentId || item.departmentId === createDepartmentId)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.department?.name ?? 'Department'}
+                  </option>
+                ))}
             </select>
           </label>
           <label>
@@ -236,6 +284,10 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
               ))}
             </select>
           </label>
+          <label>
+            Joining date
+            <PearlDateInput name="joinedAt" defaultValue={new Date().toISOString().slice(0, 10)} required />
+          </label>
           <button className="admin-primary">
             <Plus size={16} />
             Create and invite
@@ -244,16 +296,21 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
       )}
       <div className="people-workbench">
         <aside>
-          <label className="admin-search">
-            <Search size={17} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, title or ID"
-            />
-          </label>
-          <div className="people-directory-filters">
-            <select
+          <SearchField
+            className="admin-search"
+            aria-label="Search people"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search name, title or ID"
+          />
+          <FilterBar
+            result={
+              <>
+                <b>{filtered.length}</b> people in your permitted scope
+              </>
+            }
+          >
+            <Select
               aria-label="Filter by department"
               value={departmentFilter}
               onChange={(event) => {
@@ -267,8 +324,8 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
                   {item.name}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Filter by team"
               value={teamFilter}
               onChange={(event) => setTeamFilter(event.target.value)}
@@ -281,8 +338,20 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
                     {item.name}
                   </option>
                 ))}
-            </select>
-            <select
+            </Select>
+            <Select
+              aria-label="Filter by location"
+              value={locationFilter}
+              onChange={(event) => setLocationFilter(event.target.value)}
+            >
+              <option value="">All locations</option>
+              {locations.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+            <Select
               aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
@@ -293,19 +362,16 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
                   {formatStatus(value)}
                 </option>
               ))}
-            </select>
-            <select
+            </Select>
+            <Select
               aria-label="Sort employees"
               value={sort}
               onChange={(event) => setSort(event.target.value as 'name' | 'recent')}
             >
               <option value="name">Name A–Z</option>
               <option value="recent">Newest joiners</option>
-            </select>
-          </div>
-          <div className="directory-result-count">
-            <b>{filtered.length}</b> people in your permitted scope
-          </div>
+            </Select>
+          </FilterBar>
           <div className="people-list">
             {visible.map((person) => (
               <button
@@ -313,56 +379,101 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
                 className={selectedId === person.id ? 'active' : ''}
                 onClick={() => setSelectedId(person.id)}
               >
-                <span>
-                  {person.firstName[0]}
-                  {person.lastName[0]}
-                </span>
+                <Avatar name={`${person.firstName} ${person.lastName}`} size="small" />
                 <div>
                   <b>
                     {person.firstName} {person.lastName}
                   </b>
-                  <small>{person.jobTitle}</small>
-                  <em>
+                  <small title={person.jobTitle}>{person.jobTitle}</small>
+                  <em title={`${person.department?.name ?? 'Unassigned'} · ${person.employeeNumber}`}>
                     {person.department?.name ?? 'Unassigned'} · {person.employeeNumber}
                   </em>
                 </div>
-                <i>{formatStatus(person.status)}</i>
+                <StatusBadge status={person.status} />
               </button>
             ))}
-            {!visible.length && <div className="admin-empty">No employees match these filters.</div>}
+            {!visible.length && (
+              <EmptyState
+                compact
+                title="No employees match these filters"
+                description="Adjust search or filter criteria to see more permitted records."
+              />
+            )}
           </div>
           <div className="directory-pagination">
-            <button disabled={page === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+            <AppButton variant="ghost" disabled={page === 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
               Previous
-            </button>
+            </AppButton>
             <span>
               Page {page} of {pageCount}
             </span>
-            <button disabled={page === pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
+            <AppButton
+              variant="ghost"
+              disabled={page === pageCount}
+              onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
+            >
               Next
-            </button>
+            </AppButton>
           </div>
         </aside>
         <main>
           {selected ? (
             <>
-              <div className="record-hero">
-                <span>
-                  {selected.firstName[0]}
-                  {selected.lastName[0]}
-                </span>
-                <div>
+              <ProfileSummary
+                name={`${selected.firstName} ${selected.lastName}`}
+                designation={selected.jobTitle}
+                department={selected.department?.name ?? 'Unassigned'}
+                team={selected.team?.name}
+                status={selected.status}
+                imageUrl={
+                  selected.profilePhoto
+                    ? apiFileUrl(
+                        `/profile/photo/${selected.id}?v=${encodeURIComponent(selected.profilePhoto.updatedAt)}`,
+                      )
+                    : undefined
+                }
+                metadata={
                   <small>
-                    {selected.employeeNumber} · {formatStatus(selected.status)}
+                    {selected.employeeNumber} · {selected.workEmail}
                   </small>
-                  <h3>
-                    {selected.firstName} {selected.lastName}
-                  </h3>
-                  <p>
-                    {selected.jobTitle} · {selected.workEmail}
-                  </p>
+                }
+              />
+              <dl className="people-detail-facts" aria-label="Employee overview">
+                <div>
+                  <dt>Organization</dt>
+                  <dd>{selected.organization?.name ?? 'Current organization'}</dd>
                 </div>
-              </div>
+                <div>
+                  <dt>Department / team</dt>
+                  <dd>
+                    {selected.department?.name ?? 'Unassigned'} · {selected.team?.name ?? 'No team'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Location</dt>
+                  <dd>{selected.location?.name ?? 'Not assigned'}</dd>
+                </div>
+                <div>
+                  <dt>Manager</dt>
+                  <dd>
+                    {selected.manager ? `${selected.manager.firstName} ${selected.manager.lastName}` : 'Not assigned'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Joined</dt>
+                  <dd>{new Date(selected.joinedAt).toLocaleDateString()}</dd>
+                </div>
+                <div>
+                  <dt>Date of birth</dt>
+                  <dd>{selected.dateOfBirth ? new Date(selected.dateOfBirth).toLocaleDateString() : 'Not recorded'}</dd>
+                </div>
+              </dl>
+              {role === 'HR' && (
+                <HrEmployeeRecords
+                  employeeId={selected.id}
+                  employeeName={`${selected.firstName} ${selected.lastName}`}
+                />
+              )}
               <form className="admin-form" onSubmit={saveEmployment}>
                 <div className="form-title">
                   <PencilLine size={18} />

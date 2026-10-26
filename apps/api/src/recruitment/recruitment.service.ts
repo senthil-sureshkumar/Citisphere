@@ -8,6 +8,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { requireOrganizationHr, resolveOrganizationalAccess } from '../auth/organization-scope';
 import type { AuthContext } from '../auth/auth.types';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { workforceFactData } from '../insights/workforce-history.fact';
 import {
@@ -21,6 +22,19 @@ import {
 @Injectable()
 export class RecruitmentService {
   constructor(private readonly prisma: PrismaService) {}
+  private async assertEmployeeSeatAvailable(tx: Prisma.TransactionClient, organizationId: string) {
+    const subscription = await tx.subscription.findFirst({
+      where: { organizationId, status: { in: ['TRIALING', 'ACTIVE'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { employeeLimit: true },
+    });
+    if (subscription?.employeeLimit === null || subscription?.employeeLimit === undefined) return;
+    const occupiedSeats = await tx.employee.count({
+      where: { organizationId, status: { not: 'OFFBOARDED' } },
+    });
+    if (occupiedSeats >= subscription.employeeLimit)
+      throw new ConflictException('The organization has reached its current employee plan limit');
+  }
   private canManage(auth: AuthContext) {
     return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION');
   }
@@ -306,61 +320,82 @@ export class RecruitmentService {
       where: { id: input.jobOpeningId, organizationId: auth.organizationId },
     });
     if (!job) throw new NotFoundException('Job opening not found');
+    if (job.status !== 'OPEN') throw new ConflictException('Applications can only be added to an open job');
     const email = input.email.trim().toLowerCase();
-    const candidate = await this.prisma.candidate.upsert({
-      where: { organizationId_email: { organizationId: auth.organizationId, email } },
-      update: {
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        phone: input.phone?.trim() || null,
-        source: input.source.trim(),
-      },
-      create: {
-        organizationId: auth.organizationId,
-        firstName: input.firstName.trim(),
-        lastName: input.lastName.trim(),
-        email,
-        phone: input.phone?.trim() || null,
-        source: input.source.trim(),
-      },
-    });
-    if (
-      await this.prisma.jobApplication.findUnique({
-        where: {
-          organizationId_jobOpeningId_candidateId: {
-            organizationId: auth.organizationId,
-            jobOpeningId: job.id,
-            candidateId: candidate.id,
-          },
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const openJob = await tx.jobOpening.findFirst({
+            where: { id: job.id, organizationId: auth.organizationId, status: 'OPEN' },
+            select: { id: true },
+          });
+          if (!openJob) throw new ConflictException('Applications can only be added to an open job');
+          const candidate = await tx.candidate.upsert({
+            where: { organizationId_email: { organizationId: auth.organizationId, email } },
+            update: {
+              firstName: input.firstName.trim(),
+              lastName: input.lastName.trim(),
+              phone: input.phone?.trim() || null,
+              source: input.source.trim(),
+            },
+            create: {
+              organizationId: auth.organizationId,
+              firstName: input.firstName.trim(),
+              lastName: input.lastName.trim(),
+              email,
+              phone: input.phone?.trim() || null,
+              source: input.source.trim(),
+            },
+          });
+          if (
+            await tx.jobApplication.findUnique({
+              where: {
+                organizationId_jobOpeningId_candidateId: {
+                  organizationId: auth.organizationId,
+                  jobOpeningId: openJob.id,
+                  candidateId: candidate.id,
+                },
+              },
+            })
+          )
+            throw new ConflictException('This candidate already has an application for the job');
+          const application = await tx.jobApplication.create({
+            data: {
+              organizationId: auth.organizationId,
+              jobOpeningId: openJob.id,
+              candidateId: candidate.id,
+              note: input.note?.trim() || null,
+            },
+            include: { candidate: true, jobOpening: true },
+          });
+          await tx.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'JOB_APPLICATION_CREATED',
+              resourceType: 'JobApplication',
+              resourceId: application.id,
+              metadata: { candidateId: candidate.id, jobOpeningId: openJob.id },
+            },
+          });
+          return application;
         },
-      })
-    )
-      throw new ConflictException('This candidate already has an application for the job');
-    const application = await this.prisma.jobApplication.create({
-      data: {
-        organizationId: auth.organizationId,
-        jobOpeningId: job.id,
-        candidateId: candidate.id,
-        note: input.note?.trim() || null,
-      },
-      include: { candidate: true, jobOpening: true },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        action: 'JOB_APPLICATION_CREATED',
-        resourceType: 'JobApplication',
-        resourceId: application.id,
-        metadata: { candidateId: candidate.id, jobOpeningId: job.id },
-      },
-    });
-    return application;
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => {
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code: unknown }).code)
+            : undefined;
+        if (code === 'P2034') throw new ConflictException('The job opening changed while adding the application');
+        throw error;
+      });
   }
   async updateStage(auth: AuthContext, id: string, input: UpdateApplicationStageDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
     const application = await this.prisma.jobApplication.findFirst({
       where: { id, organizationId: auth.organizationId },
+      include: { jobOpening: { select: { status: true } } },
     });
     if (!application) throw new NotFoundException('Application not found');
     const transitions: Record<string, string[]> = {
@@ -377,6 +412,8 @@ export class RecruitmentService {
           ? 'Use candidate conversion to complete a hire'
           : `An application cannot move from ${application.stage} to ${input.stage}`,
       );
+    if (input.stage !== 'REJECTED' && application.jobOpening.status !== 'OPEN')
+      throw new ConflictException('Only rejection is available after a job opening closes');
     const updated = await this.prisma.jobApplication.update({
       where: { id },
       data: { stage: input.stage, note: input.note?.trim() || application.note },
@@ -405,6 +442,14 @@ export class RecruitmentService {
       throw new ConflictException('This candidate is already connected to an employee record');
     if (application.stage !== 'OFFER')
       throw new BadRequestException('Move the candidate to offer before creating an employee record');
+    if (application.jobOpening.status !== 'OPEN')
+      throw new ConflictException('The candidate cannot be hired into a job that is not open');
+    if (
+      application.jobOpening.departmentId &&
+      input.departmentId &&
+      input.departmentId !== application.jobOpening.departmentId
+    )
+      throw new BadRequestException('Employee department must match the approved job opening');
     const departmentId = input.departmentId || application.jobOpening.departmentId;
     if (!departmentId) throw new BadRequestException('Select a department for the new employee');
     const [department, manager, existingUser, existingNumber, organization, template, leavePolicies] =
@@ -456,114 +501,171 @@ export class RecruitmentService {
     const taskDefinitions = template?.tasks.length
       ? template.tasks
       : fallback.map((title, index) => ({ title, description: null, offsetDays: 0, sortOrder: index + 1 }));
-    const result = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: { organizationId: auth.organizationId, email: application.candidate.email, status: 'INVITED' },
-      });
-      const employee = await tx.employee.create({
-        data: {
-          organizationId: auth.organizationId,
-          userId: user.id,
-          employeeNumber: input.employeeNumber.trim(),
-          firstName: application.candidate.firstName,
-          lastName: application.candidate.lastName,
-          workEmail: application.candidate.email,
-          jobTitle: input.jobTitle?.trim() || application.jobOpening.title,
-          departmentId,
-          managerId: input.managerId || null,
-          status: 'PREBOARDING',
-          joinedAt: startDate,
-        },
-        include: { department: { select: { name: true } }, team: { select: { name: true } } },
-      });
-      await tx.employeeWorkforceFact.create({
-        data: workforceFactData({
-          employee,
-          eventType: 'EMPLOYMENT_START',
-          effectiveAt: startDate,
-          source: 'RECRUITMENT_CONVERSION',
-          sourceKey: `employee:${employee.id}:start`,
-          recordedByUserId: auth.userId,
-        }),
-      });
-      await tx.roleAssignment.create({
-        data: { organizationId: auth.organizationId, userId: user.id, role: 'EMPLOYEE', scope: 'SELF' },
-      });
-      const invitation = await tx.invitation.create({
-        data: {
-          organizationId: auth.organizationId,
-          email: user.email,
-          tokenHash,
-          role: 'EMPLOYEE',
-          scope: 'SELF',
-          expiresAt: new Date(Date.now() + 72 * 3_600_000),
-        },
-      });
-      const plan = await tx.lifecyclePlan.create({
-        data: {
-          organizationId: auth.organizationId,
-          employeeId: employee.id,
-          templateId: template?.id,
-          type: 'ONBOARDING',
-          status: 'IN_PROGRESS',
-          targetDate: startDate,
-          tasks: {
-            create: taskDefinitions.map((task) => {
-              const dueAt = new Date(startDate);
-              dueAt.setUTCDate(dueAt.getUTCDate() + task.offsetDays);
-              return {
-                organizationId: auth.organizationId,
-                title: task.title,
-                description: task.description,
-                dueAt,
-                assigneeUserId: auth.userId,
-              };
+    const result = await this.prisma
+      .$transaction(
+        async (tx) => {
+          await this.assertEmployeeSeatAvailable(tx, auth.organizationId);
+          const hiredCount = await tx.jobApplication.count({
+            where: { jobOpeningId: application.jobOpening.id, stage: 'HIRED' },
+          });
+          if (hiredCount >= application.jobOpening.headcount)
+            throw new ConflictException('The job opening has already reached its approved headcount');
+          const user = await tx.user.create({
+            data: { organizationId: auth.organizationId, email: application.candidate.email, status: 'INVITED' },
+          });
+          const employee = await tx.employee.create({
+            data: {
+              organizationId: auth.organizationId,
+              userId: user.id,
+              employeeNumber: input.employeeNumber.trim(),
+              firstName: application.candidate.firstName,
+              lastName: application.candidate.lastName,
+              workEmail: application.candidate.email,
+              jobTitle: input.jobTitle?.trim() || application.jobOpening.title,
+              departmentId,
+              managerId: input.managerId || null,
+              status: 'PREBOARDING',
+              joinedAt: startDate,
+            },
+            include: { department: { select: { name: true } }, team: { select: { name: true } } },
+          });
+          await tx.employeeWorkforceFact.create({
+            data: workforceFactData({
+              employee,
+              eventType: 'EMPLOYMENT_START',
+              effectiveAt: startDate,
+              source: 'RECRUITMENT_CONVERSION',
+              sourceKey: `employee:${employee.id}:start`,
+              recordedByUserId: auth.userId,
             }),
-          },
+          });
+          await tx.roleAssignment.create({
+            data: { organizationId: auth.organizationId, userId: user.id, role: 'EMPLOYEE', scope: 'SELF' },
+          });
+          const invitation = await tx.invitation.create({
+            data: {
+              organizationId: auth.organizationId,
+              email: user.email,
+              tokenHash,
+              role: 'EMPLOYEE',
+              scope: 'SELF',
+              expiresAt: new Date(Date.now() + 72 * 3_600_000),
+            },
+          });
+          const plan = await tx.lifecyclePlan.create({
+            data: {
+              organizationId: auth.organizationId,
+              employeeId: employee.id,
+              templateId: template?.id,
+              type: 'ONBOARDING',
+              status: 'IN_PROGRESS',
+              targetDate: startDate,
+              tasks: {
+                create: taskDefinitions.map((task) => {
+                  const dueAt = new Date(startDate);
+                  dueAt.setUTCDate(dueAt.getUTCDate() + task.offsetDays);
+                  return {
+                    organizationId: auth.organizationId,
+                    title: task.title,
+                    description: task.description,
+                    dueAt,
+                    assigneeUserId: auth.userId,
+                  };
+                }),
+              },
+            },
+          });
+          if (leavePolicies.length)
+            await tx.leaveBalance.createMany({
+              data: leavePolicies.map((policy) => ({
+                organizationId: auth.organizationId,
+                employeeId: employee.id,
+                policyId: policy.id,
+                year: startDate.getUTCFullYear(),
+                entitled: policy.annualDays,
+              })),
+            });
+          await tx.jobApplication.update({
+            where: { id },
+            data: { stage: 'HIRED', employeeId: employee.id, convertedAt: new Date() },
+          });
+          const openingFilled = hiredCount + 1 >= application.jobOpening.headcount;
+          if (openingFilled) {
+            await tx.jobOpening.update({ where: { id: application.jobOpening.id }, data: { status: 'CLOSED' } });
+            if (application.jobOpening.recruitmentDemandId)
+              await tx.recruitmentDemand.update({
+                where: { id: application.jobOpening.recruitmentDemandId },
+                data: { status: 'FULFILLED' },
+              });
+          }
+          await tx.emailOutbox.create({
+            data: {
+              organizationId: auth.organizationId,
+              recipient: user.email,
+              template: 'EMPLOYEE_ACTIVATION',
+              subject: `Welcome to ${organization?.name ?? auth.organizationSlug} — activate your CitiSphere account`,
+              payload: {
+                firstName: employee.firstName,
+                organizationName: organization?.name ?? auth.organizationSlug,
+                organizationSlug: auth.organizationSlug,
+                invitationId: invitation.id,
+                activationUrl,
+                expiresInHours: 72,
+              },
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'CANDIDATE_CONVERTED_TO_EMPLOYEE',
+              resourceType: 'JobApplication',
+              resourceId: id,
+              metadata: { employeeId: employee.id, planId: plan.id, templateId: template?.id ?? null },
+            },
+          });
+          if (openingFilled) {
+            await tx.auditLog.create({
+              data: {
+                organizationId: auth.organizationId,
+                actorUserId: auth.userId,
+                action: 'JOB_OPENING_FILLED',
+                resourceType: 'JobOpening',
+                resourceId: application.jobOpening.id,
+                metadata: {
+                  hiredCount: hiredCount + 1,
+                  approvedHeadcount: application.jobOpening.headcount,
+                  recruitmentDemandId: application.jobOpening.recruitmentDemandId,
+                },
+              },
+            });
+            if (application.jobOpening.recruitmentDemandId)
+              await tx.auditLog.create({
+                data: {
+                  organizationId: auth.organizationId,
+                  actorUserId: auth.userId,
+                  action: 'RECRUITMENT_DEMAND_FULFILLED',
+                  resourceType: 'RecruitmentDemand',
+                  resourceId: application.jobOpening.recruitmentDemandId,
+                  metadata: { jobOpeningId: application.jobOpening.id },
+                },
+              });
+          }
+          return { employee, invitation, plan };
         },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => {
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as { code: unknown }).code)
+            : undefined;
+        if (code === 'P2034')
+          throw new ConflictException(
+            'Employee or job opening capacity changed while completing this hire. Try again.',
+          );
+        throw error;
       });
-      if (leavePolicies.length)
-        await tx.leaveBalance.createMany({
-          data: leavePolicies.map((policy) => ({
-            organizationId: auth.organizationId,
-            employeeId: employee.id,
-            policyId: policy.id,
-            year: startDate.getUTCFullYear(),
-            entitled: policy.annualDays,
-          })),
-        });
-      await tx.jobApplication.update({
-        where: { id },
-        data: { stage: 'HIRED', employeeId: employee.id, convertedAt: new Date() },
-      });
-      await tx.emailOutbox.create({
-        data: {
-          organizationId: auth.organizationId,
-          recipient: user.email,
-          template: 'EMPLOYEE_ACTIVATION',
-          subject: `Welcome to ${organization?.name ?? auth.organizationSlug} — activate your CitiSphere account`,
-          payload: {
-            firstName: employee.firstName,
-            organizationName: organization?.name ?? auth.organizationSlug,
-            organizationSlug: auth.organizationSlug,
-            invitationId: invitation.id,
-            activationUrl,
-            expiresInHours: 72,
-          },
-        },
-      });
-      await tx.auditLog.create({
-        data: {
-          organizationId: auth.organizationId,
-          actorUserId: auth.userId,
-          action: 'CANDIDATE_CONVERTED_TO_EMPLOYEE',
-          resourceType: 'JobApplication',
-          resourceId: id,
-          metadata: { employeeId: employee.id, planId: plan.id, templateId: template?.id ?? null },
-        },
-      });
-      return { employee, invitation, plan };
-    });
     return {
       ...result,
       activationUrl: process.env.NODE_ENV === 'production' ? undefined : activationUrl,

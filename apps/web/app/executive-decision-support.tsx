@@ -62,6 +62,7 @@ type RecruitmentDemand = {
   requiredHeadcount: number;
   status: string;
   createdAt: string;
+  jobOpening: { title: string; status: string } | null;
 };
 type Plan = {
   id: string;
@@ -185,13 +186,15 @@ export function ExecutiveDecisionSupport({
           <p>
             Follow persisted workforce evidence through governed scenarios, plans, and HR-controlled recruitment demand.
           </p>
-        </div>
-        <div className="role-overview-scope" aria-label={`Viewing ${resolvedScope}`}>
-          <small>Viewing</small>
-          <b>{resolvedScope === 'Whole organization' ? 'Entire organization' : resolvedScope}</b>
-          <button aria-label="Refresh executive decision support" onClick={() => void load()}>
-            <RefreshCw size={15} />
-          </button>
+          <div className="executive-scope-context" aria-label={`Viewing ${resolvedScope}`}>
+            <span>
+              <small>Authorized scope</small>
+              <b>{resolvedScope === 'Whole organization' ? 'Entire organization' : resolvedScope}</b>
+            </span>
+            <button aria-label="Refresh executive decision support" onClick={() => void load()}>
+              <RefreshCw size={15} />
+            </button>
+          </div>
         </div>
       </section>
 
@@ -349,10 +352,8 @@ export function ExecutiveDecisionSupport({
         <div>
           {data.scenarios.slice(0, 5).map((scenario) => {
             const linkedPlan = data.plans.find((plan) => plan.selectedScenarioId === scenario.id);
-            const linkedDemand =
-              linkedPlan?.recruitmentDemand ??
-              data.demands.find((demand) => demand.workforcePlanId === linkedPlan?.id) ??
-              null;
+            const detailedDemand = data.demands.find((demand) => demand.workforcePlanId === linkedPlan?.id);
+            const linkedDemand = detailedDemand ?? linkedPlan?.recruitmentDemand ?? null;
             return (
               <article key={scenario.id}>
                 <section>
@@ -400,15 +401,17 @@ export function ExecutiveDecisionSupport({
                     <b>{linkedDemand ? `${linkedDemand.requiredHeadcount} required` : 'No linked demand'}</b>
                     <p>
                       {linkedDemand
-                        ? `HR linked ${new Date(linkedDemand.createdAt).toLocaleString()}`
+                        ? detailedDemand?.jobOpening
+                          ? `Job opening: ${detailedDemand.jobOpening.title} · ${detailedDemand.jobOpening.status.replaceAll('_', ' ').toLowerCase()}`
+                          : `HR linked ${new Date(linkedDemand.createdAt).toLocaleString()}`
                         : linkedPlan?.status === 'APPROVED' && linkedPlan.workforceGap > 0
                           ? 'Approved positive gap awaits HR action.'
                           : 'Requires an approved positive workforce gap.'}
                     </p>
                   </div>
-                  {linkedPlan && (
-                    <button onClick={() => onOpenRecord('Workforce Plans', linkedPlan.id)}>
-                      View link <ArrowRight size={14} />
+                  {linkedDemand && (
+                    <button onClick={() => onOpen('Recruitment Demand')}>
+                      Open demand <ArrowRight size={14} />
                     </button>
                   )}
                 </section>

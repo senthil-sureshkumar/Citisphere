@@ -1,10 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async organizationWorkDate(organizationId: string, instant = new Date()) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    if (!organization) throw new BadRequestException('Organization not found');
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: organization.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(instant);
+      const part = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(parts.find((datePart) => datePart.type === type)?.value);
+      return new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
+    } catch {
+      throw new BadRequestException('The organization timezone is not configured correctly');
+    }
+  }
 
   async workItems(auth: AuthContext) {
     const isHr = auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
@@ -181,9 +202,8 @@ export class DashboardService {
       : scopedDepartmentId
         ? { organizationId: auth.organizationId, employee: { departmentId: scopedDepartmentId } }
         : { organizationId: auth.organizationId, employeeId: auth.employeeId };
-    const today = new Date();
-    const workDate = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-    const year = today.getUTCFullYear();
+    const workDate = await this.organizationWorkDate(auth.organizationId);
+    const year = workDate.getUTCFullYear();
     const [
       people,
       departments,
@@ -269,7 +289,11 @@ export class DashboardService {
         },
       }),
       this.prisma.performanceGoal.aggregate({
-        where: { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'ACTIVE' },
+        where: {
+          organizationId: auth.organizationId,
+          employeeId: auth.employeeId,
+          status: { in: ['NOT_STARTED', 'IN_PROGRESS', 'AT_RISK'] },
+        },
         _avg: { progress: true },
         _count: { _all: true },
       }),

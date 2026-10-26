@@ -25,11 +25,17 @@ describe('WorkforcePlansService', () => {
   }
 
   function prismaMock() {
+    let transitionData: Record<string, unknown> = {};
     const workforcePlan = {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'plan-a', ...data })),
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
+      findUniqueOrThrow: jest.fn(async () => ({ id: 'plan-a', ...transitionData })),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({ id: 'plan-a', ...data })),
+      updateMany: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        transitionData = data;
+        return { count: 1 };
+      }),
     };
     const auditLog = { create: jest.fn().mockResolvedValue({}), findMany: jest.fn().mockResolvedValue([]) };
     return {
@@ -128,6 +134,40 @@ describe('WorkforcePlansService', () => {
     expect(prisma.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ action: 'WORKFORCE_PLAN_CREATED' }) }),
     );
+  });
+
+  it('does not allow organization HR to approve or reject submitted plans', async () => {
+    const prisma = prismaMock();
+    const service = new WorkforcePlansService(prisma as never, historyMock() as never);
+    const hrAuth = {
+      ...organizationAuth,
+      roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }],
+    };
+
+    await expect(service.approve(hrAuth as never, 'plan-a', 'Bypass')).rejects.toThrow(
+      'No supported organizational scope is assigned',
+    );
+    await expect(service.reject(hrAuth as never, 'plan-a', 'Bypass')).rejects.toThrow(
+      'No supported organizational scope is assigned',
+    );
+    expect(prisma.workforcePlan.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects a competing decision after another request consumes the submitted state', async () => {
+    const prisma = prismaMock();
+    const service = new WorkforcePlansService(prisma as never, historyMock() as never);
+    prisma.workforcePlan.findFirst.mockResolvedValue({
+      id: 'plan-a',
+      organizationId: 'org-a',
+      status: 'SUBMITTED',
+      approvalState: 'PENDING',
+    });
+    prisma.workforcePlan.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(service.approve(organizationAuth as never, 'plan-a', 'Approve')).rejects.toThrow(
+      'Only SUBMITTED plans can move to APPROVED',
+    );
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('converts the latest READY scenario using its persisted baseline, target, and department allocation', async () => {
@@ -260,6 +300,12 @@ describe('WorkforcePlansService', () => {
     });
     expect(prisma.auditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ action: 'WORKFORCE_PLAN_APPROVED' }) }),
+    );
+    expect(prisma.workforcePlan.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: 'plan-a', organizationId: 'org-a', status: 'SUBMITTED' },
+        data: expect.objectContaining({ status: 'APPROVED', approvalState: 'APPROVED' }),
+      }),
     );
   });
 

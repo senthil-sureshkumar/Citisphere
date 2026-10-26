@@ -9,6 +9,7 @@ import {
   UpdateEmployeeContactDto,
   UpdateEmployeeDto,
   UpdateEmployeeStatutoryDto,
+  UpdateUserAccessDto,
 } from './people.dto';
 import { PeopleService } from './people.service';
 
@@ -67,6 +68,16 @@ export class InvitationsController {
   }
   @Roles(RoleCode.HR) @Post('import') import(@Req() request: Request, @Body() input: ImportInvitationsDto) {
     return this.people.importInvitations(request.auth!, input.csv);
+  }
+  @Roles(RoleCode.HR) @Get('users/access') access(@Req() request: Request) {
+    return this.people.listUserAccess(request.auth!);
+  }
+  @Roles(RoleCode.HR) @Put('users/:userId/access') updateAccess(
+    @Req() request: Request,
+    @Param('userId') userId: string,
+    @Body() input: UpdateUserAccessDto,
+  ) {
+    return this.people.updateUserAccess(request.auth!, userId, input);
   }
   @Roles(RoleCode.HR) @Post(':id/resend') resend(@Req() request: Request, @Param('id') id: string) {
     return this.people.resendInvitation(request.auth!, id);

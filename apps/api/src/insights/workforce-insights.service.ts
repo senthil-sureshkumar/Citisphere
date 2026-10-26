@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { resolveOrganizationalAccess } from '../auth/organization-scope';
 import type { AuthContext } from '../auth/auth.types';
 import { WorkforceInsightSeverity, WorkforceInsightType } from '../generated/prisma/enums';
@@ -28,11 +28,76 @@ export class WorkforceInsightsService {
     return value.toISOString().slice(0, 10);
   }
 
+  private async organizationWorkDate(organizationId: string, instant = new Date()) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { timezone: true },
+    });
+    if (!organization) throw new BadRequestException('Organization not found');
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: organization.timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(instant);
+      const part = (type: Intl.DateTimeFormatPartTypes) =>
+        Number(parts.find((datePart) => datePart.type === type)?.value);
+      return {
+        date: new Date(Date.UTC(part('year'), part('month') - 1, part('day'))),
+        timezone: organization.timezone,
+      };
+    } catch {
+      throw new BadRequestException('The organization timezone is not configured correctly');
+    }
+  }
+
   private daysBefore(value: Date, days: number) {
     const result = new Date(value);
     result.setUTCDate(result.getUTCDate() - days);
     result.setUTCHours(0, 0, 0, 0);
     return result;
+  }
+
+  private instantAtOrganizationBoundary(date: Date, timezone: string, endOfDay = false) {
+    const hour = endOfDay ? 23 : 0;
+    const minute = endOfDay ? 59 : 0;
+    const second = endOfDay ? 59 : 0;
+    const wanted = Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      hour,
+      minute,
+      second,
+      endOfDay ? 999 : 0,
+    );
+    let timestamp = wanted;
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const parts = formatter.formatToParts(new Date(timestamp));
+      const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((item) => item.type === type)?.value);
+      const rendered = Date.UTC(
+        part('year'),
+        part('month') - 1,
+        part('day'),
+        part('hour'),
+        part('minute'),
+        part('second'),
+        endOfDay ? 999 : 0,
+      );
+      timestamp += wanted - rendered;
+    }
+    return new Date(timestamp);
   }
 
   private average(values: number[]) {
@@ -42,12 +107,18 @@ export class WorkforceInsightsService {
   async evaluateAndList(auth: AuthContext) {
     const access = resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
     const now = new Date();
-    const through = new Date(now);
+    const organizationContext = await this.organizationWorkDate(access.organizationId, now);
+    const organizationToday = organizationContext.date;
+    const through = new Date(organizationToday);
     through.setUTCHours(23, 59, 59, 999);
-    const sixtyDaysAgo = this.daysBefore(now, 59);
-    const currentPeriodStart = this.daysBefore(now, 29);
-    const reviewWindowStart = this.daysBefore(now, 89);
-    const range = { from: this.dateKey(sixtyDaysAgo), to: this.dateKey(now) };
+    const sixtyDaysAgo = this.daysBefore(organizationToday, 59);
+    const currentPeriodStart = this.daysBefore(organizationToday, 29);
+    const reviewWindowStart = this.daysBefore(organizationToday, 89);
+    const range = { from: this.dateKey(sixtyDaysAgo), to: this.dateKey(organizationToday) };
+    const insightInstantRange = {
+      gte: this.instantAtOrganizationBoundary(sixtyDaysAgo, organizationContext.timezone),
+      lte: this.instantAtOrganizationBoundary(organizationToday, organizationContext.timezone, true),
+    };
     const departmentId = access.kind === 'DEPARTMENT' ? access.departmentId : null;
     const employeeWhere = {
       organizationId: access.organizationId,
@@ -71,6 +142,8 @@ export class WorkforceInsightsService {
       this.prisma.engagementPulse.findMany({
         where: {
           organizationId: access.organizationId,
+          status: 'CLOSED',
+          closesAt: insightInstantRange,
           responses: { some: departmentId ? { departmentId } : {} },
         },
         select: {
@@ -231,7 +304,7 @@ export class WorkforceInsightsService {
         explanation: `${completedReviews} of ${reviews.length} reviews due in the last 90 days are complete (${completionRate}%). The rule opens when at least 3 reviews are due and completion is below 70%.`,
         evidence: {
           rule: 'At least 3 reviews were due in the last 90 days and fewer than 70% are complete.',
-          window: { from: this.dateKey(reviewWindowStart), to: this.dateKey(now) },
+          window: { from: this.dateKey(reviewWindowStart), to: this.dateKey(organizationToday) },
           metrics: {
             reviewsDue: reviews.length,
             reviewsCompleted: completedReviews,
@@ -250,7 +323,7 @@ export class WorkforceInsightsService {
         explanation: `${uncoveredOpenings.length} open role${uncoveredOpenings.length === 1 ? '' : 's'} currently ${uncoveredOpenings.length === 1 ? 'has' : 'have'} no active candidates. This is a pipeline coverage indicator, not a hiring recommendation.`,
         evidence: {
           rule: 'An open job has no applications outside the HIRED or REJECTED stages.',
-          window: { from: this.dateKey(now), to: this.dateKey(now) },
+          window: { from: this.dateKey(organizationToday), to: this.dateKey(organizationToday) },
           metrics: { openRoles: openings.length, openRolesWithoutActiveCandidates: uncoveredOpenings.length },
           references: uncoveredOpenings.map((opening) => ({ type: 'JobOpening', id: opening.id })),
         },
@@ -262,6 +335,16 @@ export class WorkforceInsightsService {
     await this.prisma.$transaction(async (transaction) => {
       for (const candidate of candidates) {
         const fingerprint = `${access.organizationId}:${scopeKey}:${candidate.type}`;
+        const previousEpisode = await transaction.workforceInsight.findUnique({
+          where: { fingerprint },
+          select: { id: true, status: true },
+        });
+        if (previousEpisode?.status === 'RESOLVED') {
+          await transaction.workforceInsight.update({
+            where: { id: previousEpisode.id },
+            data: { fingerprint: `${fingerprint}:resolved:${previousEpisode.id}` },
+          });
+        }
         await transaction.workforceInsight.upsert({
           where: { fingerprint },
           create: {
@@ -285,7 +368,7 @@ export class WorkforceInsightsService {
           },
         });
       }
-      await transaction.workforceInsight.updateMany({
+      const staleInsights = await transaction.workforceInsight.findMany({
         where: {
           organizationId: access.organizationId,
           departmentId,
@@ -293,8 +376,18 @@ export class WorkforceInsightsService {
           status: 'OPEN',
           ...(activeFingerprints.length ? { fingerprint: { notIn: activeFingerprints } } : {}),
         },
-        data: { status: 'RESOLVED', resolvedAt: now },
+        select: { id: true, fingerprint: true },
       });
+      for (const staleInsight of staleInsights) {
+        await transaction.workforceInsight.update({
+          where: { id: staleInsight.id },
+          data: {
+            status: 'RESOLVED',
+            resolvedAt: now,
+            fingerprint: `${staleInsight.fingerprint}:resolved:${staleInsight.id}`,
+          },
+        });
+      }
     });
 
     const rows = await this.prisma.workforceInsight.findMany({

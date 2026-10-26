@@ -34,6 +34,10 @@ export class WorkforcePlansService {
     return resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
   }
 
+  private decisionAccess(auth: AuthContext) {
+    return resolveOrganizationalAccess(auth, ['EXECUTIVE']);
+  }
+
   private scopeWhere(access: OrganizationalAccess) {
     return {
       organizationId: access.organizationId,
@@ -447,14 +451,18 @@ export class WorkforcePlansService {
     action: string,
     reason?: string,
   ) {
-    const access = this.access(auth);
+    const decision = status === WorkforcePlanStatus.APPROVED || status === WorkforcePlanStatus.REJECTED;
+    const access = decision ? this.decisionAccess(auth) : this.access(auth);
     const current = await this.scopedPlan(access, id);
     if (current.status !== expectedStatus)
       throw new ConflictException(`Only ${expectedStatus} plans can move to ${status}`);
-    const decision = status === WorkforcePlanStatus.APPROVED || status === WorkforcePlanStatus.REJECTED;
     return this.prisma.$transaction(async (transaction) => {
-      const plan = await transaction.workforcePlan.update({
-        where: { id: current.id },
+      const transitioned = await transaction.workforcePlan.updateMany({
+        where: {
+          id: current.id,
+          organizationId: access.organizationId,
+          status: expectedStatus,
+        },
         data: {
           status,
           approvalState,
@@ -463,6 +471,8 @@ export class WorkforcePlansService {
           decisionReason: decision ? reason?.trim() || null : null,
         },
       });
+      if (transitioned.count !== 1) throw new ConflictException(`Only ${expectedStatus} plans can move to ${status}`);
+      const plan = await transaction.workforcePlan.findUniqueOrThrow({ where: { id: current.id } });
       await transaction.auditLog.create({
         data: {
           organizationId: access.organizationId,

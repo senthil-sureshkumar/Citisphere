@@ -90,7 +90,7 @@ function ReportDataset({
 }) {
   return (
     <article className="report-dataset">
-      <header>
+      <header className="report-dataset-heading">
         <span>
           <FileText size={18} />
         </span>
@@ -123,7 +123,15 @@ function ReportDataset({
   );
 }
 
-export function ReportCenter({ data, history }: { data: ReportSummary; history: ReportHistory | null }) {
+export function ReportCenter({
+  data,
+  history,
+  audience = 'HR',
+}: {
+  data: ReportSummary;
+  history: ReportHistory | null;
+  audience?: 'HR' | 'EXECUTIVE';
+}) {
   const [plans, setPlans] = useState<WorkforcePlan[] | null>(null);
   const [planningError, setPlanningError] = useState('');
 
@@ -152,12 +160,16 @@ export function ReportCenter({ data, history }: { data: ReportSummary; history: 
   const submittedPlans = plans?.filter((plan) => plan.status === 'SUBMITTED').length ?? 0;
   const approvedPlans = plans?.filter((plan) => plan.status === 'APPROVED').length ?? 0;
   const linkedDemand = plans?.filter((plan) => plan.recruitmentDemand).length ?? 0;
+  const requiredHeadcount = sum(
+    (plans ?? []).flatMap((plan) => (plan.recruitmentDemand ? [plan.recruitmentDemand] : [])),
+    (demand) => demand.requiredHeadcount,
+  );
   const positiveGap = sum(plans ?? [], (plan) => Math.max(0, plan.workforceGap));
   const workforceCsv = apiFileUrl(`/insights/report.csv?from=${data.range.from}&to=${data.range.to}`);
 
   return (
     <section className="report-center" aria-label="Scoped report datasets">
-      <header>
+      <header className="report-center-heading">
         <div>
           <p className="panel-kicker">Report center</p>
           <h3>Governed reports from live records</h3>
@@ -269,24 +281,44 @@ export function ReportCenter({ data, history }: { data: ReportSummary; history: 
           </div>
         </ReportDataset>
 
-        <ReportDataset
-          title="Recruitment"
-          description="Current approved openings and active candidate pipeline."
-          scope={data.scope}
-          source="JobOpening and JobApplication records"
-          period="Current snapshot"
-          hasRecords={data.metrics.openRoles > 0 || data.metrics.activeCandidates > 0}
-          emptyLabel="No open roles or active candidates exist in scope"
-        >
-          <div className="report-measures">
-            <span>
-              <b>{data.metrics.openRoles}</b> open roles
-            </span>
-            <span>
-              <b>{data.metrics.activeCandidates}</b> active candidates
-            </span>
-          </div>
-        </ReportDataset>
+        {audience === 'EXECUTIVE' ? (
+          <ReportDataset
+            title="Departments"
+            description="Current workforce distribution across departments in the authorized executive scope."
+            scope={data.scope}
+            source="Department and Employee records"
+            period="Current snapshot"
+            hasRecords={data.departments.length > 0}
+            emptyLabel="No department records exist in the authorized scope"
+          >
+            <div className="report-measures">
+              {data.departments.slice(0, 6).map((department) => (
+                <span key={department.id ?? department.name}>
+                  <b>{department.count}</b> {department.name}
+                </span>
+              ))}
+            </div>
+          </ReportDataset>
+        ) : (
+          <ReportDataset
+            title="Recruitment"
+            description="Current approved openings and active candidate pipeline."
+            scope={data.scope}
+            source="JobOpening and JobApplication records"
+            period="Current snapshot"
+            hasRecords={data.metrics.openRoles > 0 || data.metrics.activeCandidates > 0}
+            emptyLabel="No open roles or active candidates exist in scope"
+          >
+            <div className="report-measures">
+              <span>
+                <b>{data.metrics.openRoles}</b> open roles
+              </span>
+              <span>
+                <b>{data.metrics.activeCandidates}</b> active candidates
+              </span>
+            </div>
+          </ReportDataset>
+        )}
 
         <ReportDataset
           title="Performance"
@@ -337,24 +369,26 @@ export function ReportCenter({ data, history }: { data: ReportSummary; history: 
           </div>
         </ReportDataset>
 
-        <ReportDataset
-          title="Payroll"
-          description="Aggregate approved or paid payroll coverage without employee-level pay details."
-          scope={data.scope}
-          source="Approved and paid PayrollItem records"
-          period="Current recorded payroll scope"
-          hasRecords={data.metrics.payrollRecords > 0}
-          emptyLabel="No approved or paid payroll records exist in scope"
-        >
-          <div className="report-measures">
-            <span>
-              <b>{data.metrics.payrollRecords}</b> payroll records
-            </span>
-            <span>
-              <b>{data.metrics.payrollNet.toLocaleString()}</b> recorded net pay
-            </span>
-          </div>
-        </ReportDataset>
+        {audience === 'HR' && (
+          <ReportDataset
+            title="Payroll"
+            description="Aggregate approved or paid payroll coverage without employee-level pay details."
+            scope={data.scope}
+            source="Approved and paid PayrollItem records"
+            period="Current recorded payroll scope"
+            hasRecords={data.metrics.payrollRecords > 0}
+            emptyLabel="No approved or paid payroll records exist in scope"
+          >
+            <div className="report-measures">
+              <span>
+                <b>{data.metrics.payrollRecords}</b> payroll records
+              </span>
+              <span>
+                <b>{data.metrics.payrollNet.toLocaleString()}</b> recorded net pay
+              </span>
+            </div>
+          </ReportDataset>
+        )}
 
         <ReportDataset
           title="Workforce Planning"
@@ -387,6 +421,33 @@ export function ReportCenter({ data, history }: { data: ReportSummary; history: 
             </div>
           )}
         </ReportDataset>
+        {audience === 'EXECUTIVE' && (
+          <ReportDataset
+            title="Recruitment Demand"
+            description="Approved workforce gaps that produced governed recruitment demand."
+            scope={data.scope}
+            source="WorkforcePlan and RecruitmentDemand records"
+            period="Current persisted plans"
+            hasRecords={plans === null || linkedDemand > 0}
+            emptyLabel="No recruitment demand is linked in the authorized scope"
+          >
+            {plans === null ? (
+              <WorkflowLoading label="Loading recruitment demand" />
+            ) : (
+              <div className="report-measures">
+                <span>
+                  <b>{linkedDemand}</b> linked demands
+                </span>
+                <span>
+                  <b>{requiredHeadcount}</b> required headcount
+                </span>
+                <span>
+                  <b>{approvedPlans}</b> approved plans
+                </span>
+              </div>
+            )}
+          </ReportDataset>
+        )}
       </div>
       {planningError && <WorkflowNotice text={planningError} />}
     </section>

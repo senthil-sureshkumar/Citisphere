@@ -24,11 +24,13 @@ describe('WorkforceInsightsService', () => {
 
   function prismaMock() {
     const workforceInsight = {
+      findUnique: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockResolvedValue({}),
-      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      update: jest.fn().mockResolvedValue({}),
       findMany: jest.fn().mockResolvedValue([]),
     };
     return {
+      organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'UTC' }) },
       employee: { findMany: jest.fn().mockResolvedValue([{ id: 'employee-a' }]) },
       leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
       engagementPulse: { findMany: jest.fn().mockResolvedValue([]) },
@@ -80,6 +82,15 @@ describe('WorkforceInsightsService', () => {
     });
     expect(prisma.jobOpening.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { organizationId: 'org-a', status: 'OPEN', departmentId: 'department-a' } }),
+    );
+    expect(prisma.engagementPulse.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          organizationId: 'org-a',
+          status: 'CLOSED',
+          closesAt: { gte: new Date('2026-08-04T00:00:00.000Z'), lte: new Date('2026-10-02T23:59:59.999Z') },
+        }),
+      }),
     );
     expect(prisma.workforceInsight.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -237,17 +248,67 @@ describe('WorkforceInsightsService', () => {
   it('resolves open insights in the evaluated scope when their rule no longer matches', async () => {
     const prisma = prismaMock();
     const history = historyMock();
+    prisma.workforceInsight.findMany
+      .mockResolvedValueOnce([{ id: 'insight-a', fingerprint: 'org-a:organization:HEADCOUNT_DECLINE' }])
+      .mockResolvedValueOnce([]);
 
     await new WorkforceInsightsService(prisma as never, history as never).evaluateAndList(organizationAuth as never);
 
-    expect(prisma.workforceInsight.updateMany).toHaveBeenCalledWith({
-      where: {
-        organizationId: 'org-a',
-        departmentId: null,
-        teamId: null,
-        status: 'OPEN',
+    expect(prisma.workforceInsight.update).toHaveBeenCalledWith({
+      where: { id: 'insight-a' },
+      data: {
+        status: 'RESOLVED',
+        resolvedAt: new Date('2026-10-02T12:00:00.000Z'),
+        fingerprint: 'org-a:organization:HEADCOUNT_DECLINE:resolved:insight-a',
       },
-      data: { status: 'RESOLVED', resolvedAt: new Date('2026-10-02T12:00:00.000Z') },
     });
+  });
+
+  it('preserves a resolved episode when the same condition becomes active again', async () => {
+    const prisma = prismaMock();
+    const history = historyMock();
+    prisma.jobOpening.findMany.mockResolvedValue([{ id: 'opening-a', title: 'Platform Engineer', applications: [] }]);
+    prisma.workforceInsight.findUnique.mockResolvedValue({ id: 'resolved-a', status: 'RESOLVED' });
+
+    await new WorkforceInsightsService(prisma as never, history as never).evaluateAndList(organizationAuth as never);
+
+    expect(prisma.workforceInsight.update).toHaveBeenCalledWith({
+      where: { id: 'resolved-a' },
+      data: { fingerprint: 'org-a:organization:HIRING_GAP:resolved:resolved-a' },
+    });
+    expect(prisma.workforceInsight.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { fingerprint: 'org-a:organization:HIRING_GAP' },
+        create: expect.objectContaining({ detectedAt: new Date('2026-10-02T12:00:00.000Z') }),
+      }),
+    );
+  });
+
+  it('uses the organization work date for insight windows', async () => {
+    jest.setSystemTime(new Date('2026-10-02T20:00:00.000Z'));
+    const prisma = prismaMock();
+    const history = historyMock();
+    prisma.organization.findUnique.mockResolvedValue({ timezone: 'Asia/Kolkata' });
+
+    await new WorkforceInsightsService(prisma as never, history as never).evaluateAndList(organizationAuth as never);
+
+    expect(history.headcount).toHaveBeenCalledWith(organizationAuth, { from: '2026-08-05', to: '2026-10-03' });
+    expect(prisma.performanceReview.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          dueDate: { gte: new Date('2026-07-06T00:00:00.000Z'), lte: new Date('2026-10-03T23:59:59.999Z') },
+        }),
+      }),
+    );
+    expect(prisma.engagementPulse.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          closesAt: {
+            gte: new Date('2026-08-04T18:30:00.000Z'),
+            lte: new Date('2026-10-03T18:29:59.999Z'),
+          },
+        }),
+      }),
+    );
   });
 });

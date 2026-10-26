@@ -18,7 +18,9 @@ export class CreateEmployeeDto {
   @IsEmail() workEmail!: string;
   @IsString() @IsNotEmpty() jobTitle!: string;
   @IsString() @IsNotEmpty() departmentId!: string;
+  @IsOptional() @IsString() teamId?: string;
   @IsOptional() @IsString() managerId?: string;
+  @IsOptional() @IsDateString() joinedAt?: string;
   @IsEnum(RoleCode) role: RoleCode = RoleCode.EMPLOYEE;
   @IsEnum(ScopeType) scope: ScopeType = ScopeType.SELF;
 }
@@ -30,8 +32,17 @@ export class CreateInvitationDto {
   @IsString() @IsNotEmpty() @MaxLength(40) employeeNumber!: string;
   @IsString() @IsNotEmpty() @MaxLength(120) jobTitle!: string;
   @IsString() @IsNotEmpty() departmentId!: string;
+  @IsOptional() @IsString() teamId?: string;
+  @IsOptional() @IsString() managerId?: string;
+  @IsOptional() @IsDateString() joinedAt?: string;
   @IsEnum(RoleCode) roleCode: RoleCode = RoleCode.EMPLOYEE;
   @IsEnum(ScopeType) scopeType: ScopeType = ScopeType.SELF;
+}
+
+export class UpdateUserAccessDto {
+  @IsEnum(RoleCode) roleCode!: RoleCode;
+  @IsEnum(ScopeType) scopeType!: ScopeType;
+  @IsOptional() @IsString() departmentId?: string;
 }
 
 export class ImportInvitationsDto {
@@ -52,6 +63,7 @@ export class UpdateEmployeeDto {
 }
 
 export class UpdateEmployeeContactDto {
+  @IsOptional() @IsDateString() dateOfBirth?: string | null;
   @IsOptional() @IsEmail() personalEmail?: string | null;
   @IsOptional() @IsString() @MaxLength(40) phone?: string | null;
   @IsOptional() @IsString() @MaxLength(240) addressLine?: string | null;
