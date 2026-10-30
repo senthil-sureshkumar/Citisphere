@@ -477,7 +477,7 @@ function Marketing({ onLogin }: { onLogin: () => void }) {
                 ))}
               </ul>
               <a
-                className={plan.name === 'Professional' ? 'button' : 'secondary-action'}
+                className="button"
                 href={`mailto:${accessRequestEmail}?subject=${encodeURIComponent(`CitiSphere ${plan.name} access request`)}&body=${encodeURIComponent(`I am interested in the ${plan.name} package with ${billingPeriod.toLowerCase()} billing. Please contact me about a controlled CitiSphere evaluation workspace.`)}`}
               >
                 Request access
@@ -740,7 +740,7 @@ function Login({
           ))}
         </div>
       </section>
-      <section className="login-panel auth-login">
+      <section className="login-panel auth-login standard-login-panel">
         <div>
           <div className="login-panel-mark">
             <span>
