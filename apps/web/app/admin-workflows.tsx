@@ -177,18 +177,19 @@ export function PeopleRecordsPage({ role }: { role: RoleName }) {
   }
   async function createEmployee(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     try {
       setFailed(false);
-      const raw = Object.fromEntries(new FormData(event.currentTarget));
+      const raw = Object.fromEntries(new FormData(form));
       await apiRequest('/people', {
         method: 'POST',
         body: JSON.stringify({ ...raw, managerId: raw.managerId || undefined, role: 'EMPLOYEE', scope: 'SELF' }),
       });
-      setMessage('Employee created. Their secure activation invitation is queued.');
-      setCreating(false);
+      form.reset();
       setCreateDepartmentId('');
-      event.currentTarget.reset();
+      setCreating(false);
       await load();
+      setMessage('Employee created. Their secure activation invitation is queued.');
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : 'Unable to create employee');

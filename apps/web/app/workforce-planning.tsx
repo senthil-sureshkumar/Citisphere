@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
+import { StatusBadge } from './ui-foundation';
 
 type PlanStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ARCHIVED';
 type Plan = {
@@ -43,6 +44,7 @@ type Plan = {
   decisionAt: string | null;
   createdAt: string;
   updatedAt: string;
+  decisionEligibility?: { canApprove: boolean; canReject: boolean; reason: string | null };
   auditHistory?: Array<{
     id: string;
     action: string;
@@ -57,6 +59,42 @@ type Plan = {
     createdAt: string;
     jobOpening: { id: string; title: string; headcount: number; status: string } | null;
   } | null;
+};
+type PlanTrace = {
+  evidence: {
+    baselineDate: string;
+    baselineHeadcount: number;
+    insights: Array<{ id: string; type: string; severity: string; status: string; explanation: string }>;
+    unlinkedReason: string | null;
+  };
+  scenario: { name: string; version: number } | null;
+  decision: { approvalState: string; decidedAt: string | null; reason: string | null; decidedBy: string | null };
+  demand: { status: string; requiredHeadcount: number } | null;
+  opening: { title: string; headcount: number; status: string } | null;
+  hiring: {
+    plannedHires: number;
+    filled: number;
+    reservedByOffers: number;
+    unfilled: number;
+    daysFromDecisionToLastHire: number | null;
+  };
+  outcome: {
+    status: 'NOT_APPROVED' | 'UNVERIFIED' | 'TARGET_MET' | 'GAP_REMAINING' | 'IN_PROGRESS';
+    measuredOn: string;
+    reviewDue: boolean;
+    targetHeadcount: number;
+    baselineHeadcount: number;
+    actualHeadcount: number | null;
+    remainingGap: number | null;
+    explanation: string;
+  };
+};
+const outcomeLabels: Record<PlanTrace['outcome']['status'], string> = {
+  NOT_APPROVED: 'Not approved',
+  UNVERIFIED: 'Cannot be verified',
+  TARGET_MET: 'Target reached',
+  GAP_REMAINING: 'Gap remains after the plan period',
+  IN_PROGRESS: 'In progress',
 };
 type PlanOptions = {
   scope: 'DEPARTMENT' | 'ORGANIZATION';
@@ -85,13 +123,19 @@ const addMonths = (date: string, months: number) => {
 };
 const ownerName = (owner: Plan['owner'] | PlanOptions['owners'][number]) =>
   owner.employee ? `${owner.employee.firstName} ${owner.employee.lastName}` : owner.email;
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+const gapTone = (value: number) => (value > 0 ? 'positive' : value < 0 ? 'negative' : 'neutral');
 
 export function WorkforcePlanningPage({
+  canManagePlans = false,
+  canDecide = false,
   canCreateRecruitmentDemand = false,
   initialPlanId,
   initialScenarioId,
   onOpenDemand,
 }: {
+  canManagePlans?: boolean;
+  canDecide?: boolean;
   canCreateRecruitmentDemand?: boolean;
   initialPlanId?: string;
   initialScenarioId?: string;
@@ -100,13 +144,22 @@ export function WorkforcePlanningPage({
   const [options, setOptions] = useState<PlanOptions | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selected, setSelected] = useState<Plan | null>(null);
+  const [trace, setTrace] = useState<PlanTrace | null>(null);
+  const [traceFailed, setTraceFailed] = useState(false);
   const [departmentId, setDepartmentId] = useState('');
   const [scenarioId, setScenarioId] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
   const selectPlan = useCallback(async (id: string) => {
-    setSelected(await apiGet<Plan>(`/workforce-plans/${id}`));
+    setTraceFailed(false);
+    const [plan, planTrace] = await Promise.all([
+      apiGet<Plan>(`/workforce-plans/${id}`),
+      apiGet<PlanTrace>(`/workforce-plans/${id}/trace`).catch(() => null),
+    ]);
+    setSelected(plan);
+    setTrace(planTrace);
+    setTraceFailed(!planTrace);
   }, []);
 
   const load = useCallback(async () => {
@@ -205,7 +258,8 @@ export function WorkforcePlanningPage({
         method: 'POST',
         body: JSON.stringify(reason ? { reason } : {}),
       });
-      setMessage(`Plan ${action === 'submit' ? 'submitted' : `${action}d`} successfully.`);
+      const pastTense = { submit: 'submitted', approve: 'approved', reject: 'rejected', archive: 'archived' };
+      setMessage(`Plan ${pastTense[action]} successfully.`);
       setPlans(await apiGet<Plan[]>('/workforce-plans'));
       await selectPlan(selected.id);
     } catch (error) {
@@ -232,12 +286,34 @@ export function WorkforcePlanningPage({
   }
 
   const periodStart = chosenScenario?.baselineTo.slice(0, 10) ?? today();
-  const summaryRows: Array<[string, number, string, LucideIcon]> = selected
+  const summaryRows: Array<{
+    label: string;
+    value: string | number;
+    note: string;
+    icon: LucideIcon;
+    tone?: 'positive' | 'negative' | 'neutral';
+  }> = selected
     ? [
-        ['Current', selected.currentHeadcount, 'Recorded baseline', Users],
-        ['Target', selected.targetHeadcount, 'Approved intent', Target],
-        ['Required change', selected.requiredChange, 'Target minus current', ClipboardCheck],
-        ['Workforce gap', selected.workforceGap, 'Signed gap', ShieldCheck],
+        { label: 'Baseline', value: selected.currentHeadcount, note: 'Recorded workforce', icon: Users },
+        { label: 'Target', value: selected.targetHeadcount, note: 'Formal objective', icon: Target },
+        {
+          label: 'Signed gap',
+          value: signed(selected.workforceGap),
+          note:
+            selected.workforceGap > 0
+              ? 'Additional workforce required'
+              : selected.workforceGap < 0
+                ? 'Target is below baseline'
+                : 'Target matches baseline',
+          icon: ShieldCheck,
+          tone: gapTone(selected.workforceGap),
+        },
+        {
+          label: 'Required change',
+          value: signed(selected.requiredChange),
+          note: 'Target minus current',
+          icon: ClipboardCheck,
+        },
       ]
     : [];
 
@@ -247,7 +323,10 @@ export function WorkforcePlanningPage({
         <div>
           <p className="panel-kicker">Governed workforce commitments</p>
           <h2>Governed Workforce Plans</h2>
-          <p>Turn recorded workforce baselines or reviewed scenarios into owned, auditable headcount plans.</p>
+          <p>
+            What are we formally committing to? Turn a recorded baseline or reviewed scenario into an owned, auditable
+            plan.
+          </p>
         </div>
         <span>
           <ShieldCheck size={17} /> {options?.scope === 'DEPARTMENT' ? 'Department scope' : 'Organization scope'}
@@ -270,110 +349,112 @@ export function WorkforcePlanningPage({
         </div>
       ) : (
         <>
-          <details className="scenario-create-disclosure">
-            <summary>
-              <ClipboardCheck size={16} />
-              <span>
-                <b>Create workforce plan</b>
-                <small>Start a governed plan from history or a reviewed scenario</small>
-              </span>
-            </summary>
-            <form className="live-form live-form-grid scenario-create-form" onSubmit={createPlan}>
-              <label>
-                Plan name
-                <input name="name" maxLength={120} required placeholder="Engineering FY27 workforce plan" />
-              </label>
-              <label>
-                Source
-                <select
-                  value={scenarioId}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setScenarioId(id);
-                    const scenario = options?.scenarios.find((item) => item.id === id);
-                    if (scenario) setDepartmentId(scenario.departmentId || '');
-                  }}
-                >
-                  <option value="">Direct historical baseline</option>
-                  {options?.scenarios.map((scenario) => (
-                    <option key={scenario.id} value={scenario.id}>
-                      {scenario.name} · v{scenario.version} · {scenario.department?.name ?? 'Organization'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Scope
-                <select
-                  value={departmentId}
-                  disabled={Boolean(scenarioId) || options?.scope === 'DEPARTMENT'}
-                  onChange={(event) => setDepartmentId(event.target.value)}
-                >
-                  {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
-                  {options?.departments.map((department) => (
-                    <option key={department.id} value={department.id}>
-                      {department.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Planning period start
-                <input
-                  name="planningPeriodStart"
-                  type="date"
-                  defaultValue={periodStart}
-                  min={chosenScenario?.baselineTo.slice(0, 10)}
-                  required
-                />
-              </label>
-              <label>
-                Planning period end
-                <input name="planningPeriodEnd" type="date" defaultValue={addMonths(periodStart, 6)} required />
-              </label>
-              {!scenarioId && (
+          {canManagePlans && (
+            <details className="scenario-create-disclosure">
+              <summary>
+                <ClipboardCheck size={16} />
+                <span>
+                  <b>Create workforce plan</b>
+                  <small>Start a governed plan from history or a reviewed scenario</small>
+                </span>
+              </summary>
+              <form className="live-form live-form-grid scenario-create-form" onSubmit={createPlan}>
                 <label>
-                  Baseline date
-                  <input name="baselineDate" type="date" max={today()} defaultValue={today()} required />
+                  Plan name
+                  <input name="name" maxLength={120} required placeholder="Engineering FY27 workforce plan" />
                 </label>
-              )}
-              {!scenarioId && (
                 <label>
-                  Target headcount
-                  <input name="targetHeadcount" type="number" min="0" max="1000000" required />
+                  Source
+                  <select
+                    value={scenarioId}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      setScenarioId(id);
+                      const scenario = options?.scenarios.find((item) => item.id === id);
+                      if (scenario) setDepartmentId(scenario.departmentId || '');
+                    }}
+                  >
+                    <option value="">Direct historical baseline</option>
+                    {options?.scenarios.map((scenario) => (
+                      <option key={scenario.id} value={scenario.id}>
+                        {scenario.name} · v{scenario.version} · {scenario.department?.name ?? 'Organization'}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              )}
-              <label>
-                Plan owner
-                <select name="ownerUserId" required defaultValue={options?.owners[0]?.id || ''}>
-                  {options?.owners.map((owner) => (
-                    <option key={owner.id} value={owner.id}>
-                      {ownerName(owner)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="wide-field">
-                Description
-                <textarea
-                  name="description"
-                  maxLength={1000}
-                  placeholder="Planning objective, constraints, and review context"
-                />
-              </label>
-              {chosenScenario && (
-                <div className="plan-source-summary">
-                  <b>Scenario baseline: {chosenScenario.result.baselineHeadcount}</b>
-                  <span>
-                    Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}
-                  </span>
-                </div>
-              )}
-              <button className="button small" type="submit">
-                <ClipboardCheck size={16} /> Create workforce plan
-              </button>
-            </form>
-          </details>
+                <label>
+                  Scope
+                  <select
+                    value={departmentId}
+                    disabled={Boolean(scenarioId) || options?.scope === 'DEPARTMENT'}
+                    onChange={(event) => setDepartmentId(event.target.value)}
+                  >
+                    {options?.scope === 'ORGANIZATION' && <option value="">Entire organization</option>}
+                    {options?.departments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Planning period start
+                  <input
+                    name="planningPeriodStart"
+                    type="date"
+                    defaultValue={periodStart}
+                    min={chosenScenario?.baselineTo.slice(0, 10)}
+                    required
+                  />
+                </label>
+                <label>
+                  Planning period end
+                  <input name="planningPeriodEnd" type="date" defaultValue={addMonths(periodStart, 6)} required />
+                </label>
+                {!scenarioId && (
+                  <label>
+                    Baseline date
+                    <input name="baselineDate" type="date" max={today()} defaultValue={today()} required />
+                  </label>
+                )}
+                {!scenarioId && (
+                  <label>
+                    Target headcount
+                    <input name="targetHeadcount" type="number" min="0" max="1000000" required />
+                  </label>
+                )}
+                <label>
+                  Plan owner
+                  <select name="ownerUserId" required defaultValue={options?.owners[0]?.id || ''}>
+                    {options?.owners.map((owner) => (
+                      <option key={owner.id} value={owner.id}>
+                        {ownerName(owner)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="wide-field">
+                  Description
+                  <textarea
+                    name="description"
+                    maxLength={1000}
+                    placeholder="Planning objective, constraints, and review context"
+                  />
+                </label>
+                {chosenScenario && (
+                  <div className="plan-source-summary">
+                    <b>Scenario baseline: {chosenScenario.result.baselineHeadcount}</b>
+                    <span>
+                      Target: {chosenScenario.result.workforceTarget} · Gap: {chosenScenario.result.workforceGap}
+                    </span>
+                  </div>
+                )}
+                <button className="button small" type="submit">
+                  <ClipboardCheck size={16} /> Create workforce plan
+                </button>
+              </form>
+            </details>
+          )}
 
           <div className="scenario-workspace">
             <aside className="scenario-list" aria-label="Workforce plans">
@@ -389,15 +470,17 @@ export function WorkforcePlanningPage({
               {plans.map((plan) => (
                 <button
                   key={plan.id}
-                  className={selected?.id === plan.id ? 'active' : ''}
+                  className={`${selected?.id === plan.id ? 'active' : ''} ${
+                    plan.status === 'SUBMITTED' ? 'is-pending-decision' : ''
+                  }`.trim()}
                   onClick={() => void selectPlan(plan.id)}
                 >
                   <span>
-                    <ClipboardCheck size={16} /> {plan.status}
+                    <ClipboardCheck size={16} /> <StatusBadge status={plan.status} />
                   </span>
                   <b>{plan.name}</b>
                   <small>
-                    {plan.department?.name ?? 'Entire organization'} · gap {plan.workforceGap}
+                    {plan.department?.name ?? 'Entire organization'} · gap {signed(plan.workforceGap)}
                   </small>
                 </button>
               ))}
@@ -408,23 +491,24 @@ export function WorkforcePlanningPage({
               <div className="scenario-detail workforce-plan-detail">
                 <header>
                   <div>
-                    <p className="panel-kicker">
-                      {selected.status} · {selected.approvalState.replaceAll('_', ' ')}
-                    </p>
+                    <div className="planning-status-row">
+                      <StatusBadge status={selected.status} />
+                      <span>{selected.approvalState.replaceAll('_', ' ')}</span>
+                    </div>
                     <h3>{selected.name}</h3>
                     <p>{selected.description || 'No additional planning context recorded.'}</p>
                   </div>
                   <span>{selected.department?.name ?? 'Entire organization'}</span>
                 </header>
                 <div className="live-summary">
-                  {summaryRows.map(([label, value, note, Icon]) => (
-                    <article key={String(label)}>
+                  {summaryRows.map(({ label, value, note, icon: Icon, tone }) => (
+                    <article key={label} className={tone ? `planning-metric is-${tone}` : 'planning-metric'}>
                       <span className="blue">
                         <Icon size={18} />
                       </span>
-                      <small>{String(label)}</small>
-                      <b>{String(value)}</b>
-                      <em>{String(note)}</em>
+                      <small>{label}</small>
+                      <b>{value}</b>
+                      <em>{note}</em>
                     </article>
                   ))}
                 </div>
@@ -504,84 +588,127 @@ export function WorkforcePlanningPage({
                   )}
                 </section>
 
-                {(selected.status === 'DRAFT' || selected.status === 'REJECTED') && (
-                  <form
-                    key={selected.id}
-                    className="live-form live-form-grid scenario-version-form"
-                    onSubmit={updatePlan}
-                  >
-                    <label>
-                      Plan name
-                      <input name="name" defaultValue={selected.name} required maxLength={120} />
-                    </label>
-                    <label>
-                      Period start
-                      <input
-                        name="planningPeriodStart"
-                        type="date"
-                        defaultValue={selected.planningPeriodStart.slice(0, 10)}
-                        min={selected.baselineDate.slice(0, 10)}
-                        required
-                      />
-                    </label>
-                    <label>
-                      Period end
-                      <input
-                        name="planningPeriodEnd"
-                        type="date"
-                        defaultValue={selected.planningPeriodEnd.slice(0, 10)}
-                        required
-                      />
-                    </label>
-                    {!selected.selectedScenarioId && (
+                {canManagePlans && (selected.status === 'DRAFT' || selected.status === 'REJECTED') && (
+                  <details className="scenario-create-disclosure scenario-version-disclosure">
+                    <summary>
+                      <RefreshCw size={16} />
+                      <span>
+                        <b>Edit draft plan</b>
+                        <small>Update the formal proposal before submission</small>
+                      </span>
+                    </summary>
+                    <form
+                      key={selected.id}
+                      className="live-form live-form-grid scenario-version-form"
+                      onSubmit={updatePlan}
+                    >
                       <label>
-                        Target headcount
+                        Plan name
+                        <input name="name" defaultValue={selected.name} required maxLength={120} />
+                      </label>
+                      <label>
+                        Period start
                         <input
-                          name="targetHeadcount"
-                          type="number"
-                          min="0"
-                          max="1000000"
-                          defaultValue={selected.targetHeadcount}
+                          name="planningPeriodStart"
+                          type="date"
+                          defaultValue={selected.planningPeriodStart.slice(0, 10)}
+                          min={selected.baselineDate.slice(0, 10)}
                           required
                         />
                       </label>
-                    )}
-                    <label>
-                      Owner
-                      <select name="ownerUserId" defaultValue={selected.ownerUserId}>
-                        {options?.owners.map((owner) => (
-                          <option key={owner.id} value={owner.id}>
-                            {ownerName(owner)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button className="button small" type="submit">
-                      <RefreshCw size={16} /> Save draft
-                    </button>
-                  </form>
+                      <label>
+                        Period end
+                        <input
+                          name="planningPeriodEnd"
+                          type="date"
+                          defaultValue={selected.planningPeriodEnd.slice(0, 10)}
+                          required
+                        />
+                      </label>
+                      {!selected.selectedScenarioId && (
+                        <label>
+                          Target headcount
+                          <input
+                            name="targetHeadcount"
+                            type="number"
+                            min="0"
+                            max="1000000"
+                            defaultValue={selected.targetHeadcount}
+                            required
+                          />
+                        </label>
+                      )}
+                      <label>
+                        Owner
+                        <select name="ownerUserId" defaultValue={selected.ownerUserId}>
+                          {options?.owners.map((owner) => (
+                            <option key={owner.id} value={owner.id}>
+                              {ownerName(owner)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="button small" type="submit">
+                        <RefreshCw size={16} /> Save draft
+                      </button>
+                    </form>
+                  </details>
                 )}
 
                 <div className="plan-workflow-actions">
-                  {selected.status === 'DRAFT' && (
+                  {canManagePlans && selected.status === 'DRAFT' && (
                     <button className="button small" onClick={() => void transition('submit')}>
                       <Send size={16} /> Submit for approval
                     </button>
                   )}
-                  {selected.status === 'SUBMITTED' && (
+                  {selected.status === 'SUBMITTED' && !canDecide && (
+                    <div className="planning-permission-note">
+                      <ShieldCheck size={17} />
+                      <span>
+                        <b>Awaiting Executive decision</b>
+                        <small>HR can prepare and submit this plan, but cannot approve or reject it.</small>
+                      </span>
+                    </div>
+                  )}
+                  {canDecide && selected.status === 'SUBMITTED' && (
                     <>
-                      <form onSubmit={(event) => void decide(event, 'approve')}>
-                        <input name="reason" maxLength={500} required placeholder="Approval evidence" />
-                        <button className="button small">
-                          <CheckCircle2 size={16} /> Approve
-                        </button>
-                      </form>
-                      <form onSubmit={(event) => void decide(event, 'reject')}>
-                        <input name="reason" maxLength={500} required placeholder="Required revision" />
-                        <button className="button small">
-                          <XCircle size={16} /> Reject
-                        </button>
-                      </form>
+                      {selected.decisionEligibility?.reason && (
+                        <div className="planning-permission-note">
+                          <ShieldCheck size={17} />
+                          <span>
+                            <b>Independent approval required</b>
+                            <small>{selected.decisionEligibility.reason}</small>
+                          </span>
+                        </div>
+                      )}
+                      {selected.decisionEligibility?.canApprove !== false && (
+                        <form onSubmit={(event) => void decide(event, 'approve')}>
+                          <input
+                            name="reason"
+                            aria-label="Approval evidence"
+                            maxLength={500}
+                            required
+                            placeholder="Approval evidence"
+                          />
+                          <button className="button small">
+                            <CheckCircle2 size={16} /> Approve
+                          </button>
+                        </form>
+                      )}
+                      {selected.decisionEligibility?.canReject !== false && (
+                        <form onSubmit={(event) => void decide(event, 'reject')}>
+                          <input
+                            name="reason"
+                            aria-label="Required revision"
+                            maxLength={500}
+                            required
+                            placeholder="Required revision"
+                          />
+                          <button className="button small">
+                            <XCircle size={16} /> Reject
+                          </button>
+                        </form>
+                      )}
                     </>
                   )}
                   {selected.status !== 'ARCHIVED' && (
@@ -590,6 +717,90 @@ export function WorkforcePlanningPage({
                     </button>
                   )}
                 </div>
+
+                <section className="scenario-explanation decision-trace" aria-label="Decision trace">
+                  <h4>Decision trace</h4>
+                  {traceFailed && <p role="alert">The decision trace could not be loaded. Refresh to try again.</p>}
+                  {trace && (
+                    <>
+                      <ol className="decision-trace-steps">
+                        <li>
+                          <b>Evidence</b>
+                          <span>
+                            Baseline {trace.evidence.baselineHeadcount} on {trace.evidence.baselineDate.slice(0, 10)}.{' '}
+                            {trace.evidence.insights.length
+                              ? trace.evidence.insights
+                                  .map((insight) => `${insight.type.replaceAll('_', ' ')} (${insight.status})`)
+                                  .join(', ')
+                              : trace.evidence.unlinkedReason}
+                          </span>
+                        </li>
+                        <li>
+                          <b>Scenario</b>
+                          <span>
+                            {trace.scenario
+                              ? `${trace.scenario.name}, version ${trace.scenario.version}`
+                              : 'No scenario selected'}
+                          </span>
+                        </li>
+                        <li>
+                          <b>Decision</b>
+                          <span>
+                            {trace.decision.decidedAt
+                              ? `${trace.decision.approvalState} by ${trace.decision.decidedBy ?? 'unknown'} on ${trace.decision.decidedAt.slice(0, 10)}${trace.decision.reason ? `: ${trace.decision.reason}` : ''}`
+                              : 'Not yet decided'}
+                          </span>
+                        </li>
+                        <li>
+                          <b>Recruitment demand</b>
+                          <span>
+                            {trace.demand
+                              ? `${trace.demand.requiredHeadcount} required, ${trace.demand.status.toLowerCase()}`
+                              : 'Not created'}
+                            {trace.opening
+                              ? `. Opening: ${trace.opening.title} (${trace.opening.status.toLowerCase()})`
+                              : ''}
+                          </span>
+                        </li>
+                        <li>
+                          <b>Hiring</b>
+                          <span>
+                            {trace.hiring.filled} of {trace.hiring.plannedHires} filled, {trace.hiring.reservedByOffers}{' '}
+                            reserved by offers
+                            {trace.hiring.daysFromDecisionToLastHire !== null
+                              ? `, ${trace.hiring.daysFromDecisionToLastHire} days from decision to latest hire`
+                              : ''}
+                          </span>
+                        </li>
+                      </ol>
+                      <table className="decision-trace-outcome">
+                        <caption>
+                          Outcome: {outcomeLabels[trace.outcome.status]}
+                          {trace.outcome.reviewDue ? ' (outcome review due)' : ''}
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Baseline</th>
+                            <th scope="col">Target</th>
+                            <th scope="col">Actual on {trace.outcome.measuredOn}</th>
+                            <th scope="col">Remaining gap</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>{trace.outcome.baselineHeadcount}</td>
+                            <td>{trace.outcome.targetHeadcount}</td>
+                            <td>{trace.outcome.actualHeadcount ?? 'Unknown'}</td>
+                            <td>
+                              {trace.outcome.remainingGap === null ? 'Unknown' : signed(trace.outcome.remainingGap)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <p className="decision-trace-note">{trace.outcome.explanation}</p>
+                    </>
+                  )}
+                </section>
 
                 <section className="scenario-explanation">
                   <h4>Audit history</h4>

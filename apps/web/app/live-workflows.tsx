@@ -601,9 +601,10 @@ export function LiveWorkflowPage({
   if (['Goals', 'Performance', 'Learning', 'Talent'].includes(normalized))
     return <EmployeeTalentPage view={normalized} />;
   if (normalized === 'HR Operations') return <EmailOperationsPage />;
-  if (normalized === 'My Assets' || normalized === 'Assets') return <AssetsExpensesPage role={role} mode="Assets" />;
+  if (normalized === 'My Assets' || normalized === 'Assets')
+    return <AssetsExpensesPage role={role} mode="Assets" personal={personal || normalized === 'My Assets'} />;
   if (normalized === 'My Expenses' || normalized === 'Expenses')
-    return <AssetsExpensesPage role={role} mode="Expenses" />;
+    return <AssetsExpensesPage role={role} mode="Expenses" personal={personal || normalized === 'My Expenses'} />;
   if (normalized === 'Assets & Expenses') return <AssetsExpensesPage role={role} mode="Combined" />;
   if (normalized === 'Requests' && (role === 'Employee' || personal)) return <EmployeeRequestsCorePage />;
   if (['Requests', 'Employee Relations'].includes(normalized)) return <RequestsPage role={role} />;

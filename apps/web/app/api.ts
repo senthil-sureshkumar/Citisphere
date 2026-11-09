@@ -62,11 +62,23 @@ export class ApiRequestError extends Error {
   }
 }
 
+const SESSION_KEY = 'citisphere-api-session';
+
+/** A signed-in workspace whose session has ended must return to sign-in, not offer a retry that cannot succeed. */
+function endExpiredSession(path: string) {
+  if (typeof window === 'undefined' || path.startsWith('/auth/')) return;
+  if (!window.sessionStorage.getItem(SESSION_KEY)) return;
+  window.sessionStorage.removeItem(SESSION_KEY);
+  window.location.hash = '';
+  window.location.reload();
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'include' });
   if (!response.ok) {
+    if (response.status === 401) endExpiredSession(path);
     const body = (await response.json().catch(() => null)) as ErrorPayload | null;
     const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message;
     const safeMessage =
@@ -274,6 +286,10 @@ export const apiFileUrl = (path: string) => `${API_BASE}${path}`;
 export function storeSession(session: ApiSession, remember = false) {
   window.sessionStorage.setItem('citisphere-api-session', JSON.stringify(session));
   if (remember) window.localStorage.setItem('citisphere-remembered-email', session.user.email);
+}
+
+export function clearStoredSession() {
+  window.sessionStorage.removeItem(SESSION_KEY);
 }
 
 export function restoreSession() {

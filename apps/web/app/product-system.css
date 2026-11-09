@@ -4814,9 +4814,18 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   border-bottom: 1px solid var(--ui-border, var(--product-border));
 }
 
-.scenario-create-disclosure .scenario-create-form {
+.scenario-create-disclosure :is(.scenario-create-form, .scenario-version-form) {
   border: 0;
   border-radius: 0 0 12px 12px;
+}
+
+.scenario-version-disclosure {
+  margin-top: 0;
+}
+
+.scenario-version-disclosure .scenario-version-form {
+  padding: 14px;
+  background: var(--ui-surface-soft, #f7faf9);
 }
 
 .scenario-create-form {
@@ -4874,6 +4883,82 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.planning-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--ui-muted, #65767c);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.planning-metric {
+  min-width: 0;
+}
+
+.scenario-detail > .live-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px;
+}
+
+.planning-metric.is-positive {
+  border-color: color-mix(in srgb, #b7791f 38%, var(--ui-border, var(--product-border)));
+  background: color-mix(in srgb, #fff7df 64%, var(--ui-surface, #fff));
+}
+
+.planning-metric.is-negative {
+  border-color: color-mix(in srgb, var(--ui-blue, #5374c6) 32%, var(--ui-border, var(--product-border)));
+  background: color-mix(in srgb, #eef3ff 62%, var(--ui-surface, #fff));
+}
+
+.planning-metric.is-neutral {
+  border-color: color-mix(in srgb, var(--ui-accent, var(--product-accent)) 32%, var(--ui-border));
+  background: color-mix(in srgb, #edf7f0 62%, var(--ui-surface, #fff));
+}
+
+.scenario-list > button.is-pending-decision {
+  border-color: color-mix(in srgb, #b7791f 34%, var(--ui-border, var(--product-border)));
+}
+
+.planning-permission-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: min(100%, 330px);
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #b7791f 30%, var(--ui-border, var(--product-border)));
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #6e4d16;
+}
+
+.planning-permission-note > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.planning-permission-note small {
+  color: var(--ui-muted, #65767c);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+@media (max-width: 900px) {
+  .scenario-detail > .live-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .scenario-detail > .live-summary {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 /* Employee time: clearer leave hierarchy and a shorter mobile attendance first screen. */

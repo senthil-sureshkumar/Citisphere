@@ -28,7 +28,7 @@ import {
   WalletCards,
   X,
 } from 'lucide-react';
-import { ApiDashboard, ApiSession, apiGet, apiRequest } from './api';
+import { ApiDashboard, ApiSession, apiGet, apiRequest, clearStoredSession } from './api';
 import { EmployeeHomePage } from './employee-home';
 import { routeForView, viewFromRoute } from './feature-registry';
 import { RoleOverview } from './role-overview';
@@ -1261,8 +1261,13 @@ function CompanyAccessPage({ session }: { session: ApiSession }) {
                   {item.email} · {item.jobTitle}
                 </small>
                 <em>
-                  {item.roleCode} · {item.scopeType === 'DEPARTMENT' ? item.department?.name : 'Organization'} · Email{' '}
-                  {item.delivery.status.toLowerCase()}
+                  {item.roleCode} ·{' '}
+                  {item.scopeType === 'DEPARTMENT'
+                    ? item.department?.name
+                    : item.scopeType === 'SELF'
+                      ? 'Self'
+                      : 'Organization'}{' '}
+                  · Email {item.delivery.status.toLowerCase()}
                 </em>
               </div>
               <strong>{item.status}</strong>
@@ -1525,6 +1530,7 @@ export default function AccessibleWorkspace({
       await apiRequest('/auth/logout', { method: 'POST' }, apiSession.accessToken);
     } catch {
     } finally {
+      clearStoredSession();
       onHome();
     }
   }
@@ -1753,6 +1759,7 @@ export default function AccessibleWorkspace({
               label: 'Workforce Plans',
               content: (
                 <WorkforcePlanningPage
+                  canManagePlans
                   canCreateRecruitmentDemand
                   initialPlanId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.id : undefined}
                   initialScenarioId={decisionTarget?.view === 'Workforce Plans' ? decisionTarget.scenarioId : undefined}
@@ -1978,6 +1985,7 @@ export default function AccessibleWorkspace({
             />
           ) : active === 'Workforce Plans' || active === 'Workforce Planning' ? (
             <WorkforcePlanningPage
+              canDecide
               canCreateRecruitmentDemand={apiSession.user.assignments.some(
                 (assignment) => assignment.role === 'HR' && assignment.scope === 'ORGANIZATION',
               )}

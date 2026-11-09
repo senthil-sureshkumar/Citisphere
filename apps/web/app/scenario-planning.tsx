@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowRightLeft, GitBranch, Plus, RefreshCw, ShieldCheck, Target, Users, type LucideIcon } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
+import { StatusBadge } from './ui-foundation';
 
 type Assumptions = {
   addEmployees: number;
@@ -70,6 +71,16 @@ type ScenarioOptions = {
   scope: 'DEPARTMENT' | 'ORGANIZATION';
   departments: Array<{ id: string; name: string }>;
 };
+
+type PlanningMetricTone = 'positive' | 'negative' | 'neutral';
+
+function gapPresentation(value: number) {
+  if (value > 0)
+    return { display: `+${value}`, note: 'Target exceeds scenario', tone: 'positive' as PlanningMetricTone };
+  if (value < 0)
+    return { display: String(value), note: 'Scenario exceeds target', tone: 'negative' as PlanningMetricTone };
+  return { display: '0', note: 'Target and scenario align', tone: 'neutral' as PlanningMetricTone };
+}
 type Comparison = {
   scenario: { id: string; version: number };
   against: { id: string | null; name: string; version: number; status: string };
@@ -196,22 +207,37 @@ export function ScenarioPlanningPage({
     }
   }
 
-  const summaryRows: Array<[string, string | number, string, LucideIcon]> = selected
+  const gap = selected ? gapPresentation(selected.result.workforceGap) : null;
+  const summaryRows: Array<{
+    label: string;
+    value: string | number;
+    note: string;
+    icon: LucideIcon;
+    tone?: PlanningMetricTone;
+  }> = selected
     ? [
-        ['Baseline', selected.result.baselineHeadcount, 'Recorded headcount', Users],
-        [
-          'Scenario',
-          selected.result.scenarioHeadcount,
-          `${selected.result.headcountChange >= 0 ? '+' : ''}${selected.result.headcountChange}`,
-          GitBranch,
-        ],
-        ['Workforce gap', selected.result.workforceGap, 'Target minus scenario', Target],
-        [
-          'Hiring gap',
-          selected.result.relatedHiringGap.scenario,
-          `${selected.result.relatedHiringGap.coveredOpenings} roles covered`,
-          ArrowRightLeft,
-        ],
+        { label: 'Baseline', value: selected.result.baselineHeadcount, note: 'Recorded workforce', icon: Users },
+        {
+          label: 'Target',
+          value: selected.result.workforceTarget,
+          note: `${selected.result.workforceTarget - selected.result.baselineHeadcount >= 0 ? '+' : ''}${
+            selected.result.workforceTarget - selected.result.baselineHeadcount
+          } from baseline`,
+          icon: Target,
+        },
+        {
+          label: 'Scenario workforce',
+          value: selected.result.scenarioHeadcount,
+          note: `${selected.result.headcountChange >= 0 ? '+' : ''}${selected.result.headcountChange} from baseline`,
+          icon: GitBranch,
+        },
+        {
+          label: 'Remaining gap',
+          value: gap?.display ?? selected.result.workforceGap,
+          note: gap?.note ?? 'Target minus scenario',
+          icon: ArrowRightLeft,
+          tone: gap?.tone,
+        },
       ]
     : [];
 
@@ -222,8 +248,8 @@ export function ScenarioPlanningPage({
           <p className="panel-kicker">Human-led workforce planning</p>
           <h2>Scenario Planning</h2>
           <p>
-            Compare explicit staffing assumptions with a recorded workforce baseline—without forecasts or automated
-            decisions.
+            What if? Test staffing assumptions against a recorded workforce baseline without changing real employee
+            records.
           </p>
         </div>
         <span>
@@ -350,9 +376,8 @@ export function ScenarioPlanningPage({
                     <GitBranch size={16} /> v{scenario.version}
                   </span>
                   <b>{scenario.name}</b>
-                  <small>
-                    {scenario.department?.name ?? 'Entire organization'} · {scenario.status}
-                  </small>
+                  <small>{scenario.department?.name ?? 'Entire organization'}</small>
+                  <StatusBadge status={scenario.status} />
                 </button>
               ))}
               {!scenarios.length && <p className="scenario-empty">No scenarios have been created in this scope.</p>}
@@ -362,26 +387,50 @@ export function ScenarioPlanningPage({
               <div className="scenario-detail">
                 <header>
                   <div>
-                    <p className="panel-kicker">
-                      Version {selected.version} · {selected.status}
-                    </p>
+                    <div className="planning-status-row">
+                      <span>Version {selected.version}</span>
+                      <StatusBadge status={selected.status} />
+                    </div>
                     <h3>{selected.name}</h3>
                     <p>{selected.description || 'No additional description recorded.'}</p>
                   </div>
                   <span>{selected.department?.name ?? 'Entire organization'}</span>
                 </header>
                 <div className="live-summary">
-                  {summaryRows.map(([label, value, note, Icon]) => (
-                    <article key={String(label)}>
+                  {summaryRows.map(({ label, value, note, icon: Icon, tone }) => (
+                    <article key={label} className={tone ? `planning-metric is-${tone}` : 'planning-metric'}>
                       <span className="blue">
                         <Icon size={18} />
                       </span>
-                      <small>{String(label)}</small>
-                      <b>{String(value)}</b>
-                      <em>{String(note)}</em>
+                      <small>{label}</small>
+                      <b>{value}</b>
+                      <em>{note}</em>
                     </article>
                   ))}
                 </div>
+                <section className="plan-governance-summary" aria-label="Scenario context">
+                  <div>
+                    <small>Scope</small>
+                    <b>{selected.department?.name ?? 'Entire organization'}</b>
+                  </div>
+                  <div>
+                    <small>Baseline period</small>
+                    <b>
+                      {selected.baselineFrom.slice(0, 10)} to {selected.baselineTo.slice(0, 10)}
+                    </b>
+                  </div>
+                  <div>
+                    <small>Hiring gap</small>
+                    <b>
+                      {selected.result.relatedHiringGap.scenario} · {selected.result.relatedHiringGap.coveredOpenings}{' '}
+                      covered
+                    </b>
+                  </div>
+                  <div>
+                    <small>Decision state</small>
+                    <b>Hypothetical only</b>
+                  </div>
+                </section>
                 <section className="scenario-explanation">
                   <h4>How this result was calculated</h4>
                   {(selected.result.explanation ?? []).map((line) => (
@@ -448,69 +497,78 @@ export function ScenarioPlanningPage({
                     </button>
                   </section>
                 )}
-                <form
-                  key={selected.id}
-                  className="live-form live-form-grid scenario-version-form"
-                  onSubmit={createVersion}
-                >
-                  <label>
-                    Add employees
-                    <input
-                      name="addEmployees"
-                      type="number"
-                      min="0"
-                      max="100000"
-                      defaultValue={selected.assumptions.addEmployees}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Remove employees
-                    <input
-                      name="removeEmployees"
-                      type="number"
-                      min="0"
-                      max="100000"
-                      defaultValue={selected.assumptions.removeEmployees}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Hiring target adjustment
-                    <input
-                      name="hiringTargetAdjustment"
-                      type="number"
-                      min="-100000"
-                      max="100000"
-                      defaultValue={selected.assumptions.hiringTargetAdjustment}
-                      required
-                    />
-                  </label>
-                  {selected.departmentId && (
+                <details className="scenario-create-disclosure scenario-version-disclosure">
+                  <summary>
+                    <GitBranch size={16} />
+                    <span>
+                      <b>Create next version</b>
+                      <small>Adjust assumptions without changing this saved version</small>
+                    </span>
+                  </summary>
+                  <form
+                    key={selected.id}
+                    className="live-form live-form-grid scenario-version-form"
+                    onSubmit={createVersion}
+                  >
                     <label>
-                      Department headcount target
+                      Add employees
                       <input
-                        name="departmentHeadcountTarget"
+                        name="addEmployees"
                         type="number"
                         min="0"
                         max="100000"
-                        defaultValue={selected.assumptions.departmentHeadcountTarget ?? ''}
-                        placeholder="Optional"
+                        defaultValue={selected.assumptions.addEmployees}
+                        required
                       />
                     </label>
-                  )}
-                  <label>
-                    Version status
-                    <select name="status" defaultValue={selected.status === 'ARCHIVED' ? 'ARCHIVED' : 'DRAFT'}>
-                      <option value="DRAFT">Draft</option>
-                      <option value="READY">Ready for review</option>
-                      <option value="ARCHIVED">Archived</option>
-                    </select>
-                  </label>
-                  <button className="button small" type="submit">
-                    <GitBranch size={16} /> Create next version
-                  </button>
-                </form>
+                    <label>
+                      Remove employees
+                      <input
+                        name="removeEmployees"
+                        type="number"
+                        min="0"
+                        max="100000"
+                        defaultValue={selected.assumptions.removeEmployees}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Hiring target adjustment
+                      <input
+                        name="hiringTargetAdjustment"
+                        type="number"
+                        min="-100000"
+                        max="100000"
+                        defaultValue={selected.assumptions.hiringTargetAdjustment}
+                        required
+                      />
+                    </label>
+                    {selected.departmentId && (
+                      <label>
+                        Department headcount target
+                        <input
+                          name="departmentHeadcountTarget"
+                          type="number"
+                          min="0"
+                          max="100000"
+                          defaultValue={selected.assumptions.departmentHeadcountTarget ?? ''}
+                          placeholder="Optional"
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Version status
+                      <select name="status" defaultValue={selected.status === 'ARCHIVED' ? 'ARCHIVED' : 'DRAFT'}>
+                        <option value="DRAFT">Draft</option>
+                        <option value="READY">Ready for review</option>
+                        <option value="ARCHIVED">Archived</option>
+                      </select>
+                    </label>
+                    <button className="button small" type="submit">
+                      <GitBranch size={16} /> Create next version
+                    </button>
+                  </form>
+                </details>
               </div>
             )}
           </div>

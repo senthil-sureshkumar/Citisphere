@@ -28,6 +28,7 @@ type PulseAnalytics = {
   responseCount: number;
   average?: number | null;
   distribution?: Array<{ score: number; count: number }>;
+  state?: 'HIDDEN_UNTIL_CLOSED' | 'BELOW_THRESHOLD' | 'AVAILABLE';
   message?: string;
 };
 
@@ -115,7 +116,7 @@ export function EngagementPage({ role }: { role: RoleName }) {
       <Heading
         eyebrow="Privacy-protected listening"
         title="Engagement"
-        copy="Run focused pulse surveys while withholding analytics until the configured anonymity threshold is met."
+        copy="Run focused pulse surveys. Results stay hidden until a pulse closes and meets its anonymity threshold; only the response count shows while it is open."
       />
       <Notice text={message} />
       {role === 'HR' && (
@@ -200,12 +201,16 @@ export function EngagementPage({ role }: { role: RoleName }) {
               )}
               {role !== 'Employee' && (
                 <button disabled={pending !== null} onClick={() => void analyze(pulse.id)}>
-                  {pending === pulse.id ? 'Loading analytics…' : 'View protected analytics'}
+                  {pending === pulse.id
+                    ? 'Loading…'
+                    : pulse.status === 'CLOSED'
+                      ? 'View protected results'
+                      : 'Check results status'}
                 </button>
               )}
             </footer>
             {analytics[pulse.id] && (
-              <div className="live-analytics">
+              <div className="live-analytics" role="status">
                 {analytics[pulse.id].available ? (
                   <>
                     <b>{analytics[pulse.id].average}/5 average</b>
@@ -223,8 +228,16 @@ export function EngagementPage({ role }: { role: RoleName }) {
                 ) : (
                   <>
                     <ShieldCheck size={18} />
-                    <b>Analytics protected</b>
-                    <span>{analytics[pulse.id].message}</span>
+                    <b>
+                      {analytics[pulse.id].state === 'HIDDEN_UNTIL_CLOSED'
+                        ? 'Results hidden until close'
+                        : 'Results protected'}
+                    </b>
+                    <span>
+                      {analytics[pulse.id].responseCount}{' '}
+                      {analytics[pulse.id].responseCount === 1 ? 'response' : 'responses'} so far.{' '}
+                      {analytics[pulse.id].message}
+                    </span>
                   </>
                 )}
               </div>

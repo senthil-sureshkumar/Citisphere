@@ -403,3 +403,36 @@ section[id] {
     scroll-behavior: auto;
   }
 }
+
+/* Decision trace on the workforce plan detail */
+.decision-trace-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-left: 20px;
+}
+.decision-trace-steps li > b {
+  display: block;
+}
+.decision-trace-steps li > span {
+  overflow-wrap: anywhere;
+}
+.decision-trace-outcome {
+  width: 100%;
+  border-collapse: collapse;
+}
+.decision-trace-outcome caption {
+  padding-bottom: 8px;
+  font-weight: 600;
+  text-align: left;
+}
+.decision-trace-outcome th,
+.decision-trace-outcome td {
+  padding: 6px 8px;
+  border: 1px solid var(--line, #d9dee0);
+  text-align: left;
+}
+.decision-trace-note {
+  margin-top: 8px;
+  font-size: 0.875rem;
+}

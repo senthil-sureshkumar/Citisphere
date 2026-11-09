@@ -37,6 +37,7 @@ type PayrollRun = {
   currency: string;
   status: string;
   items: PayrollLine[];
+  totals?: { gross: number; deductions: number; net: number };
   _count?: { items: number };
 };
 type Payslip = PayrollLine & { status: string; run: PayrollRun };
@@ -334,9 +335,12 @@ export function PayrollPage({ role }: { role: RoleName }) {
       )}
       <div className="live-card-grid payroll-cards">
         {runs.map((run) => {
-          const net = run.items.reduce((sum, item) => sum + Number(item.netPay), 0);
-          const gross = run.items.reduce((sum, item) => sum + Number(item.basePay) + Number(item.allowances), 0);
-          const deductions = run.items.reduce((sum, item) => sum + Number(item.deductions), 0);
+          const net = run.totals?.net ?? run.items.reduce((sum, item) => sum + Number(item.netPay), 0);
+          const gross =
+            run.totals?.gross ??
+            run.items.reduce((sum, item) => sum + Number(item.basePay) + Number(item.allowances), 0);
+          const deductions =
+            run.totals?.deductions ?? run.items.reduce((sum, item) => sum + Number(item.deductions), 0);
           const hrNext: Record<string, string> = { DRAFT: 'Validate', VALIDATING: 'Mark ready', APPROVED: 'Mark paid' };
           const next =
             role === 'HR'

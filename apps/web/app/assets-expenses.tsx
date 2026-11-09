@@ -37,7 +37,18 @@ type ExpenseClaim = {
   employee: { id: string; firstName: string; lastName: string; employeeNumber: string };
 };
 
-export function AssetsExpensesPage({ role, mode }: { role: RoleName; mode: string }) {
+export function AssetsExpensesPage({
+  role: workspaceRole,
+  mode,
+  personal = false,
+}: {
+  role: RoleName;
+  mode: string;
+  personal?: boolean;
+}) {
+  // The personal workspace is self-only, so it must not offer HR's organization data or controls.
+  const role: RoleName = personal ? 'Employee' : workspaceRole;
+  const scopeQuery = personal ? '?scope=mine' : '';
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseClaim[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
@@ -49,8 +60,8 @@ export function AssetsExpensesPage({ role, mode }: { role: RoleName; mode: strin
     setLoading(true);
     try {
       const [assetRows, expenseRows, employeeRows] = await Promise.all([
-        showAssets ? apiGet<AssetRow[]>('/hr-operations/assets') : Promise.resolve([]),
-        showExpenses ? apiGet<ExpenseClaim[]>('/hr-operations/expenses') : Promise.resolve([]),
+        showAssets ? apiGet<AssetRow[]>(`/hr-operations/assets${scopeQuery}`) : Promise.resolve([]),
+        showExpenses ? apiGet<ExpenseClaim[]>(`/hr-operations/expenses${scopeQuery}`) : Promise.resolve([]),
         role === 'HR' ? apiGet<Person[]>('/people') : Promise.resolve([]),
       ]);
       setAssets(assetRows);
@@ -62,7 +73,7 @@ export function AssetsExpensesPage({ role, mode }: { role: RoleName; mode: strin
     } finally {
       setLoading(false);
     }
-  }, [role, showAssets, showExpenses]);
+  }, [role, scopeQuery, showAssets, showExpenses]);
   useEffect(() => {
     void load();
   }, [load]);
