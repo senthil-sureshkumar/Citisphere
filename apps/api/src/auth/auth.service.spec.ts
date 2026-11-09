@@ -8,7 +8,11 @@ describe('AuthService OTP security', () => {
     const emailCreate = jest.fn().mockResolvedValue({ id: 'email-1' });
     const auditCreate = jest.fn().mockResolvedValue({ id: 'audit-1' });
     const transactionClient = {
-      otpChallenge: { updateMany: jest.fn().mockResolvedValue({ count: 0 }), create: challengeCreate },
+      otpChallenge: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: challengeCreate,
+      },
       emailOutbox: { create: emailCreate },
       auditLog: { create: auditCreate },
     };
@@ -33,7 +37,10 @@ describe('AuthService OTP security', () => {
         }),
         update: jest.fn().mockResolvedValue({}),
       },
-      otpChallenge: { findFirst: jest.fn().mockResolvedValue(null) },
+      otpChallenge: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        aggregate: jest.fn().mockResolvedValue({ _sum: { attempts: 0 } }),
+      },
       $transaction: jest.fn((callback) => callback(transactionClient)),
     };
 
@@ -66,7 +73,7 @@ describe('AuthService OTP security', () => {
     };
     const tx = {
       user: { update: jest.fn() },
-      invitation: { update: jest.fn() },
+      invitation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       employee: { update: jest.fn().mockResolvedValue(activatedEmployee) },
       employeeChange: { create: jest.fn().mockResolvedValue({ id: 'activation-change' }) },
       employeeWorkforceFact: { create: jest.fn() },
@@ -117,7 +124,7 @@ describe('AuthService OTP security', () => {
     const employeeUpdate = jest.fn();
     const tx = {
       user: { update: jest.fn() },
-      invitation: { update: jest.fn() },
+      invitation: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       employee: { update: employeeUpdate },
       employeeChange: { create: jest.fn() },
       employeeWorkforceFact: { create: jest.fn() },
@@ -206,5 +213,44 @@ describe('AuthService OTP security', () => {
       service.activate({ token: 'invitation-token-value', password: 'strong-password-value' }),
     ).rejects.toThrow('Activation link is invalid or expired');
     expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService enumeration resistance', () => {
+  const service = () => new AuthService({} as never);
+
+  afterEach(() => jest.useRealTimers());
+
+  it('gives a decoy challenge the same shape as a real one and the same cooldown, expiry and single use', async () => {
+    jest.useFakeTimers({ now: new Date('2026-11-09T10:00:00.000Z') });
+    const prisma = {
+      organization: { findUnique: jest.fn().mockResolvedValue(null) },
+    };
+    const decoyAuth = new AuthService(prisma as never);
+    const requested = await decoyAuth.requestPasswordResetOtp({ organizationSlug: 'x', email: 'nobody@example.test' });
+    expect(requested.challengeToken).toHaveLength(43);
+
+    await expect(decoyAuth.resendPasswordResetOtp({ challengeToken: requested.challengeToken })).rejects.toMatchObject({
+      status: 429,
+    });
+
+    jest.setSystemTime(new Date('2026-11-09T10:01:01.000Z'));
+    const resent = await decoyAuth.resendPasswordResetOtp({ challengeToken: requested.challengeToken });
+    expect(resent.challengeToken).toHaveLength(43);
+    expect(resent.challengeToken).not.toBe(requested.challengeToken);
+
+    await expect(decoyAuth.resendPasswordResetOtp({ challengeToken: requested.challengeToken })).rejects.toMatchObject({
+      status: 401,
+    });
+
+    jest.setSystemTime(new Date('2026-11-09T10:12:00.000Z'));
+    await expect(decoyAuth.resendPasswordResetOtp({ challengeToken: resent.challengeToken })).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it('does not treat a forged token as a decoy', () => {
+    const auth = service() as unknown as { resendDecoy(token: string): unknown };
+    expect(auth.resendDecoy('x'.repeat(43))).toBeNull();
   });
 });

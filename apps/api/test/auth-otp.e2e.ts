@@ -580,6 +580,49 @@ describe('purpose-bound OTP authentication (API + PostgreSQL)', () => {
       .expect(201);
   });
 
+  describe('user enumeration resistance', () => {
+    it('returns the same message for a locked account, a wrong password and an unknown user', async () => {
+      const unknown = await login({ ...primary, email: 'nobody@northstar.test' }, 'Whatever-Password-2026!');
+      for (let attempt = 0; attempt < 5; attempt += 1) await login(primary, 'Wrong-Password-2026!');
+      const locked = await login(primary, originalPassword);
+      expect(locked.status).toBe(401);
+      expect(unknown.status).toBe(401);
+      expect(locked.body.message).toBe(unknown.body.message);
+    });
+
+    it('does not let a locked account be probed with further guesses', async () => {
+      for (let attempt = 0; attempt < 5; attempt += 1) await login(primary, 'Wrong-Password-2026!');
+      const before = await prisma.user.findUniqueOrThrow({ where: { id: primary.userId } });
+      await login(primary, 'Another-Wrong-2026!');
+      const after = await prisma.user.findUniqueOrThrow({ where: { id: primary.userId } });
+      expect(after.lockedUntil?.getTime()).toBe(before.lockedUntil?.getTime());
+    });
+
+    it('answers resend for a decoy challenge exactly like a real one inside the cooldown', async () => {
+      const decoy = await request(server)
+        .post('/api/v1/auth/password-reset/request')
+        .send({ organizationSlug: primary.organizationSlug, email: 'nobody@northstar.test' })
+        .expect(201);
+      const real = await issuePasswordResetOtp();
+      const decoyResend = await request(server)
+        .post('/api/v1/auth/password-reset/resend')
+        .send({ challengeToken: decoy.body.challengeToken });
+      const realResend = await request(server)
+        .post('/api/v1/auth/password-reset/resend')
+        .send({ challengeToken: real.challengeToken });
+      expect(decoyResend.status).toBe(realResend.status);
+      expect(decoyResend.status).toBe(429);
+      expect(decoyResend.body.message).toBe(realResend.body.message);
+    });
+
+    it('still rejects a random challenge token that was never issued', async () => {
+      await request(server)
+        .post('/api/v1/auth/password-reset/resend')
+        .send({ challengeToken: 'x'.repeat(43) })
+        .expect(401);
+    });
+  });
+
   it('rejects invalid, expired and reused password-reset OTPs', async () => {
     const invalid = await issuePasswordResetOtp();
     await request(server)

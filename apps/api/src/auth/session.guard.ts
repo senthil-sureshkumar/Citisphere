@@ -16,8 +16,8 @@ export class SessionGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [context.getHandler(), context.getClass()])) return true;
     const request = context.switchToHttp().getRequest<Request>();
     const cookieName = process.env.SESSION_COOKIE_NAME ?? 'citisphere_session';
-    const token = request.cookies?.[cookieName] as string | undefined;
-    if (!token) throw new UnauthorizedException('Authentication required');
+    const token: unknown = request.cookies?.[cookieName];
+    if (typeof token !== 'string' || !token) throw new UnauthorizedException('Authentication required');
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const session = await this.prisma.session.findUnique({
       where: { tokenHash },

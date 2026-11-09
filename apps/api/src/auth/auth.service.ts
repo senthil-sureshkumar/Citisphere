@@ -1,6 +1,6 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { hash, verify } from 'argon2';
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { OtpChallenge, Prisma } from '../generated/prisma/client';
 import { workforceFactData } from '../insights/workforce-history.fact';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,16 +16,83 @@ import {
   VerifyMfaDto,
   VerifyPasswordResetOtpDto,
 } from './auth.dto';
+import { isProductionLike } from '../runtime-environment';
 
 type OtpPurpose = 'LOGIN_VERIFICATION' | 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
 
 const OTP_TTL_MS = 10 * 60_000;
 const OTP_RESEND_COOLDOWN_MS = 60_000;
 const OTP_MAX_ATTEMPTS = 5;
+const OTP_GUESS_WINDOW_MS = 60 * 60_000;
+const OTP_MAX_GUESSES_PER_WINDOW = 15;
+
+const LOGIN_FAILURE_MESSAGE = 'Invalid organization or credentials';
+const COOLDOWN_MESSAGE = 'Please wait before requesting another code';
 
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
+
+  // Verified against when no real hash exists, so unknown accounts cost the same Argon2 time as real ones.
+  private dummyPasswordHash?: Promise<string>;
+  // Decoy challenges that were already resent. Stateless decoys cannot be "used", so remember them briefly.
+  private readonly consumedDecoys = new Map<string, number>();
+  private readonly fallbackDecoySecret = randomBytes(32).toString('hex');
+
+  private async passwordMatches(passwordHash: string | null | undefined, password: string) {
+    try {
+      if (passwordHash) return await verify(passwordHash, password);
+      this.dummyPasswordHash ??= hash(randomBytes(16).toString('hex'));
+      await verify(await this.dummyPasswordHash, password);
+    } catch {
+      /* a malformed hash is treated as a mismatch */
+    }
+    return false;
+  }
+
+  private decoyMac(issuedAt: Buffer) {
+    const secret = process.env.PLATFORM_TOKEN_SECRET || this.fallbackDecoySecret;
+    return createHmac('sha256', secret).update('otp-decoy:').update(issuedAt).digest().subarray(0, 24);
+  }
+
+  // Same length and alphabet as a real challenge token (32 random bytes, base64url), but self-verifying.
+  private createDecoyToken() {
+    const issuedAt = Buffer.alloc(8);
+    issuedAt.writeBigUInt64BE(BigInt(Date.now()));
+    return Buffer.concat([issuedAt, this.decoyMac(issuedAt)]).toString('base64url');
+  }
+
+  private decoyIssuedAt(token: string) {
+    const raw = Buffer.from(token, 'base64url');
+    if (raw.length !== 32) return null;
+    const issuedAt = raw.subarray(0, 8);
+    if (!timingSafeEqual(raw.subarray(8), this.decoyMac(issuedAt))) return null;
+    return Number(issuedAt.readBigUInt64BE());
+  }
+
+  /**
+   * Decoy challenges are handed out for unknown accounts. Resending one must look like resending a real challenge:
+   * cooldown, expiry and single use. Returns null when the token is not a decoy.
+   */
+  private resendDecoy(token: string) {
+    const issuedAt = this.decoyIssuedAt(token);
+    if (issuedAt === null) return null;
+    const now = Date.now();
+    for (const [key, expiresAt] of this.consumedDecoys) if (expiresAt <= now) this.consumedDecoys.delete(key);
+    const key = this.digest(token);
+    if (now - issuedAt >= OTP_TTL_MS || this.consumedDecoys.has(key))
+      throw new UnauthorizedException('Password reset challenge is invalid or expired');
+    const retryAfterSeconds = Math.ceil(Math.max(0, issuedAt + OTP_RESEND_COOLDOWN_MS - now) / 1_000);
+    if (retryAfterSeconds > 0)
+      throw new HttpException({ message: COOLDOWN_MESSAGE, retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+    this.consumedDecoys.set(key, issuedAt + OTP_TTL_MS);
+    return {
+      challengeToken: this.createDecoyToken(),
+      expiresAt: new Date(now + OTP_TTL_MS),
+      resendAvailableAt: new Date(now + OTP_RESEND_COOLDOWN_MS),
+      message: 'A new password reset code has been queued.',
+    };
+  }
   private digest(token: string) {
     return createHash('sha256').update(token).digest('hex');
   }
@@ -73,6 +140,25 @@ export class AuthService {
         );
     }
 
+    // Requesting a new code must not refresh the guess budget: failed attempts count across recent challenges.
+    const recentFailures = await this.prisma.otpChallenge.aggregate({
+      where: {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        purpose: input.purpose,
+        createdAt: { gt: new Date(now.getTime() - OTP_GUESS_WINDOW_MS) },
+      },
+      _sum: { attempts: true },
+    });
+    if ((recentFailures._sum?.attempts ?? 0) >= OTP_MAX_GUESSES_PER_WINDOW)
+      throw new HttpException(
+        {
+          message: 'Too many incorrect codes. Please try again later.',
+          retryAfterSeconds: OTP_GUESS_WINDOW_MS / 1_000,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+
     const challengeToken = randomBytes(32).toString('base64url');
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
@@ -81,12 +167,15 @@ export class AuthService {
     let challenge: OtpChallenge;
     try {
       challenge = await this.prisma.$transaction(async (tx) => {
+        // Under a cooldown, never retire a challenge still inside it. A racing request's new challenge therefore
+        // stays active, and this insert loses on the partial unique index (P2002), whichever commits first.
         await tx.otpChallenge.updateMany({
           where: {
             organizationId: input.organizationId,
             userId: input.userId,
             purpose: input.purpose,
             usedAt: null,
+            ...(input.enforceCooldown ? { lastSentAt: { lte: new Date(now.getTime() - OTP_RESEND_COOLDOWN_MS) } } : {}),
           },
           data: { usedAt: now },
         });
@@ -168,40 +257,36 @@ export class AuthService {
     )
       throw new UnauthorizedException('Verification code is invalid or expired');
 
+    // Claim the attempt before comparing, so a parallel burst cannot exceed the limit.
+    const claimed = await this.prisma.otpChallenge.updateMany({
+      where: { id: challenge.id, usedAt: null, attempts: { lt: challenge.maxAttempts } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (claimed.count !== 1) throw new UnauthorizedException('Verification code is invalid or expired');
+
     const expectedCodeHash = Buffer.from(challenge.codeHash, 'hex');
     const submittedCodeHash = Buffer.from(this.codeHash(expectedPurpose, input.challengeToken, input.code), 'hex');
     if (!timingSafeEqual(expectedCodeHash, submittedCodeHash)) {
-      const attempts = challenge.attempts + 1;
-      await this.prisma.$transaction(async (tx) => {
-        await tx.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
-        if (attempts >= challenge.maxAttempts)
-          await tx.auditLog.create({
-            data: {
-              organizationId: challenge.organizationId,
-              actorUserId: challenge.userId,
-              action: 'OTP_VERIFICATION_BLOCKED',
-              resourceType: 'OtpChallenge',
-              resourceId: challenge.id,
-              metadata: { purpose: expectedPurpose },
-            },
-          });
-      });
+      if (challenge.attempts + 1 >= challenge.maxAttempts)
+        await this.prisma.auditLog.create({
+          data: {
+            organizationId: challenge.organizationId,
+            actorUserId: challenge.userId,
+            action: 'OTP_VERIFICATION_BLOCKED',
+            resourceType: 'OtpChallenge',
+            resourceId: challenge.id,
+            metadata: { purpose: expectedPurpose },
+          },
+        });
       throw new UnauthorizedException('Verification code is invalid or expired');
     }
     return challenge;
   }
 
-  private async consumeOtp(
-    tx: Prisma.TransactionClient,
-    challenge: { id: string; attempts: number; maxAttempts: number },
-  ) {
+  private async consumeOtp(tx: Prisma.TransactionClient, challenge: { id: string }) {
+    // The attempt limit was already enforced when validateOtp claimed this attempt.
     const consumed = await tx.otpChallenge.updateMany({
-      where: {
-        id: challenge.id,
-        usedAt: null,
-        expiresAt: { gt: new Date() },
-        attempts: { lt: challenge.maxAttempts },
-      },
+      where: { id: challenge.id, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
     if (consumed.count !== 1) throw new UnauthorizedException('Verification code is invalid or expired');
@@ -211,22 +296,28 @@ export class AuthService {
     const organization = await this.prisma.organization.findUnique({
       where: { slug: input.organizationSlug.trim().toLowerCase() },
     });
-    if (!organization || organization.status !== 'ACTIVE')
-      throw new UnauthorizedException('Invalid organization or credentials');
+    if (!organization || organization.status !== 'ACTIVE') {
+      await this.passwordMatches(null, input.password);
+      throw new UnauthorizedException(LOGIN_FAILURE_MESSAGE);
+    }
     const user = await this.prisma.user.findUnique({
       where: { organizationId_email: { organizationId: organization.id, email: input.email.trim().toLowerCase() } },
       include: { employee: true, assignments: true },
     });
-    if (user?.lockedUntil && user.lockedUntil > new Date())
-      throw new UnauthorizedException('Account temporarily locked. Try again later or reset your password');
+    // Always spend one Argon2 verification, and always answer with the same message, so neither timing nor wording
+    // reveals whether the account exists, is locked, is suspended or has no password.
+    const passwordOk = await this.passwordMatches(user?.passwordHash, input.password);
+    const locked = !!user?.lockedUntil && user.lockedUntil > new Date();
     if (
+      locked ||
       !user?.passwordHash ||
       !user.employee ||
       !['ACTIVE', 'LEAVE_OF_ABSENCE'].includes(user.employee.status) ||
       user.status !== 'ACTIVE' ||
-      !(await verify(user.passwordHash, input.password))
+      !passwordOk
     ) {
-      if (user) {
+      // Guesses made while locked neither extend the lock nor count towards the next one.
+      if (user && !locked) {
         const failures = user.failedLoginAttempts + 1;
         await this.prisma.user.update({
           where: { id: user.id },
@@ -236,7 +327,7 @@ export class AuthService {
           },
         });
       }
-      throw new UnauthorizedException('Invalid organization or credentials');
+      throw new UnauthorizedException(LOGIN_FAILURE_MESSAGE);
     }
     await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null } });
     if (user.mfaEnabled) {
@@ -383,19 +474,20 @@ export class AuthService {
         },
       },
     });
-    if (!user?.employee || user.employee.status === 'OFFBOARDED')
+    if (!user?.employee || user.employee.status === 'OFFBOARDED' || user.status === 'SUSPENDED')
       throw new BadRequestException('Invitation account is unavailable');
     const employee = user.employee;
     const activatedAt = new Date();
     const passwordHash = await hash(input.password);
     await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.invitation.updateMany({
+        where: { id: invitation.id, status: 'PENDING', expiresAt: { gt: activatedAt } },
+        data: { status: 'ACCEPTED', acceptedAt: activatedAt },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('Activation link is invalid or expired');
       await tx.user.update({
         where: { id: user.id },
         data: { passwordHash, status: 'ACTIVE', emailVerifiedAt: activatedAt },
-      });
-      await tx.invitation.update({
-        where: { id: invitation.id },
-        data: { status: 'ACCEPTED', acceptedAt: activatedAt },
       });
       if (employee.status === 'PREBOARDING' && employee.joinedAt <= activatedAt) {
         const activatedEmployee = await tx.employee.update({
@@ -566,7 +658,7 @@ export class AuthService {
   }
 
   async requestPasswordResetOtp(input: ForgotPasswordDto) {
-    const challengeToken = randomBytes(32).toString('base64url');
+    const challengeToken = this.createDecoyToken();
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
     const resendAvailableAt = new Date(Date.now() + OTP_RESEND_COOLDOWN_MS);
     const generic = {
@@ -614,6 +706,8 @@ export class AuthService {
   }
 
   async resendPasswordResetOtp(input: ResendOtpDto) {
+    const decoy = this.resendDecoy(input.challengeToken);
+    if (decoy) return decoy;
     const challenge = await this.prisma.otpChallenge.findUnique({
       where: { challengeTokenHash: this.digest(input.challengeToken) },
       include: { user: { include: { employee: true, organization: true } } },
@@ -747,7 +841,7 @@ export class AuthService {
         },
       }),
     ]);
-    return { ...generic, resetUrl: process.env.NODE_ENV === 'production' ? undefined : resetUrl };
+    return { ...generic, resetUrl: isProductionLike() ? undefined : resetUrl };
   }
 
   async resetPassword(input: ResetPasswordDto) {
@@ -766,19 +860,21 @@ export class AuthService {
     )
       throw new BadRequestException('Password reset link is invalid or expired');
     const passwordHash = await hash(input.password);
-    await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
-      this.prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
-      this.prisma.passwordResetToken.updateMany({
-        where: { userId: record.userId, id: { not: record.id }, usedAt: null },
-        data: { usedAt: new Date() },
-      }),
-      this.prisma.otpChallenge.updateMany({
-        where: { userId: record.userId, usedAt: null },
-        data: { usedAt: new Date() },
-      }),
-      this.prisma.session.deleteMany({ where: { userId: record.userId } }),
-      this.prisma.auditLog.create({
+    await this.prisma.$transaction(async (tx) => {
+      const usedAt = new Date();
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: record.id, usedAt: null },
+        data: { usedAt },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('Password reset link is invalid or expired');
+      await tx.user.update({
+        where: { id: record.userId },
+        data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt } });
+      await tx.otpChallenge.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt } });
+      await tx.session.deleteMany({ where: { userId: record.userId } });
+      await tx.auditLog.create({
         data: {
           organizationId: record.organizationId,
           actorUserId: record.userId,
@@ -786,8 +882,8 @@ export class AuthService {
           resourceType: 'User',
           resourceId: record.userId,
         },
-      }),
-    ]);
+      });
+    });
     return { message: 'Password updated. Sign in again on all devices.' };
   }
 
