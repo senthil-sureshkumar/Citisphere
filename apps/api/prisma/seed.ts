@@ -3076,6 +3076,55 @@ async function main() {
       },
     });
 
+  // A finished pulse, so the engagement trend has real data: open pulses stay hidden until they close.
+  // Dates follow the seed run, which keeps it inside the default 30-day analytics range after a reseed.
+  const historicalPulseClosesAt = new Date(Date.now() - 7 * 86_400_000);
+  const historicalPulseDates = {
+    opensAt: new Date(historicalPulseClosesAt.getTime() - 14 * 86_400_000),
+    closesAt: historicalPulseClosesAt,
+  };
+  const existingHistoricalPulse = await prisma.engagementPulse.findFirst({
+    where: { organizationId: organization.id, title: 'Release readiness check-in' },
+  });
+  const historicalPulse = existingHistoricalPulse
+    ? await prisma.engagementPulse.update({
+        where: { id: existingHistoricalPulse.id },
+        data: { status: 'CLOSED', ...historicalPulseDates },
+      })
+    : await prisma.engagementPulse.create({
+        data: {
+          organizationId: organization.id,
+          createdByUserId: hr.user.id,
+          title: 'Release readiness check-in',
+          question: 'How ready did your team feel for the last release?',
+          status: 'CLOSED',
+          minimumResponses: 3,
+          ...historicalPulseDates,
+        },
+      });
+  for (const [index, score] of [4, 3, 4, 5, 3, 4].entries()) {
+    const comment = index === 2 ? 'Clearer release priorities helped the team plan its week.' : null;
+    await prisma.engagementResponse.upsert({
+      where: {
+        organizationId_pulseId_respondentHash: {
+          organizationId: organization.id,
+          pulseId: historicalPulse.id,
+          respondentHash: `northstar-history-${index + 1}`,
+        },
+      },
+      update: { score, comment, departmentId: engineeringDepartment.id },
+      create: {
+        organizationId: organization.id,
+        pulseId: historicalPulse.id,
+        departmentId: engineeringDepartment.id,
+        respondentHash: `northstar-history-${index + 1}`,
+        score,
+        comment,
+        createdAt: new Date(historicalPulseClosesAt.getTime() - 86_400_000),
+      },
+    });
+  }
+
   const assetFixtures = [
     {
       person: employee,

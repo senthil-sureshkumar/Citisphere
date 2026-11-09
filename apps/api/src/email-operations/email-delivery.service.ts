@@ -61,6 +61,14 @@ export function renderEmail(row: OutboxRow) {
   throw new Error(`Unsupported email template: ${row.template}`);
 }
 
+export const SENSITIVE_TEMPLATES = new Set([
+  'EMPLOYEE_ACTIVATION',
+  'PASSWORD_RESET',
+  'LOGIN_VERIFICATION',
+  'EMAIL_VERIFICATION',
+  'PASSWORD_RESET_OTP',
+]);
+
 @Injectable()
 export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EmailDeliveryService.name);
@@ -127,42 +135,48 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /** Updates apply only while this attempt still owns the row, so a stalled sender cannot overwrite a newer one. */
+  private ownedBy(row: OutboxRow) {
+    return { id: row.id, status: 'PROCESSING' as const, attempts: row.attempts + 1 };
+  }
+
   private async processOne() {
     const row = await this.claim();
     if (!row) return false;
+    const sensitive = SENSITIVE_TEMPLATES.has(row.template);
+    let providerId: string | null;
     try {
-      const result = await this.send(row);
-      await this.prisma.emailOutbox.update({
-        where: { id: row.id },
-        data: {
-          status: 'SENT',
-          sentAt: new Date(),
-          providerId: result.messageId || null,
-          lastError: null,
-          ...(row.template === 'EMPLOYEE_ACTIVATION' ||
-          row.template === 'PASSWORD_RESET' ||
-          row.template === 'LOGIN_VERIFICATION' ||
-          row.template === 'EMAIL_VERIFICATION' ||
-          row.template === 'PASSWORD_RESET_OTP'
-            ? { payload: { redacted: true } }
-            : {}),
-        },
-      });
-      this.logger.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
+      providerId = (await this.send(row)).messageId || null;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown email delivery error';
       const failed = row.attempts + 1 >= 5;
       const delayMinutes = Math.min(60, 2 ** Math.min(row.attempts, 5));
-      await this.prisma.emailOutbox.update({
-        where: { id: row.id },
+      await this.prisma.emailOutbox.updateMany({
+        where: this.ownedBy(row),
         data: {
           status: failed ? 'FAILED' : 'PENDING',
           lastError: message.slice(0, 1_000),
           nextAttemptAt: new Date(Date.now() + delayMinutes * 60_000),
+          // A permanently failed message must not keep a live code or activation link at rest.
+          ...(failed && sensitive ? { payload: { redacted: true } } : {}),
         },
       });
       this.logger.error(JSON.stringify({ event: 'email.failed', outboxId: row.id, message }));
+      return true;
     }
+    // The email has left. If recording that fails, let the error reach drain() rather than sending it again:
+    // the row stays PROCESSING until stale recovery, which is the bounded duplicate risk we accept.
+    await this.prisma.emailOutbox.updateMany({
+      where: this.ownedBy(row),
+      data: {
+        status: 'SENT',
+        sentAt: new Date(),
+        providerId,
+        lastError: null,
+        ...(sensitive ? { payload: { redacted: true } } : {}),
+      },
+    });
+    this.logger.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
     return true;
   }
 

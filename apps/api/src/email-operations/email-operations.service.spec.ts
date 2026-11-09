@@ -16,7 +16,7 @@ describe('EmailOperationsService', () => {
       emailOutbox: { findFirst: jest.fn().mockResolvedValue({ id: 'email-1', status: 'SENT' }), update },
     } as never);
     await expect(service.retry({ organizationId: 'org-a' } as never, 'email-1')).rejects.toThrow(
-      'Sent email cannot be retried',
+      'Only a failed or waiting email can be retried',
     );
     expect(update).not.toHaveBeenCalled();
   });

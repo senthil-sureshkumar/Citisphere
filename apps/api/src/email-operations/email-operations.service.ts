@@ -35,11 +35,18 @@ export class EmailOperationsService {
   async retry(auth: AuthContext, id: string) {
     const message = await this.prisma.emailOutbox.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!message) throw new NotFoundException('Email delivery record not found');
-    if (message.status === 'SENT') throw new BadRequestException('Sent email cannot be retried');
-    const updated = await this.prisma.emailOutbox.update({
-      where: { id },
+    if (message.status !== 'FAILED' && message.status !== 'PENDING')
+      throw new BadRequestException('Only a failed or waiting email can be retried');
+    const payload = message.payload as { redacted?: boolean } | null;
+    if (payload?.redacted)
+      throw new BadRequestException(
+        'This message held a single-use code or link that has been removed. Resend the invitation or request a new code.',
+      );
+    const requeued = await this.prisma.emailOutbox.updateMany({
+      where: { id, organizationId: auth.organizationId, status: message.status },
       data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date(), lastError: null },
     });
+    if (requeued.count !== 1) throw new BadRequestException('This email changed status. Refresh and try again.');
     await this.prisma.auditLog.create({
       data: {
         organizationId: auth.organizationId,
@@ -49,6 +56,6 @@ export class EmailOperationsService {
         resourceId: id,
       },
     });
-    return { id: updated.id, status: updated.status };
+    return { id, status: 'PENDING' as const };
   }
 }

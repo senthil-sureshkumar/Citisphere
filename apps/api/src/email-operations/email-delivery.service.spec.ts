@@ -77,13 +77,13 @@ describe('email delivery rendering', () => {
     const transaction = { $executeRaw: jest.fn(), $queryRaw: queryRaw, emailOutbox: { update } };
     const prisma = {
       $transaction: (callback: (client: typeof transaction) => unknown) => callback(transaction),
-      emailOutbox: { update },
+      emailOutbox: { update, updateMany: update },
     };
     const service = new EmailDeliveryService(prisma as never);
     await service.drain();
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'outbox-3' },
+        where: { id: 'outbox-3', status: 'PROCESSING', attempts: 1 },
         data: expect.objectContaining({ status: 'PENDING', lastError: 'provider unavailable' }),
       }),
     );
@@ -111,14 +111,81 @@ describe('email delivery rendering', () => {
     const transaction = { $executeRaw: jest.fn(), $queryRaw: queryRaw, emailOutbox: { update } };
     const prisma = {
       $transaction: (callback: (client: typeof transaction) => unknown) => callback(transaction),
-      emailOutbox: { update },
+      emailOutbox: { update, updateMany: update },
     };
     await new EmailDeliveryService(prisma as never).drain();
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'outbox-otp' },
+        where: { id: 'outbox-otp', status: 'PROCESSING', attempts: 1 },
         data: expect.objectContaining({ status: 'SENT', payload: { redacted: true } }),
       }),
+    );
+    process.env.EMAIL_DELIVERY_MODE = originalMode;
+  });
+
+  it('removes a live code from the payload when delivery fails permanently', async () => {
+    const originalMode = process.env.EMAIL_DELIVERY_MODE;
+    process.env.EMAIL_DELIVERY_MODE = 'embedded';
+    mockSendMail.mockRejectedValueOnce(new Error('provider unavailable'));
+    const update = jest.fn().mockResolvedValue({ count: 1 });
+    const queryRaw = jest
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: 'outbox-final',
+          recipient: 'employee@example.test',
+          subject: 'Verify email',
+          template: 'EMAIL_VERIFICATION',
+          payload: { firstName: 'Ari', organizationName: 'Northstar Labs', code: '123456' },
+          attempts: 4,
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    const transaction = { $executeRaw: jest.fn(), $queryRaw: queryRaw, emailOutbox: { update } };
+    const prisma = {
+      $transaction: (callback: (client: typeof transaction) => unknown) => callback(transaction),
+      emailOutbox: { update, updateMany: update },
+    };
+    await new EmailDeliveryService(prisma as never).drain();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'outbox-final', status: 'PROCESSING', attempts: 5 },
+        data: expect.objectContaining({ status: 'FAILED', payload: { redacted: true } }),
+      }),
+    );
+    process.env.EMAIL_DELIVERY_MODE = originalMode;
+  });
+
+  it('does not send again when recording a successful send fails', async () => {
+    const originalMode = process.env.EMAIL_DELIVERY_MODE;
+    process.env.EMAIL_DELIVERY_MODE = 'embedded';
+    mockSendMail.mockClear();
+    mockSendMail.mockResolvedValueOnce({ messageId: 'provider-2' });
+    const claim = jest.fn().mockResolvedValue({});
+    const record = jest.fn().mockRejectedValue(new Error('database unavailable'));
+    const queryRaw = jest
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: 'outbox-sent',
+          recipient: 'employee@example.test',
+          subject: 'Security notice',
+          template: 'SECURITY_NOTICE',
+          payload: { firstName: 'Ari', action: 'Your password changed.' },
+          attempts: 0,
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    const transaction = { $executeRaw: jest.fn(), $queryRaw: queryRaw, emailOutbox: { update: claim } };
+    const prisma = {
+      $transaction: (callback: (client: typeof transaction) => unknown) => callback(transaction),
+      emailOutbox: { update: claim, updateMany: record },
+    };
+    await new EmailDeliveryService(prisma as never).drain();
+    expect(mockSendMail).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'PENDING' }) }),
     );
     process.env.EMAIL_DELIVERY_MODE = originalMode;
   });
