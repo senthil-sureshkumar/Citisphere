@@ -7767,3 +7767,11 @@ html
     }
   }
 }
+
+/* Above the drawer breakpoint (820px) the sidebar is always visible, so its drawer controls do nothing. */
+@media (min-width: 821px) {
+  html body main.workspace-shell .mobile-menu,
+  html body main.workspace-shell .workspace-nav .workspace-logo button {
+    display: none !important;
+  }
+}

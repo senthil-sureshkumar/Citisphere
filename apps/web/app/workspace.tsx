@@ -1358,7 +1358,9 @@ export default function AccessibleWorkspace({
   const apiConnected = apiState === 'connected';
   const unreadCount = apiUnread ?? 0;
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 1080px)');
+    // Must match the stylesheet: the sidebar only becomes an off-canvas drawer at 820px and below. A wider JS
+    // breakpoint marks a visible sidebar `inert`, which silently swallows every click on it.
+    const media = window.matchMedia('(max-width: 820px)');
     function sync() {
       setIsMobile(media.matches);
     }
