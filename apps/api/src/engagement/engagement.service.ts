@@ -9,6 +9,7 @@ import {
 } from '../auth/organization-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePulseDto, RespondPulseDto, UpdatePulseDto } from './engagement.dto';
+import { isProductionLike } from '../runtime-environment';
 
 @Injectable()
 export class EngagementService {
@@ -18,7 +19,7 @@ export class EngagementService {
   ) {}
   private respondentHash(auth: AuthContext, pulseId: string) {
     const configured = this.config.get<string>('ENGAGEMENT_ANONYMITY_SECRET');
-    if (process.env.NODE_ENV === 'production' && (!configured || configured.length < 32))
+    if (isProductionLike() && (!configured || configured.length < 32))
       throw new Error('ENGAGEMENT_ANONYMITY_SECRET must contain at least 32 characters');
     const secret = configured || 'local-only-engagement-secret';
     return createHash('sha256').update(`${secret}:${auth.organizationId}:${pulseId}:${auth.userId}`).digest('hex');
@@ -84,7 +85,15 @@ export class EngagementService {
     const pulse = await this.prisma.engagementPulse.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!pulse) throw new NotFoundException('Engagement pulse not found');
     if (pulse.status === 'CLOSED') throw new BadRequestException('Closed pulses cannot be reopened');
-    const updated = await this.prisma.engagementPulse.update({ where: { id }, data: { status: input.status } });
+    const now = new Date();
+    const updated = await this.prisma.engagementPulse.update({
+      where: { id },
+      data: {
+        status: input.status,
+        // Closing early ends collection now, so the close date reporting relies on must say so.
+        ...(input.status === 'CLOSED' && pulse.closesAt > now ? { closesAt: now } : {}),
+      },
+    });
     await this.prisma.auditLog.create({
       data: {
         organizationId: auth.organizationId,
@@ -134,13 +143,25 @@ export class EngagementService {
     });
     if (!pulse) throw new NotFoundException('Engagement pulse not found');
     const count = pulse.responses.length;
+    // While a pulse can still receive responses, any changing result lets a viewer isolate the newest answer.
+    // The count is the only value allowed to move until the response set is final.
+    const closed = pulse.status === 'CLOSED' || (pulse.status === 'OPEN' && pulse.closesAt <= new Date());
+    if (!closed)
+      return {
+        pulseId: id,
+        responseCount: count,
+        available: false,
+        state: 'HIDDEN_UNTIL_CLOSED' as const,
+        message: 'Results are hidden until this pulse closes.',
+      };
     if (count < pulse.minimumResponses)
       return {
         pulseId: id,
         responseCount: count,
         minimumResponses: pulse.minimumResponses,
         available: false,
-        message: `${pulse.minimumResponses - count} more responses are required to protect anonymity.`,
+        state: 'BELOW_THRESHOLD' as const,
+        message: `This pulse closed with fewer than the ${pulse.minimumResponses} responses needed to protect anonymity, so its results stay hidden.`,
       };
     const distribution = [1, 2, 3, 4, 5].map((score) => ({
       score,
@@ -152,11 +173,16 @@ export class EngagementService {
       responseCount: count,
       minimumResponses: pulse.minimumResponses,
       available: true,
+      state: 'AVAILABLE' as const,
       average,
       distribution,
       comments:
         count >= Math.max(5, pulse.minimumResponses)
-          ? pulse.responses.map((response) => response.comment).filter(Boolean)
+          ? // Sorted, so the order says nothing about who responded when.
+            pulse.responses
+              .map((response) => response.comment)
+              .filter((comment): comment is string => Boolean(comment))
+              .sort((a, b) => a.localeCompare(b))
           : [],
     };
   }

@@ -16,6 +16,7 @@ describe('EngagementService', () => {
       engagementPulse: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'pulse',
+          status: 'CLOSED',
           minimumResponses: 3,
           responses: [
             { score: 5, comment: 'Good' },
@@ -39,6 +40,7 @@ describe('EngagementService', () => {
       engagementPulse: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'pulse',
+          status: 'CLOSED',
           minimumResponses: 3,
           responses: [
             { score: 5, comment: 'A' },
