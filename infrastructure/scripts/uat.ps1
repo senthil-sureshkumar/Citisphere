@@ -26,12 +26,12 @@ $accounts = @(
   ); DeniedRoutes = @() },
   @{ Role = 'Executive'; Email = 'aaron@northstar.local'; Routes = @(
     '/auth/me', '/auth/sessions', '/auth/mfa', '/dashboard', '/dashboard/work-items', '/people', '/profile/me',
-    '/attendance', '/attendance/today', '/attendance/team',
+    '/attendance', '/attendance/today',
     '/leave/balances', '/leave/policies', '/leave/holidays', '/leave/requests', '/notifications', '/documents',
     '/organization/settings', '/organization/branding', '/organization/departments', '/organization/locations', '/organization/teams',
     '/talent/goals', '/talent/reviews', '/talent/courses', '/service-requests',
     '/engagement/pulses', '/benefits', '/hr-operations/assets', '/hr-operations/expenses', '/insights/summary', '/subscriptions/current'
-  ); DeniedRoutes = @('/invitations', '/invitations/users/access', '/email-delivery/summary') }
+  ); DeniedRoutes = @('/invitations', '/invitations/users/access', '/email-delivery/summary', '/attendance/team') }
 )
 
 $results = [System.Collections.Generic.List[object]]::new()

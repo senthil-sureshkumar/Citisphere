@@ -30,7 +30,7 @@ $productionTemplate = Require-File 'production.env.example'
 if ($render -notmatch 'runtime:\s+docker' -or $render -notmatch 'plan:\s+free') { throw 'Render must use a free Docker web service.' }
 if ($render -notmatch 'Dockerfile\.api' -or $render -notmatch '/api/v1/ready') { throw 'Render must use the API Dockerfile and readiness endpoint.' }
 if ($render -match 'preDeployCommand') { throw 'Render Free must not rely on the paid pre-deploy command feature.' }
-if ($apiDockerfile -notmatch 'prisma\s+migrate\s+deploy\s+&&\s+node\s+dist/src/main\.js') { throw 'The API container must apply committed migrations successfully before starting NestJS.' }
+if ($apiDockerfile -notmatch 'prisma\s+migrate\s+deploy\s+&&\s+exec\s+node\s+dist/src/main\.js') { throw 'The API container must apply committed migrations successfully before starting NestJS.' }
 if ($render -match 'prisma\s+db\s+seed') { throw 'Render configuration must not seed production data.' }
 if ($render -notmatch 'EMAIL_DELIVERY_MODE[\s\S]+embedded') { throw 'Render must use embedded durable email delivery on the single free API service.' }
 if ($render -notmatch 'SMTP_PORT[\s\S]+2525') { throw 'Render SMTP must use the free-tier-compatible port 2525.' }

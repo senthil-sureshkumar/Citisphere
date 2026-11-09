@@ -21,18 +21,22 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
 overrides:
-  multer@<2.3.0: 2.3.0
+  multer@<2.5.0: ^2.5.0
   ajv@>=7.0.0-alpha.0 <8.18.0: ^8.18.0
   deepmerge-ts@<8.0.0: ^8.0.0
   js-yaml@>=4.0.0 <4.3.1: ^4.3.1
   lodash@<=4.17.23: ^4.17.24
   mysql2@<=3.23.0: ^3.23.1
-  next@>=16.0.0 <16.2.11: ^16.2.11
+  next@>=16.0.0 <16.4.5: ^16.4.5
   path-to-regexp@>=8.0.0 <8.4.0: ^8.4.0
+  proxy-addr@<2.0.8: ^2.0.8
+  body-parser@>=2.0.0 <2.4.0: ^2.4.0
+  source-map-js@<1.2.2: ^1.2.2
+  fast-uri@>=3.0.0 <3.1.9: ^3.1.9
   picomatch@>=4.0.0 <4.0.4: ^4.0.4
   postcss@<=8.5.22: ^8.5.23
-  qs@>=2.2.5 <6.16.0: ^6.16.0
-  sharp@<0.35.0: ^0.35.0
+  qs@>=2.2.5 <6.16.1: ^6.16.1
+  sharp@<0.35.5: ^0.35.5
   webpack@>=5.49.0 <=5.104.0: ^5.104.1
 minimumReleaseAgeExclude:
   - multer@2.3.0

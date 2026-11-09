@@ -11,7 +11,7 @@
   "dependencies": {
     "bullmq": "5.61.2",
     "ioredis": "5.8.2",
-    "nodemailer": "^9.1.0",
+    "nodemailer": "^10.3.1",
     "pg": "8.16.3"
   },
   "devDependencies": {
