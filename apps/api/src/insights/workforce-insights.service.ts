@@ -216,7 +216,9 @@ export class WorkforceInsightsService {
       if (point.date >= this.dateKey(currentPeriodStart)) currentExits += point.exits;
       else previousExits += point.exits;
     }
+    // Without complete history the comparison window is partly unknown, so an apparent rise is not evidence.
     if (
+      joinsExits.range.complete &&
       currentExits >= 2 &&
       currentExits >= previousExits + 1 &&
       (previousExits === 0 || currentExits >= previousExits * 1.5)

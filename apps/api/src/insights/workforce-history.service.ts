@@ -150,13 +150,34 @@ export class WorkforceHistoryService {
       },
       orderBy: [{ employeeId: 'asc' }, { effectiveAt: 'asc' }, { createdAt: 'asc' }],
     });
-    return { access, facts };
+    // Coverage is a property of all recorded history, not of the facts up to the requested end date: a range
+    // ending before history begins must report itself as uncovered instead of as a run of confirmed zeros.
+    const coverageFacts = await this.prisma.employeeWorkforceFact.findMany({
+      where: {
+        organizationId: access.organizationId,
+        ...(access.kind === 'DEPARTMENT'
+          ? { OR: [{ departmentId: access.departmentId }, { previousDepartmentId: access.departmentId }] }
+          : {}),
+      },
+      select: { eventType: true, effectiveAt: true, active: true },
+    });
+    return { access, facts, coverageFacts };
   }
 
-  private coverage(facts: WorkforceFact[], requestedFrom: Date, timezone: string) {
-    const baselines = facts.filter((fact) => fact.eventType === 'BASELINE').map((fact) => fact.effectiveAt.getTime());
-    const firstKnown = facts.length ? Math.min(...facts.map((fact) => fact.effectiveAt.getTime())) : null;
-    const completeFrom = baselines.length ? Math.max(...baselines) : firstKnown;
+  private coverage(
+    facts: Pick<WorkforceFact, 'eventType' | 'effectiveAt' | 'active'>[],
+    requestedFrom: Date,
+    timezone: string,
+  ) {
+    let latestBaseline: number | null = null;
+    let firstActive: number | null = null;
+    for (const fact of facts) {
+      const at = fact.effectiveAt.getTime();
+      if (fact.eventType === 'BASELINE') latestBaseline = Math.max(latestBaseline ?? at, at);
+      // Only a known active state proves the workforce existed; a backdated preboarding record does not.
+      if (fact.active === true) firstActive = Math.min(firstActive ?? at, at);
+    }
+    const completeFrom = latestBaseline ?? firstActive;
     if (completeFrom === null) return { coverageFrom: null, from: requestedFrom, complete: false };
     const coverageDate = new Date(`${this.dateKeyInTimezone(new Date(completeFrom), timezone)}T00:00:00.000Z`);
     return {
@@ -193,8 +214,8 @@ export class WorkforceHistoryService {
 
   private async headcountForAccess(access: HistoryAccess, input: WorkforceAnalyticsRangeDto) {
     const requested = await this.range(access.organizationId, input);
-    const { facts } = await this.scopedFacts(access, requested.instantThrough);
-    const coverage = this.coverage(facts, requested.from, requested.timezone);
+    const { facts, coverageFacts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(coverageFacts, requested.from, requested.timezone);
     const grouped = this.factsByEmployee(facts);
     const points: Array<{ date: string; headcount: number; inactive: number }> = [];
     for (
@@ -232,8 +253,8 @@ export class WorkforceHistoryService {
   async joinsExits(auth: AuthContext, input: WorkforceAnalyticsRangeDto = {}) {
     const access = this.access(auth);
     const requested = await this.range(access.organizationId, input);
-    const { facts } = await this.scopedFacts(access, requested.instantThrough);
-    const coverage = this.coverage(facts, requested.from, requested.timezone);
+    const { facts, coverageFacts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(coverageFacts, requested.from, requested.timezone);
     const byDay = new Map<string, { date: string; joins: number; exits: number }>();
     for (const fact of facts) {
       if (fact.effectiveAt < requested.instantFrom || fact.effectiveAt > requested.instantThrough) continue;
@@ -256,8 +277,8 @@ export class WorkforceHistoryService {
   async movements(auth: AuthContext, input: WorkforceAnalyticsRangeDto = {}) {
     const access = this.access(auth);
     const requested = await this.range(access.organizationId, input);
-    const { facts } = await this.scopedFacts(access, requested.instantThrough);
-    const coverage = this.coverage(facts, requested.from, requested.timezone);
+    const { facts, coverageFacts } = await this.scopedFacts(access, requested.instantThrough);
+    const coverage = this.coverage(coverageFacts, requested.from, requested.timezone);
     const byDay = new Map<
       string,
       { date: string; departmentMoves: number; teamMoves: number; inbound: number; outbound: number }

@@ -221,19 +221,27 @@ export class InsightsService {
         select: { startDate: true, days: true, status: true },
         orderBy: { startDate: 'asc' },
       }),
+      // The selected range chooses whole pulses by close date and never slices responses. A slice would let a
+      // viewer compare two aggregates differing by one person. A pulse is reported only once its response set is
+      // final, because polling an open pulse reveals each new response the same way.
       this.prisma.engagementPulse.findMany({
         where: {
           organizationId: access.organizationId,
-          responses: { some: { createdAt: instantRangeWhere, ...(departmentId ? { departmentId } : {}) } },
+          status: { in: ['OPEN', 'CLOSED'] },
+          closesAt: {
+            gte: instantRangeWhere.gte,
+            lte: new Date(Math.min(instantRangeWhere.lte.getTime(), Date.now())),
+          },
+          responses: { some: departmentId ? { departmentId } : {} },
         },
         select: {
           id: true,
           title: true,
+          closesAt: true,
           minimumResponses: true,
           responses: {
-            where: { createdAt: instantRangeWhere, ...(departmentId ? { departmentId } : {}) },
-            select: { score: true, createdAt: true },
-            orderBy: { createdAt: 'asc' },
+            where: departmentId ? { departmentId } : {},
+            select: { score: true },
           },
         },
       }),
@@ -342,10 +350,7 @@ export class InsightsService {
       .map((pulse) => ({
         pulseId: pulse.id,
         title: pulse.title,
-        date: this.dateKeyInTimezone(
-          pulse.responses[pulse.responses.length - 1]!.createdAt,
-          organizationContext.timezone,
-        ),
+        date: this.dateKeyInTimezone(pulse.closesAt, organizationContext.timezone),
         responseCount: pulse.responses.length,
         averageScore: Number(
           (pulse.responses.reduce((total, response) => total + response.score, 0) / pulse.responses.length).toFixed(2),
@@ -414,7 +419,7 @@ export class InsightsService {
         attendance: 'Groups stored attendance entries by work date; completed means a check-out timestamp exists.',
         leave: 'Groups stored leave requests by start date and sums their recorded approved or pending day values.',
         engagement:
-          'Shows pulse averages only when scoped responses in the selected range meet that pulse anonymity threshold.',
+          'Shows a pulse average on its close date, only after the pulse has closed, using all of its responses in scope and only when they meet its anonymity threshold. Pulses still collecting responses are not shown.',
         performance:
           'Goal states derive from persisted progress and due dates; goal progress averages unfinished goals. Review trends use completed reviews and average only persisted ratings.',
         recruitment:

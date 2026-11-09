@@ -31,20 +31,15 @@ export class DashboardService {
     const isHr = auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
     const executive = auth.roles.find((entry) => entry.role === 'EXECUTIVE');
     const role = isHr ? 'HR' : executive ? 'EXECUTIVE' : 'EMPLOYEE';
-    const departmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
-    const employeeFilter = departmentId ? { departmentId } : {};
+    // Named work items are HR's. Executives and employees see only their own; Executive decisions come from plans.
+    const selfOnly = role !== 'HR';
     const now = new Date();
 
     const [leave, lifecycle, requests, reviews, applications] = await Promise.all([
       this.prisma.leaveRequest.findMany({
-        where:
-          role === 'EMPLOYEE'
-            ? { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'PENDING' }
-            : {
-                organizationId: auth.organizationId,
-                status: 'PENDING',
-                ...(departmentId ? { employee: employeeFilter } : {}),
-              },
+        where: selfOnly
+          ? { organizationId: auth.organizationId, employeeId: auth.employeeId, status: 'PENDING' }
+          : { organizationId: auth.organizationId, status: 'PENDING' },
         include: { employee: { select: { firstName: true, lastName: true } }, policy: { select: { name: true } } },
         orderBy: { createdAt: 'asc' },
         take: 20,
@@ -53,11 +48,7 @@ export class DashboardService {
         where: {
           organizationId: auth.organizationId,
           status: { in: ['TODO', 'IN_PROGRESS', 'BLOCKED'] },
-          ...(role === 'EMPLOYEE'
-            ? { assigneeUserId: auth.userId }
-            : departmentId
-              ? { plan: { employee: employeeFilter } }
-              : {}),
+          ...(selfOnly ? { assigneeUserId: auth.userId } : {}),
         },
         include: { plan: { include: { employee: { select: { firstName: true, lastName: true } } } } },
         orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
@@ -81,7 +72,7 @@ export class DashboardService {
         where: {
           organizationId: auth.organizationId,
           status: { not: 'COMPLETE' },
-          ...(role === 'EMPLOYEE' ? { employeeId: auth.employeeId } : departmentId ? { employee: employeeFilter } : {}),
+          ...(selfOnly ? { employeeId: auth.employeeId } : {}),
         },
         include: { employee: { select: { firstName: true, lastName: true } } },
         orderBy: { dueDate: 'asc' },
@@ -113,17 +104,16 @@ export class DashboardService {
       ...leave.map((item) => ({
         id: `leave:${item.id}`,
         type: 'LEAVE',
-        title:
-          role === 'EMPLOYEE'
-            ? `${item.policy.name} request`
-            : `Review leave for ${item.employee.firstName} ${item.employee.lastName}`,
+        title: selfOnly
+          ? `${item.policy.name} request`
+          : `Review leave for ${item.employee.firstName} ${item.employee.lastName}`,
         detail: `${Number(item.days)} day${Number(item.days) === 1 ? '' : 's'} · ${item.reason}`,
         status: item.status,
         priority: 'NORMAL',
         dueAt: item.startDate.toISOString(),
         createdAt: item.createdAt.toISOString(),
-        route: role === 'EMPLOYEE' ? 'My Leave' : 'Attendance & Leave',
-        action: role === 'EMPLOYEE' ? 'Track request' : 'Review request',
+        route: selfOnly ? 'My Leave' : 'Attendance & Leave',
+        action: selfOnly ? 'Track request' : 'Review request',
       })),
       ...lifecycle.map((item) => ({
         id: `lifecycle:${item.id}`,
@@ -158,7 +148,7 @@ export class DashboardService {
         priority: priorityForDate(item.dueDate),
         dueAt: item.dueDate.toISOString(),
         createdAt: item.createdAt.toISOString(),
-        route: role === 'EMPLOYEE' ? 'My Performance' : 'Performance',
+        route: selfOnly ? 'My Performance' : 'Performance',
         action: 'Open review',
       })),
       ...applications.map((item) => ({
@@ -437,22 +427,26 @@ export class DashboardService {
         learningProgress,
         latestPayDate: latestPay?.run.payDate.toISOString() ?? null,
       },
-      responsibility: {
-        people,
-        departments,
-        pendingApprovals: pending,
-        lifecycleTasks: lifecycle,
-        openRoles,
-        onboardingPlans,
-        offboardingPlans,
-        openReviews,
-        attendanceRecordedToday,
-        onLeaveToday,
-        applications: hiringApplications.length,
-        screening: hiringApplications.filter((application) => application.stage === 'SCREENING').length,
-        interviews: hiringApplications.filter((application) => application.stage === 'INTERVIEW').length,
-        offers: hiringApplications.filter((application) => application.stage === 'OFFER').length,
-      },
+      // Tenant-wide operational counts are not for personal (SELF) users.
+      responsibility:
+        role === 'EMPLOYEE'
+          ? undefined
+          : {
+              people,
+              departments,
+              pendingApprovals: pending,
+              lifecycleTasks: lifecycle,
+              openRoles,
+              onboardingPlans,
+              offboardingPlans,
+              openReviews,
+              attendanceRecordedToday,
+              onLeaveToday,
+              applications: hiringApplications.length,
+              screening: hiringApplications.filter((application) => application.stage === 'SCREENING').length,
+              interviews: hiringApplications.filter((application) => application.stage === 'INTERVIEW').length,
+              offers: hiringApplications.filter((application) => application.stage === 'OFFER').length,
+            },
     };
   }
 }

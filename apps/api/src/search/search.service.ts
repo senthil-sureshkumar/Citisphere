@@ -34,7 +34,10 @@ export class SearchService {
       this.prisma.employeeDocument.findMany({
         where: {
           organizationId: auth.organizationId,
-          employee: employeeWhere,
+          // Document titles can themselves be sensitive, so only HR searches beyond its own documents.
+          employee: isHr
+            ? { organizationId: auth.organizationId }
+            : { organizationId: auth.organizationId, id: auth.employeeId },
           OR: [
             { title: { contains: query, mode: 'insensitive' } },
             { fileName: { contains: query, mode: 'insensitive' } },

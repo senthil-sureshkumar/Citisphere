@@ -128,6 +128,7 @@ describe('WorkforceHistoryService', () => {
     const findMany = jest
       .fn()
       .mockResolvedValueOnce([{ employeeId: 'employee-a' }])
+      .mockResolvedValueOnce([movement])
       .mockResolvedValueOnce([movement]);
     const prisma = {
       organization: { findUnique: jest.fn().mockResolvedValue({ timezone: 'UTC' }) },

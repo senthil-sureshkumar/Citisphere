@@ -109,17 +109,16 @@ describe('InsightsService scope enforcement', () => {
       {
         id: 'pulse-a',
         title: 'Pulse',
+        closesAt: new Date('2026-09-12T09:00:00.000Z'),
         minimumResponses: 2,
-        responses: [
-          { score: 4, createdAt: new Date('2026-09-12T08:00:00.000Z') },
-          { score: 2, createdAt: new Date('2026-09-12T09:00:00.000Z') },
-        ],
+        responses: [{ score: 4 }, { score: 2 }],
       },
       {
         id: 'pulse-hidden',
         title: 'Below threshold',
+        closesAt: new Date('2026-09-12T10:00:00.000Z'),
         minimumResponses: 2,
-        responses: [{ score: 1, createdAt: new Date('2026-09-12T10:00:00.000Z') }],
+        responses: [{ score: 1 }],
       },
     ]);
     prisma.performanceReview.findMany.mockResolvedValue([
@@ -243,8 +242,9 @@ describe('InsightsService scope enforcement', () => {
       {
         id: 'pulse-a',
         title: 'Local pulse',
+        closesAt: localMorning,
         minimumResponses: 1,
-        responses: [{ score: 4, createdAt: localMorning }],
+        responses: [{ score: 4 }],
       },
     ]);
     prisma.performanceReview.findMany.mockResolvedValue([{ completedAt: localMorning, rating: 5 }]);
