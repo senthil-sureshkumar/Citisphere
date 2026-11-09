@@ -16,9 +16,9 @@ const employeeAuth: AuthContext = {
 const hrAuth: AuthContext = { ...employeeAuth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] };
 
 describe('PayrollService controls', () => {
-  it('keeps organization payroll runs outside employee access', () => {
+  it('keeps organization payroll runs outside employee access', async () => {
     const service = new PayrollService({} as never);
-    expect(() => service.runs(employeeAuth)).toThrow(ForbiddenException);
+    await expect(service.runs(employeeAuth)).rejects.toThrow(ForbiddenException);
   });
 
   it('rejects skipped payroll states', async () => {

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { assertIndependentDecision } from '../auth/independent-decision';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -22,20 +23,13 @@ export class HrOperationsService {
   private isHr(auth: AuthContext) {
     return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION');
   }
-  private executive(auth: AuthContext) {
-    return auth.roles.find((item) => item.role === 'EXECUTIVE');
+  /** Tenant rows are HR only; `mine` keeps the personal workspace self-only even for HR. */
+  private employeeScope(auth: AuthContext, scope?: string) {
+    return this.isHr(auth) && scope !== 'mine' ? {} : { employeeId: auth.employeeId };
   }
-  private employeeScope(auth: AuthContext) {
-    const executive = this.executive(auth);
-    return this.isHr(auth) || executive?.scope === 'ORGANIZATION'
-      ? {}
-      : executive?.scope === 'DEPARTMENT'
-        ? { employee: { departmentId: executive.departmentId } }
-        : { employeeId: auth.employeeId };
-  }
-  assets(auth: AuthContext) {
+  assets(auth: AuthContext, scope?: string) {
     return this.prisma.companyAsset.findMany({
-      where: { organizationId: auth.organizationId, ...this.employeeScope(auth) },
+      where: { organizationId: auth.organizationId, ...this.employeeScope(auth, scope) },
       include: {
         employee: { select: { id: true, firstName: true, lastName: true, employeeNumber: true, departmentId: true } },
       },
@@ -94,9 +88,9 @@ export class HrOperationsService {
     });
     return updated;
   }
-  expenses(auth: AuthContext) {
+  expenses(auth: AuthContext, scope?: string) {
     return this.prisma.expenseClaim.findMany({
-      where: { organizationId: auth.organizationId, ...this.employeeScope(auth) },
+      where: { organizationId: auth.organizationId, ...this.employeeScope(auth, scope) },
       include: {
         employee: {
           select: {
@@ -144,6 +138,7 @@ export class HrOperationsService {
         if (!claim) throw new NotFoundException('Expense claim not found');
         if (!this.isHr(auth) && claim.employee.managerId !== auth.employeeId)
           throw new ForbiddenException('Only the employee manager or organization HR can decide this expense');
+        await assertIndependentDecision(tx, auth, claim.employeeId, 'Deciding an expense claim');
         const changed = await tx.expenseClaim.updateMany({
           where: { id, organizationId: auth.organizationId, status: 'SUBMITTED' },
           data: {
@@ -181,6 +176,11 @@ export class HrOperationsService {
   }
   async markExpensePaid(auth: AuthContext, id: string) {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
+    const claim = await this.prisma.expenseClaim.findFirst({
+      where: { id, organizationId: auth.organizationId },
+      select: { employeeId: true },
+    });
+    if (claim) await assertIndependentDecision(this.prisma, auth, claim.employeeId, 'Paying an expense claim');
     const changed = await this.prisma.expenseClaim.updateMany({
       where: { id, organizationId: auth.organizationId, status: 'APPROVED' },
       data: { status: 'PAID', paidAt: new Date() },

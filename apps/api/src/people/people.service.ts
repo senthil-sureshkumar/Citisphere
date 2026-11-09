@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthContext } from '../auth/auth.types';
+import { assertHrContinuity } from '../auth/independent-decision';
 import type { Prisma } from '../generated/prisma/client';
 import {
   departmentScopeWhere,
@@ -14,6 +15,7 @@ import {
   hasOrganizationHrAccess,
   requireOrganizationHr,
 } from '../auth/organization-scope';
+import { isSerializationConflict } from '../prisma/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { workforceFactData } from '../insights/workforce-history.fact';
 import {
@@ -24,6 +26,7 @@ import {
   UpdateEmployeeStatutoryDto,
   UpdateUserAccessDto,
 } from './people.dto';
+import { isProductionLike } from '../runtime-environment';
 
 @Injectable()
 export class PeopleService {
@@ -101,7 +104,7 @@ export class PeopleService {
     return `${(process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0]!.trim()}/activate?token=${token}`;
   }
   private developmentLink(token: string) {
-    return process.env.NODE_ENV === 'production' ? undefined : this.activationUrl(token);
+    return isProductionLike() ? undefined : this.activationUrl(token);
   }
 
   departments(auth: AuthContext) {
@@ -166,10 +169,11 @@ export class PeopleService {
         esicNumber: undefined,
         bankAccountLast4: undefined,
         bankIfsc: undefined,
+        taxRegime: undefined,
+        // The change history shows what kind of change happened and when; HR's stated reason stays with HR.
         changes: employee.changes.map((change) => ({
           id: change.id,
           changeType: change.changeType,
-          reason: change.reason,
           effectiveAt: change.effectiveAt,
           createdAt: change.createdAt,
         })),
@@ -181,6 +185,30 @@ export class PeopleService {
       esicNumber: this.mask(employee.esicNumber, 4),
       bankIfsc: employee.bankIfsc ? `${employee.bankIfsc.slice(0, 4)}•••••••` : null,
     };
+  }
+
+  /**
+   * Workforce facts are full-state snapshots and the latest by effective date wins, so a change dated before
+   * an already-effective fact would be silently overridden by that older snapshot. Reject it, except on the
+   * same day, where a date-only input is simply ordered after the facts already recorded that day.
+   */
+  private async chronologicalEffectiveAt(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    employeeId: string,
+    requested: Date,
+  ) {
+    const latest = await tx.employeeWorkforceFact.findFirst({
+      where: { organizationId, employeeId, effectiveAt: { lte: new Date() } },
+      orderBy: { effectiveAt: 'desc' },
+      select: { effectiveAt: true },
+    });
+    if (!latest || requested >= latest.effectiveAt) return requested;
+    if (requested.toISOString().slice(0, 10) === latest.effectiveAt.toISOString().slice(0, 10))
+      return new Date(latest.effectiveAt.getTime() + 1);
+    throw new BadRequestException(
+      `This change cannot take effect before the latest recorded workforce change on ${latest.effectiveAt.toISOString().slice(0, 10)}`,
+    );
   }
 
   async update(auth: AuthContext, id: string, input: UpdateEmployeeDto) {
@@ -239,6 +267,8 @@ export class PeopleService {
     };
     const before = this.snapshot(employee);
     return this.prisma.$transaction(async (tx) => {
+      if (input.status === 'OFFBOARDED' && employee.status !== 'OFFBOARDED' && employee.userId)
+        await assertHrContinuity(tx, auth.organizationId, employee.userId);
       const updated = await tx.employee.update({
         where: { id },
         data,
@@ -269,6 +299,10 @@ export class PeopleService {
       });
       const statusChanged = updated.status !== employee.status;
       const assignmentChanged = updated.departmentId !== employee.departmentId || updated.teamId !== employee.teamId;
+      const factEffectiveAt =
+        statusChanged || assignmentChanged
+          ? await this.chronologicalEffectiveAt(tx, auth.organizationId, id, change.effectiveAt)
+          : change.effectiveAt;
       if (statusChanged) {
         await tx.employeeWorkforceFact.create({
           data: workforceFactData({
@@ -276,7 +310,7 @@ export class PeopleService {
             previous: employee,
             eventType:
               updated.status === 'OFFBOARDED' && employee.status !== 'OFFBOARDED' ? 'EMPLOYMENT_END' : 'STATUS_CHANGE',
-            effectiveAt: change.effectiveAt,
+            effectiveAt: factEffectiveAt,
             source: 'EMPLOYEE_CHANGE',
             sourceKey: `employee-change:${change.id}:status`,
             recordedByUserId: auth.userId,
@@ -312,7 +346,7 @@ export class PeopleService {
             employee: updated,
             previous: employee,
             eventType: 'ASSIGNMENT_CHANGE',
-            effectiveAt: change.effectiveAt,
+            effectiveAt: factEffectiveAt,
             source: 'EMPLOYEE_CHANGE',
             sourceKey: `employee-change:${change.id}:assignment`,
             recordedByUserId: auth.userId,
@@ -590,7 +624,7 @@ export class PeopleService {
         { isolationLevel: 'Serializable' },
       )
       .catch((error: unknown) => {
-        if ((error as { code?: string }).code === 'P2034')
+        if (isSerializationConflict(error))
           throw new ConflictException('Employee capacity changed while creating the account. Try again.');
         if ((error as { code?: string }).code === 'P2002')
           throw new ConflictException('That work email or employee number already exists in this organization');
@@ -598,9 +632,9 @@ export class PeopleService {
       });
     return {
       ...result,
-      activationToken: process.env.NODE_ENV === 'production' ? undefined : token,
+      activationToken: isProductionLike() ? undefined : token,
       activationUrl: this.developmentLink(token),
-      delivery: process.env.NODE_ENV === 'production' ? 'QUEUED' : 'DEVELOPMENT_TOKEN_RETURNED',
+      delivery: isProductionLike() ? 'QUEUED' : 'DEVELOPMENT_TOKEN_RETURNED',
     };
   }
 
@@ -774,19 +808,8 @@ export class PeopleService {
     const removesOrganizationHr =
       target.assignments.some((assignment) => assignment.role === 'HR' && assignment.scope === 'ORGANIZATION') &&
       !(input.roleCode === 'HR' && input.scopeType === 'ORGANIZATION');
-    if (removesOrganizationHr) {
-      const hrCount = await this.prisma.roleAssignment.count({
-        where: {
-          organizationId: auth.organizationId,
-          role: 'HR',
-          scope: 'ORGANIZATION',
-          user: { status: { in: ['INVITED', 'ACTIVE'] }, employee: { is: { status: { not: 'OFFBOARDED' } } } },
-        },
-      });
-      if (hrCount <= 1)
-        throw new ConflictException('Assign another organization HR before removing the last HR access');
-    }
-    await this.prisma.$transaction(async (tx) => {
+    const applyAccessChange = async (tx: Prisma.TransactionClient) => {
+      if (removesOrganizationHr) await assertHrContinuity(tx, auth.organizationId, userId);
       await tx.roleAssignment.deleteMany({ where: { organizationId: auth.organizationId, userId } });
       await tx.roleAssignment.create({
         data: { organizationId: auth.organizationId, userId, role: 'EMPLOYEE', scope: 'SELF' },
@@ -828,7 +851,9 @@ export class PeopleService {
           },
         },
       });
-    });
+    };
+    // Serializable: two HRs removing each other concurrently must not both pass the continuity check.
+    await this.prisma.$transaction(applyAccessChange, { isolationLevel: 'Serializable' });
     return { updated: true, sessionsRevoked: true };
   }
 

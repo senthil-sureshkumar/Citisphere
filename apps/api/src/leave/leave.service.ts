@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { assertIndependentDecision } from '../auth/independent-decision';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateHolidayDto,
@@ -231,14 +232,11 @@ export class LeaveService {
     const department = auth.roles.find(
       (entry) => entry.role === 'EXECUTIVE' && entry.scope === 'DEPARTMENT',
     )?.departmentId;
+    // Executives see their own requests here; department leave reaches them only as aggregates.
     const where =
-      scope === 'mine'
-        ? { organizationId: auth.organizationId, employeeId: auth.employeeId }
-        : hr
-          ? { organizationId: auth.organizationId }
-          : department
-            ? { organizationId: auth.organizationId, employee: { departmentId: department } }
-            : { organizationId: auth.organizationId, employeeId: auth.employeeId };
+      scope !== 'mine' && hr
+        ? { organizationId: auth.organizationId }
+        : { organizationId: auth.organizationId, employeeId: auth.employeeId };
     return this.prisma.leaveRequest.findMany({
       where,
       include: {
@@ -254,6 +252,9 @@ export class LeaveService {
     const end = new Date(`${input.endDate}T00:00:00.000Z`);
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start)
       throw new BadRequestException('Select a valid leave period');
+    // The working-day calculation walks every date, so the range must be bounded before it runs.
+    if (end.getTime() - start.getTime() > 366 * 86_400_000)
+      throw new BadRequestException('A leave request cannot span more than one year');
     const holidays = await this.prisma.holiday.findMany({
       where: { organizationId: auth.organizationId, holidayDate: { gte: start, lte: end } },
       select: { holidayDate: true },
@@ -355,6 +356,7 @@ export class LeaveService {
         const isManager = request.employee.managerId === auth.employeeId;
         if (!this.isHr(auth) && !isManager)
           throw new ForbiddenException('Only the employee manager or organization HR can decide this request');
+        await assertIndependentDecision(tx, auth, request.employeeId, 'Deciding a leave request');
         const holidays = await tx.holiday.findMany({
           where: { organizationId: auth.organizationId, holidayDate: { gte: request.startDate, lte: request.endDate } },
           select: { holidayDate: true },

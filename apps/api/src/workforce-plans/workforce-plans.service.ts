@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { resolveOrganizationalAccess, type OrganizationalAccess } from '../auth/organization-scope';
 import type { AuthContext } from '../auth/auth.types';
 import { WorkforcePlanApprovalState, WorkforcePlanStatus, WorkforceScenarioStatus } from '../generated/prisma/enums';
@@ -22,6 +28,13 @@ type ScenarioResult = {
       }
     | { allocation: 'UNALLOCATED'; explanation: string };
 };
+
+/** Audit actions that make a user a proposer of a plan, and so ineligible to approve it. */
+const PROPOSER_ACTIONS = ['WORKFORCE_PLAN_CREATED', 'WORKFORCE_PLAN_UPDATED', 'WORKFORCE_PLAN_SUBMITTED'];
+const SELF_APPROVAL_MESSAGE =
+  'Separation of duties: you authored, edited or submitted this plan, so an independent Executive must approve it';
+
+export type PlanDecisionEligibility = { canApprove: boolean; canReject: boolean; reason: string | null };
 
 @Injectable()
 export class WorkforcePlansService {
@@ -186,9 +199,53 @@ export class WorkforcePlansService {
     return { scope: access.kind, departments, scenarios, owners };
   }
 
+  /**
+   * Plan ids (from those given) that this user proposed: authored, edited or submitted.
+   * Audit rows are written in the same transaction as the change, so they are a complete record.
+   */
+  private async proposedPlanIds(
+    client: Pick<Prisma.TransactionClient, 'auditLog'>,
+    organizationId: string,
+    userId: string,
+    planIds: string[],
+  ) {
+    if (!planIds.length) return new Set<string>();
+    const entries = await client.auditLog.findMany({
+      where: {
+        organizationId,
+        actorUserId: userId,
+        resourceType: 'WorkforcePlan',
+        resourceId: { in: planIds },
+        action: { in: PROPOSER_ACTIONS },
+      },
+      select: { resourceId: true },
+    });
+    return new Set(entries.map((entry) => entry.resourceId).filter((id): id is string => Boolean(id)));
+  }
+
+  private decisionEligibility(
+    auth: AuthContext,
+    plan: { departmentId: string | null; status: WorkforcePlanStatus; createdByUserId: string },
+    proposed: boolean,
+  ): PlanDecisionEligibility {
+    if (plan.status !== WorkforcePlanStatus.SUBMITTED)
+      return { canApprove: false, canReject: false, reason: 'Only a submitted plan can be approved or rejected' };
+    const assignment = auth.roles.some(
+      (entry) =>
+        entry.role === 'EXECUTIVE' &&
+        (entry.scope === 'ORGANIZATION' ||
+          (entry.scope === 'DEPARTMENT' && Boolean(entry.departmentId) && entry.departmentId === plan.departmentId)),
+    );
+    if (!assignment)
+      return { canApprove: false, canReject: false, reason: 'An Executive with scope over this plan decides it' };
+    if (proposed || plan.createdByUserId === auth.userId)
+      return { canApprove: false, canReject: true, reason: SELF_APPROVAL_MESSAGE };
+    return { canApprove: true, canReject: true, reason: null };
+  }
+
   async list(auth: AuthContext) {
     const access = this.access(auth);
-    return this.prisma.workforcePlan.findMany({
+    const plans = await this.prisma.workforcePlan.findMany({
       where: this.scopeWhere(access),
       include: {
         department: { select: { id: true, name: true } },
@@ -206,6 +263,16 @@ export class WorkforcePlansService {
       },
       orderBy: { updatedAt: 'desc' },
     });
+    const proposed = await this.proposedPlanIds(
+      this.prisma,
+      access.organizationId,
+      auth.userId,
+      plans.filter((plan) => plan.status === WorkforcePlanStatus.SUBMITTED).map((plan) => plan.id),
+    );
+    return plans.map((plan) => ({
+      ...plan,
+      decisionEligibility: this.decisionEligibility(auth, plan, proposed.has(plan.id)),
+    }));
   }
 
   private async scopedPlan(access: OrganizationalAccess, id: string) {
@@ -239,7 +306,157 @@ export class WorkforcePlansService {
       include: { actor: { select: { email: true } } },
       orderBy: { createdAt: 'asc' },
     });
-    return { ...plan, auditHistory };
+    const proposed = auditHistory.some(
+      (entry) => entry.actorUserId === auth.userId && PROPOSER_ACTIONS.includes(entry.action),
+    );
+    return { ...plan, auditHistory, decisionEligibility: this.decisionEligibility(auth, plan, proposed) };
+  }
+
+  /**
+   * The plan's connected record, from evidence to measured outcome. Read-only and computed from source
+   * records. Hiring appears only as counts, so it is safe for Executives and holds no candidate data.
+   */
+  async trace(auth: AuthContext, id: string) {
+    const access = this.access(auth);
+    const plan = await this.scopedPlan(access, id);
+    const snapshot = plan.baselineSnapshot as {
+      relatedInsights?: Array<{ id: string }>;
+      scenarioBaseline?: { relatedInsights?: Array<{ id: string }> };
+    } | null;
+    const insightIds = (snapshot?.relatedInsights ?? snapshot?.scenarioBaseline?.relatedInsights ?? []).map(
+      (insight) => insight.id,
+    );
+    const opening = plan.recruitmentDemand?.jobOpening ?? null;
+    const [insights, seats, hireDates, decisionHistory] = await Promise.all([
+      insightIds.length
+        ? this.prisma.workforceInsight.findMany({
+            where: { id: { in: insightIds }, ...this.scopeWhere(access) },
+            select: { id: true, type: true, severity: true, status: true, explanation: true, detectedAt: true },
+          })
+        : Promise.resolve([]),
+      opening
+        ? this.prisma.jobApplication.groupBy({
+            by: ['stage'],
+            where: {
+              organizationId: access.organizationId,
+              jobOpeningId: opening.id,
+              stage: { in: ['OFFER', 'HIRED'] },
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      opening
+        ? this.prisma.jobApplication.aggregate({
+            where: { organizationId: access.organizationId, jobOpeningId: opening.id, stage: 'HIRED' },
+            _min: { convertedAt: true },
+            _max: { convertedAt: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.auditLog.findMany({
+        where: {
+          organizationId: access.organizationId,
+          resourceType: 'WorkforcePlan',
+          resourceId: id,
+          action: { in: ['WORKFORCE_PLAN_SUBMITTED', 'WORKFORCE_PLAN_APPROVED', 'WORKFORCE_PLAN_REJECTED'] },
+        },
+        select: { action: true, reason: true, createdAt: true, actor: { select: { email: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ]);
+    const filled = seats.find((entry) => entry.stage === 'HIRED')?._count._all ?? 0;
+    const reservedByOffers = seats.find((entry) => entry.stage === 'OFFER')?._count._all ?? 0;
+    const plannedHires = Math.max(0, plan.workforceGap);
+    const approved = plan.approvalState === WorkforcePlanApprovalState.APPROVED;
+
+    const today = this.dateKey(new Date());
+    const periodEnd = this.dateKey(plan.planningPeriodEnd);
+    const periodEnded = periodEnd < today;
+    const measuredOn = periodEnded ? periodEnd : today;
+    const actualHeadcount = await this.measuredHeadcount(auth, plan.departmentId, measuredOn);
+    const remainingGap = actualHeadcount === null ? null : plan.targetHeadcount - actualHeadcount;
+    const targetReached = remainingGap !== null && (plan.workforceGap >= 0 ? remainingGap <= 0 : remainingGap >= 0);
+    const outcomeStatus = !approved
+      ? 'NOT_APPROVED'
+      : actualHeadcount === null
+        ? 'UNVERIFIED'
+        : targetReached
+          ? 'TARGET_MET'
+          : periodEnded
+            ? 'GAP_REMAINING'
+            : 'IN_PROGRESS';
+
+    return {
+      planId: plan.id,
+      name: plan.name,
+      status: plan.status,
+      evidence: {
+        baselineDate: plan.baselineDate,
+        baselineHeadcount: plan.currentHeadcount,
+        insights,
+        unlinkedReason: insightIds.length ? null : 'No workforce insight was recorded when this plan was created.',
+      },
+      scenario: plan.selectedScenario,
+      decision: {
+        approvalState: plan.approvalState,
+        decidedAt: plan.decisionAt,
+        reason: plan.decisionReason,
+        decidedBy: plan.decisionBy?.email ?? null,
+        history: decisionHistory,
+      },
+      demand: plan.recruitmentDemand
+        ? {
+            id: plan.recruitmentDemand.id,
+            status: plan.recruitmentDemand.status,
+            requiredHeadcount: plan.recruitmentDemand.requiredHeadcount,
+            createdAt: plan.recruitmentDemand.createdAt,
+          }
+        : null,
+      opening,
+      hiring: {
+        plannedHires,
+        filled,
+        reservedByOffers,
+        unfilled: Math.max(0, plannedHires - filled),
+        firstHireAt: hireDates?._min.convertedAt ?? null,
+        lastHireAt: hireDates?._max.convertedAt ?? null,
+        daysFromDecisionToLastHire:
+          plan.decisionAt && hireDates?._max.convertedAt
+            ? Math.ceil((hireDates._max.convertedAt.getTime() - plan.decisionAt.getTime()) / 86_400_000)
+            : null,
+      },
+      outcome: {
+        status: outcomeStatus,
+        measuredOn,
+        periodEnd,
+        periodEnded,
+        reviewDue: approved && periodEnded,
+        targetHeadcount: plan.targetHeadcount,
+        baselineHeadcount: plan.currentHeadcount,
+        actualHeadcount,
+        changeSinceBaseline: actualHeadcount === null ? null : actualHeadcount - plan.currentHeadcount,
+        remainingGap,
+        explanation:
+          actualHeadcount === null
+            ? 'Workforce history does not cover this date, so the outcome cannot be verified.'
+            : 'Actual headcount is the active workforce in scope on the measured date, from effective-dated workforce facts. It includes every movement in scope, not only hires made under this plan.',
+      },
+    };
+  }
+
+  /** Headcount in the plan's scope on a date, or null when history cannot honestly answer. */
+  private async measuredHeadcount(auth: AuthContext, departmentId: string | null, date: string) {
+    try {
+      const range = { from: date, to: date };
+      const history = departmentId
+        ? await this.history.headcountForDepartment(auth, departmentId, range)
+        : await this.history.headcount(auth, range);
+      if (!history.range.complete) return null;
+      const point = history.points.at(-1);
+      return point?.date === date ? point.headcount : null;
+    } catch (error) {
+      if (error instanceof BadRequestException) return null;
+      throw error;
+    }
   }
 
   async create(auth: AuthContext, input: CreateWorkforcePlanDto) {
@@ -402,8 +619,12 @@ export class WorkforcePlansService {
         }
       : undefined;
     return this.prisma.$transaction(async (transaction) => {
-      const plan = await transaction.workforcePlan.update({
-        where: { id: current.id },
+      const updated = await transaction.workforcePlan.updateMany({
+        where: {
+          id: current.id,
+          organizationId: access.organizationId,
+          status: { in: [WorkforcePlanStatus.DRAFT, WorkforcePlanStatus.REJECTED] },
+        },
         data: {
           name: input.name?.trim() ?? current.name,
           description: input.description === undefined ? current.description : input.description.trim() || null,
@@ -421,6 +642,8 @@ export class WorkforcePlansService {
           decisionReason: null,
         },
       });
+      if (updated.count !== 1) throw new ConflictException('Only DRAFT or REJECTED plans can be updated');
+      const plan = await transaction.workforcePlan.findUniqueOrThrow({ where: { id: current.id } });
       await transaction.auditLog.create({
         data: {
           organizationId: access.organizationId,
@@ -457,6 +680,11 @@ export class WorkforcePlansService {
     if (current.status !== expectedStatus)
       throw new ConflictException(`Only ${expectedStatus} plans can move to ${status}`);
     return this.prisma.$transaction(async (transaction) => {
+      if (status === WorkforcePlanStatus.APPROVED) {
+        const proposed = await this.proposedPlanIds(transaction, access.organizationId, auth.userId, [current.id]);
+        if (proposed.has(current.id) || current.createdByUserId === auth.userId)
+          throw new ForbiddenException(SELF_APPROVAL_MESSAGE);
+      }
       const transitioned = await transaction.workforcePlan.updateMany({
         where: {
           id: current.id,
@@ -535,11 +763,15 @@ export class WorkforcePlansService {
       throw new ConflictException('Workforce plan is already archived');
     if (current.status === WorkforcePlanStatus.SUBMITTED)
       throw new ConflictException('Submitted workforce plans must be approved or rejected before archiving');
+    if (current.recruitmentDemand?.status === 'OPEN')
+      throw new ConflictException('A plan with recruitment demand still being executed cannot be archived');
     return this.prisma.$transaction(async (transaction) => {
-      const plan = await transaction.workforcePlan.update({
-        where: { id: current.id },
+      const archived = await transaction.workforcePlan.updateMany({
+        where: { id: current.id, organizationId: access.organizationId, status: current.status },
         data: { status: WorkforcePlanStatus.ARCHIVED },
       });
+      if (archived.count !== 1) throw new ConflictException('The workforce plan changed while archiving it');
+      const plan = await transaction.workforcePlan.findUniqueOrThrow({ where: { id: current.id } });
       await transaction.auditLog.create({
         data: {
           organizationId: access.organizationId,

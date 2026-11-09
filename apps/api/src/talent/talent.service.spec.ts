@@ -14,12 +14,14 @@ const baseAuth: AuthContext = {
 };
 
 describe('TalentService tenant and executive scope', () => {
-  it('allows an organization executive to see organization-wide goals', async () => {
+  it('limits an organization executive to their own individual goals', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const service = new TalentService({ performanceGoal: { findMany } } as never);
     await service.goals({ ...baseAuth, roles: [{ role: 'EXECUTIVE', scope: 'ORGANIZATION', departmentId: null }] });
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: 'org-a', employee: { organizationId: 'org-a' } } }),
+      expect.objectContaining({
+        where: { organizationId: 'org-a', employee: { organizationId: 'org-a', id: baseAuth.employeeId } },
+      }),
     );
   });
 

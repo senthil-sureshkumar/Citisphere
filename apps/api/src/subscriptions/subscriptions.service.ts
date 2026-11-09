@@ -34,6 +34,8 @@ export class SubscriptionsService {
     return this.prisma.subscription.findFirst({
       where: { organizationId: auth.organizationId },
       orderBy: { createdAt: 'desc' },
+      // Provider identifiers are operational data and are not returned to tenant users.
+      omit: { externalCustomerId: true, externalSubscriptionId: true },
     });
   }
 }

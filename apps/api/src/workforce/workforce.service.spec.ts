@@ -388,6 +388,7 @@ describe('WorkforceService attendance', () => {
       employeeChange: { create: jest.fn().mockResolvedValue({ id: 'exit-change' }) },
       employeeWorkforceFact: { create: factCreate },
       user: { update: userUpdate },
+      roleAssignment: { count: jest.fn().mockResolvedValue(0) },
       session: { deleteMany: sessionDeleteMany },
       passwordResetToken: { updateMany: jest.fn() },
       otpChallenge: { updateMany: jest.fn() },

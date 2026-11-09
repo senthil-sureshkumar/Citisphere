@@ -563,7 +563,7 @@ describe('PeopleService authorization', () => {
       employeeChange: {
         create: jest.fn().mockResolvedValue({ id: 'change-a', effectiveAt: new Date('2026-10-01T00:00:00.000Z') }),
       },
-      employeeWorkforceFact: { create: factCreate },
+      employeeWorkforceFact: { create: factCreate, findFirst: jest.fn().mockResolvedValue(null) },
       auditLog: { create: jest.fn() },
     };
     const service = new PeopleService({
@@ -612,7 +612,8 @@ describe('PeopleService authorization', () => {
     const tx = {
       employee: { update: jest.fn().mockResolvedValue(changed) },
       employeeChange: { create: jest.fn().mockResolvedValue({ id: 'change-a', effectiveAt: new Date() }) },
-      employeeWorkforceFact: { create: jest.fn() },
+      roleAssignment: { count: jest.fn().mockResolvedValue(0) },
+      employeeWorkforceFact: { create: jest.fn(), findFirst: jest.fn().mockResolvedValue(null) },
       user: { update: userUpdate },
       session: { deleteMany: sessionDeleteMany },
       passwordResetToken: { updateMany: jest.fn() },

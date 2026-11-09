@@ -11,6 +11,7 @@ import type { AuthContext } from '../auth/auth.types';
 import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { workforceFactData } from '../insights/workforce-history.fact';
+import { isSerializationConflict } from '../prisma/prisma-errors';
 import {
   ConvertCandidateDto,
   CreateApplicationDto,
@@ -18,6 +19,7 @@ import {
   UpdateApplicationStageDto,
   UpdateJobDto,
 } from './recruitment.dto';
+import { isProductionLike } from '../runtime-environment';
 
 @Injectable()
 export class RecruitmentService {
@@ -41,9 +43,34 @@ export class RecruitmentService {
   private departmentScope(auth: AuthContext) {
     return auth.roles.find((item) => item.role === 'EXECUTIVE' && item.scope === 'DEPARTMENT')?.departmentId;
   }
-  demands(auth: AuthContext) {
+  /**
+   * Aggregate seat usage per opening. Counts only, so it is safe for Executives:
+   * an OFFER reserves a seat, a HIRED application fills one.
+   */
+  private async seatUsage(organizationId: string, jobOpeningIds: string[]) {
+    const usage = new Map<string, { reservedByOffers: number; filled: number }>();
+    if (!jobOpeningIds.length) return usage;
+    const groups = await this.prisma.jobApplication.groupBy({
+      by: ['jobOpeningId', 'stage'],
+      where: { organizationId, jobOpeningId: { in: jobOpeningIds }, stage: { in: ['OFFER', 'HIRED'] } },
+      _count: { _all: true },
+    });
+    for (const group of groups) {
+      const entry = usage.get(group.jobOpeningId) ?? { reservedByOffers: 0, filled: 0 };
+      if (group.stage === 'OFFER') entry.reservedByOffers = group._count._all;
+      else entry.filled = group._count._all;
+      usage.set(group.jobOpeningId, entry);
+    }
+    return usage;
+  }
+  private capacity(approved: number, used?: { reservedByOffers: number; filled: number }) {
+    const reservedByOffers = used?.reservedByOffers ?? 0;
+    const filled = used?.filled ?? 0;
+    return { approved, reservedByOffers, filled, available: Math.max(0, approved - reservedByOffers - filled) };
+  }
+  async demands(auth: AuthContext) {
     const access = resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
-    return this.prisma.recruitmentDemand.findMany({
+    const demands = await this.prisma.recruitmentDemand.findMany({
       where: {
         organizationId: access.organizationId,
         ...(access.kind === 'DEPARTMENT' ? { departmentId: access.departmentId } : {}),
@@ -67,6 +94,17 @@ export class RecruitmentService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    const usage = await this.seatUsage(
+      access.organizationId,
+      demands.flatMap((demand) => (demand.jobOpening ? [demand.jobOpening.id] : [])),
+    );
+    return demands.map((demand) => ({
+      ...demand,
+      capacity: this.capacity(
+        demand.requiredHeadcount,
+        demand.jobOpening ? usage.get(demand.jobOpening.id) : undefined,
+      ),
+    }));
   }
   async createDemandFromWorkforcePlan(auth: AuthContext, workforcePlanId: string) {
     const access = requireOrganizationHr(auth);
@@ -135,9 +173,9 @@ export class RecruitmentService {
       throw error;
     }
   }
-  jobs(auth: AuthContext) {
+  async jobs(auth: AuthContext) {
     const departmentId = this.departmentScope(auth);
-    return this.prisma.jobOpening.findMany({
+    const jobs = await this.prisma.jobOpening.findMany({
       where: {
         organizationId: auth.organizationId,
         ...(this.canManage(auth) ? {} : departmentId ? { departmentId } : { id: '__none__' }),
@@ -155,6 +193,11 @@ export class RecruitmentService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    const usage = await this.seatUsage(
+      auth.organizationId,
+      jobs.map((job) => job.id),
+    );
+    return jobs.map((job) => ({ ...job, capacity: this.capacity(job.headcount, usage.get(job.id)) }));
   }
   applications(auth: AuthContext) {
     requireOrganizationHr(auth);
@@ -291,28 +334,52 @@ export class RecruitmentService {
       }))
     )
       throw new NotFoundException('Department not found');
-    const updated = await this.prisma.jobOpening.update({
-      where: { id },
-      data: {
-        title: input.title?.trim(),
-        description: input.description?.trim(),
-        location: input.location?.trim(),
-        employmentType: input.employmentType?.trim(),
-        departmentId: input.departmentId,
-        status: input.status,
-      },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        action: 'JOB_OPENING_UPDATED',
-        resourceType: 'JobOpening',
-        resourceId: id,
-        metadata: { previousStatus: job.status, status: updated.status },
-      },
-    });
-    return updated;
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          if (input.status === 'OPEN' && job.status !== 'OPEN') {
+            const filled = await tx.jobApplication.count({ where: { jobOpeningId: id, stage: 'HIRED' } });
+            if (filled >= job.headcount)
+              throw new ConflictException('A filled job opening cannot be reopened beyond its approved headcount');
+            if (job.recruitmentDemandId) {
+              const demand = await tx.recruitmentDemand.findFirst({
+                where: { id: job.recruitmentDemandId, organizationId: auth.organizationId },
+                select: { status: true, workforcePlan: { select: { status: true } } },
+              });
+              if (demand?.status !== 'OPEN' || demand.workforcePlan.status !== 'APPROVED')
+                throw new ConflictException('This job opening is no longer backed by open approved recruitment demand');
+            }
+          }
+          const updated = await tx.jobOpening.update({
+            where: { id },
+            data: {
+              title: input.title?.trim(),
+              description: input.description?.trim(),
+              location: input.location?.trim(),
+              employmentType: input.employmentType?.trim(),
+              departmentId: input.departmentId,
+              status: input.status,
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'JOB_OPENING_UPDATED',
+              resourceType: 'JobOpening',
+              resourceId: id,
+              metadata: { previousStatus: job.status, status: updated.status },
+            },
+          });
+          return updated;
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => {
+        if (isSerializationConflict(error))
+          throw new ConflictException('The job opening changed while updating it. Try again.');
+        throw error;
+      });
   }
   async createApplication(auth: AuthContext, input: CreateApplicationDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
@@ -383,21 +450,13 @@ export class RecruitmentService {
         { isolationLevel: 'Serializable' },
       )
       .catch((error: unknown) => {
-        const code =
-          typeof error === 'object' && error !== null && 'code' in error
-            ? String((error as { code: unknown }).code)
-            : undefined;
-        if (code === 'P2034') throw new ConflictException('The job opening changed while adding the application');
+        if (isSerializationConflict(error))
+          throw new ConflictException('The job opening changed while adding the application');
         throw error;
       });
   }
   async updateStage(auth: AuthContext, id: string, input: UpdateApplicationStageDto) {
     if (!this.canManage(auth)) throw new ForbiddenException('Organization HR access is required');
-    const application = await this.prisma.jobApplication.findFirst({
-      where: { id, organizationId: auth.organizationId },
-      include: { jobOpening: { select: { status: true } } },
-    });
-    if (!application) throw new NotFoundException('Application not found');
     const transitions: Record<string, string[]> = {
       APPLIED: ['SCREENING', 'REJECTED'],
       SCREENING: ['INTERVIEW', 'REJECTED'],
@@ -406,29 +465,56 @@ export class RecruitmentService {
       HIRED: [],
       REJECTED: [],
     };
-    if (!transitions[application.stage]?.includes(input.stage))
-      throw new BadRequestException(
-        input.stage === 'HIRED'
-          ? 'Use candidate conversion to complete a hire'
-          : `An application cannot move from ${application.stage} to ${input.stage}`,
-      );
-    if (input.stage !== 'REJECTED' && application.jobOpening.status !== 'OPEN')
-      throw new ConflictException('Only rejection is available after a job opening closes');
-    const updated = await this.prisma.jobApplication.update({
-      where: { id },
-      data: { stage: input.stage, note: input.note?.trim() || application.note },
-    });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        action: 'APPLICATION_STAGE_CHANGED',
-        resourceType: 'JobApplication',
-        resourceId: id,
-        metadata: { from: application.stage, to: input.stage },
-      },
-    });
-    return updated;
+    return this.prisma
+      .$transaction(
+        async (tx) => {
+          const application = await tx.jobApplication.findFirst({
+            where: { id, organizationId: auth.organizationId },
+            include: { jobOpening: { select: { id: true, status: true, headcount: true } } },
+          });
+          if (!application) throw new NotFoundException('Application not found');
+          if (!transitions[application.stage]?.includes(input.stage))
+            throw new BadRequestException(
+              input.stage === 'HIRED'
+                ? 'Use candidate conversion to complete a hire'
+                : `An application cannot move from ${application.stage} to ${input.stage}`,
+            );
+          if (input.stage !== 'REJECTED' && application.jobOpening.status !== 'OPEN')
+            throw new ConflictException('Only rejection is available after a job opening closes');
+          if (input.stage === 'OFFER') {
+            const seatsInUse = await tx.jobApplication.count({
+              where: { jobOpeningId: application.jobOpening.id, stage: { in: ['OFFER', 'HIRED'] } },
+            });
+            if (seatsInUse >= application.jobOpening.headcount)
+              throw new ConflictException(
+                'Approved capacity for this opening is fully reserved by outstanding offers and hires. ' +
+                  'Resolve an outstanding offer, or request more capacity through a new workforce plan.',
+              );
+          }
+          const moved = await tx.jobApplication.updateMany({
+            where: { id, organizationId: auth.organizationId, stage: application.stage },
+            data: { stage: input.stage, note: input.note?.trim() || application.note },
+          });
+          if (moved.count !== 1) throw new ConflictException('The application changed while updating its stage');
+          await tx.auditLog.create({
+            data: {
+              organizationId: auth.organizationId,
+              actorUserId: auth.userId,
+              action: 'APPLICATION_STAGE_CHANGED',
+              resourceType: 'JobApplication',
+              resourceId: id,
+              metadata: { from: application.stage, to: input.stage },
+            },
+          });
+          return tx.jobApplication.findUniqueOrThrow({ where: { id } });
+        },
+        { isolationLevel: 'Serializable' },
+      )
+      .catch((error: unknown) => {
+        if (isSerializationConflict(error))
+          throw new ConflictException('Approved capacity or this application changed concurrently. Try again.');
+        throw error;
+      });
   }
 
   async convertCandidate(auth: AuthContext, id: string, input: ConvertCandidateDto) {
@@ -504,6 +590,15 @@ export class RecruitmentService {
     const result = await this.prisma
       .$transaction(
         async (tx) => {
+          // The checks before this transaction can be stale: re-establish them from inside it.
+          const current = await tx.jobApplication.findFirst({
+            where: { id, organizationId: auth.organizationId },
+            select: { stage: true, employeeId: true, jobOpening: { select: { status: true } } },
+          });
+          if (!current || current.employeeId || current.stage !== 'OFFER')
+            throw new ConflictException('This application changed and is no longer an open offer');
+          if (current.jobOpening.status !== 'OPEN')
+            throw new ConflictException('The candidate cannot be hired into a job that is not open');
           await this.assertEmployeeSeatAvailable(tx, auth.organizationId);
           const hiredCount = await tx.jobApplication.count({
             where: { jobOpeningId: application.jobOpening.id, stage: 'HIRED' },
@@ -656,19 +751,17 @@ export class RecruitmentService {
         { isolationLevel: 'Serializable' },
       )
       .catch((error: unknown) => {
-        const code =
-          typeof error === 'object' && error !== null && 'code' in error
-            ? String((error as { code: unknown }).code)
-            : undefined;
-        if (code === 'P2034')
+        if (isSerializationConflict(error))
           throw new ConflictException(
             'Employee or job opening capacity changed while completing this hire. Try again.',
           );
+        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')
+          throw new ConflictException('This hire conflicts with an existing account or employee number');
         throw error;
       });
     return {
       ...result,
-      activationUrl: process.env.NODE_ENV === 'production' ? undefined : activationUrl,
+      activationUrl: isProductionLike() ? undefined : activationUrl,
       delivery: 'QUEUED',
     };
   }

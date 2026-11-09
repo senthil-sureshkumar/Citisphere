@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { assertHrContinuity } from '../auth/independent-decision';
 import {
   employeeScopeWhere,
   hasOrganizationHrAccess,
@@ -374,7 +375,8 @@ export class WorkforceService {
     return this.attendanceForWorkDate(auth, workDate);
   }
   async teamAttendance(auth: AuthContext, range: AttendanceRangeDto) {
-    const access = resolveOrganizationalAccess(auth, ['HR', 'EXECUTIVE']);
+    // Named daily attendance is HR-only; Executives receive scoped aggregates from Workforce Intelligence.
+    requireOrganizationHr(auth);
     const today = await this.organizationWorkDate(auth.organizationId);
     const defaultFrom = new Date(today);
     defaultFrom.setUTCDate(defaultFrom.getUTCDate() - 13);
@@ -385,7 +387,6 @@ export class WorkforceService {
       where: {
         organizationId: auth.organizationId,
         workDate: { gte: from, lte: to },
-        employee: access.kind === 'DEPARTMENT' ? employeeScopeWhere(auth, ['EXECUTIVE']) : undefined,
       },
       include: {
         employee: {
@@ -585,7 +586,16 @@ export class WorkforceService {
 
   lifecyclePlans(auth: AuthContext) {
     return this.prisma.lifecyclePlan.findMany({
-      where: { organizationId: auth.organizationId, employee: employeeScopeWhere(auth) },
+      // Lifecycle plans are HR records: others see only their own onboarding and plans holding a task assigned to them.
+      where: hasOrganizationHrAccess(auth)
+        ? { organizationId: auth.organizationId }
+        : {
+            organizationId: auth.organizationId,
+            OR: [
+              { employeeId: auth.employeeId, type: 'ONBOARDING' as const },
+              { tasks: { some: { assigneeUserId: auth.userId } } },
+            ],
+          },
       include: {
         template: { select: { id: true, name: true } },
         employee: { select: { id: true, firstName: true, lastName: true, jobTitle: true } },
@@ -805,98 +815,106 @@ export class WorkforceService {
       }
       throw new BadRequestException('Tasks in a completed lifecycle plan cannot be changed');
     }
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.lifecycleTask.update({
-        where: { id },
-        data: { status: input.status, completedAt: input.status === 'COMPLETE' ? new Date() : null },
-      });
-      const remaining = await tx.lifecycleTask.count({ where: { planId: task.planId, status: { not: 'COMPLETE' } } });
-      if (remaining === 0) {
-        const completedAt = new Date();
-        const organizationWorkDate = await this.organizationWorkDate(auth.organizationId, completedAt);
-        if (task.plan.targetDate > organizationWorkDate)
-          throw new BadRequestException(
-            `Final ${task.plan.type.toLowerCase()} completion is available on the effective date`,
-          );
-        await tx.lifecyclePlan.update({
-          where: { id: task.planId },
-          data: { status: 'COMPLETE', completedAt },
+    // Serializable: two people completing the last two tasks must not both conclude that work remains.
+    return this.prisma.$transaction(
+      async (tx) => {
+        const updated = await tx.lifecycleTask.update({
+          where: { id },
+          data: { status: input.status, completedAt: input.status === 'COMPLETE' ? new Date() : null },
         });
-        const employee = await tx.employee.findFirst({
-          where: { id: task.plan.employeeId, organizationId: auth.organizationId },
-          include: { department: { select: { name: true } }, team: { select: { name: true } } },
-        });
-        if (!employee) throw new NotFoundException('Lifecycle employee not found');
-        const nextStatus = task.plan.type === 'ONBOARDING' ? ('ACTIVE' as const) : ('OFFBOARDED' as const);
-        if (employee.status !== nextStatus) {
-          const changed = await tx.employee.update({
-            where: { id: employee.id },
-            data: { status: nextStatus },
+        const remaining = await tx.lifecycleTask.count({ where: { planId: task.planId, status: { not: 'COMPLETE' } } });
+        if (remaining === 0) {
+          const completedAt = new Date();
+          const organizationWorkDate = await this.organizationWorkDate(auth.organizationId, completedAt);
+          if (task.plan.targetDate > organizationWorkDate)
+            throw new BadRequestException(
+              `Final ${task.plan.type.toLowerCase()} completion is available on the effective date`,
+            );
+          await tx.lifecyclePlan.update({
+            where: { id: task.planId },
+            data: { status: 'COMPLETE', completedAt },
+          });
+          const employee = await tx.employee.findFirst({
+            where: { id: task.plan.employeeId, organizationId: auth.organizationId },
             include: { department: { select: { name: true } }, team: { select: { name: true } } },
           });
-          const change = await tx.employeeChange.create({
-            data: {
-              organizationId: auth.organizationId,
-              employeeId: employee.id,
-              actorUserId: auth.userId,
-              changeType: 'STATUS',
-              reason: `${task.plan.type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding'} lifecycle completed`,
-              before: { status: employee.status, departmentId: employee.departmentId, teamId: employee.teamId },
-              after: { status: changed.status, departmentId: changed.departmentId, teamId: changed.teamId },
-              effectiveAt: completedAt,
-            },
+          if (!employee) throw new NotFoundException('Lifecycle employee not found');
+          const nextStatus = task.plan.type === 'ONBOARDING' ? ('ACTIVE' as const) : ('OFFBOARDED' as const);
+          // Completing onboarding only activates a preboarding employee; it must never revive an offboarded one.
+          const transitions = task.plan.type === 'OFFBOARDING' || employee.status === 'PREBOARDING';
+          if (nextStatus === 'OFFBOARDED' && employee.status !== 'OFFBOARDED' && employee.userId)
+            await assertHrContinuity(tx, auth.organizationId, employee.userId);
+          if (transitions && employee.status !== nextStatus) {
+            const changed = await tx.employee.update({
+              where: { id: employee.id },
+              data: { status: nextStatus },
+              include: { department: { select: { name: true } }, team: { select: { name: true } } },
+            });
+            const change = await tx.employeeChange.create({
+              data: {
+                organizationId: auth.organizationId,
+                employeeId: employee.id,
+                actorUserId: auth.userId,
+                changeType: 'STATUS',
+                reason: `${task.plan.type === 'ONBOARDING' ? 'Onboarding' : 'Offboarding'} lifecycle completed`,
+                before: { status: employee.status, departmentId: employee.departmentId, teamId: employee.teamId },
+                after: { status: changed.status, departmentId: changed.departmentId, teamId: changed.teamId },
+                effectiveAt: completedAt,
+              },
+            });
+            await tx.employeeWorkforceFact.create({
+              data: workforceFactData({
+                employee: changed,
+                previous: employee,
+                eventType: nextStatus === 'OFFBOARDED' ? 'EMPLOYMENT_END' : 'STATUS_CHANGE',
+                effectiveAt: completedAt,
+                source: 'LIFECYCLE_COMPLETION',
+                sourceKey: `employee-change:${change.id}`,
+                recordedByUserId: auth.userId,
+              }),
+            });
+          }
+          if (task.plan.type === 'OFFBOARDING' && employee.userId) {
+            await tx.user.update({ where: { id: employee.userId }, data: { status: 'SUSPENDED' } });
+            const revoked = await tx.session.deleteMany({ where: { userId: employee.userId } });
+            const revokedAt = new Date();
+            await tx.passwordResetToken.updateMany({
+              where: { userId: employee.userId, usedAt: null },
+              data: { usedAt: revokedAt },
+            });
+            await tx.otpChallenge.updateMany({
+              where: { userId: employee.userId, usedAt: null },
+              data: { usedAt: revokedAt },
+            });
+            await tx.auditLog.create({
+              data: {
+                organizationId: auth.organizationId,
+                actorUserId: auth.userId,
+                action: 'OFFBOARDING_ACCESS_REVOKED',
+                resourceType: 'User',
+                resourceId: employee.userId,
+                metadata: { employeeId: employee.id, lifecyclePlanId: task.planId, sessionsRevoked: revoked.count },
+              },
+            });
+          }
+        } else if (task.plan.status !== 'IN_PROGRESS')
+          await tx.lifecyclePlan.update({
+            where: { id: task.planId },
+            data: { status: 'IN_PROGRESS', completedAt: null },
           });
-          await tx.employeeWorkforceFact.create({
-            data: workforceFactData({
-              employee: changed,
-              previous: employee,
-              eventType: nextStatus === 'OFFBOARDED' ? 'EMPLOYMENT_END' : 'STATUS_CHANGE',
-              effectiveAt: completedAt,
-              source: 'LIFECYCLE_COMPLETION',
-              sourceKey: `employee-change:${change.id}`,
-              recordedByUserId: auth.userId,
-            }),
-          });
-        }
-        if (task.plan.type === 'OFFBOARDING' && employee.userId) {
-          await tx.user.update({ where: { id: employee.userId }, data: { status: 'SUSPENDED' } });
-          const revoked = await tx.session.deleteMany({ where: { userId: employee.userId } });
-          const revokedAt = new Date();
-          await tx.passwordResetToken.updateMany({
-            where: { userId: employee.userId, usedAt: null },
-            data: { usedAt: revokedAt },
-          });
-          await tx.otpChallenge.updateMany({
-            where: { userId: employee.userId, usedAt: null },
-            data: { usedAt: revokedAt },
-          });
-          await tx.auditLog.create({
-            data: {
-              organizationId: auth.organizationId,
-              actorUserId: auth.userId,
-              action: 'OFFBOARDING_ACCESS_REVOKED',
-              resourceType: 'User',
-              resourceId: employee.userId,
-              metadata: { employeeId: employee.id, lifecyclePlanId: task.planId, sessionsRevoked: revoked.count },
-            },
-          });
-        }
-      } else if (task.plan.status !== 'IN_PROGRESS')
-        await tx.lifecyclePlan.update({
-          where: { id: task.planId },
-          data: { status: 'IN_PROGRESS', completedAt: null },
+        await tx.auditLog.create({
+          data: {
+            organizationId: auth.organizationId,
+            actorUserId: auth.userId,
+            action: 'LIFECYCLE_TASK_UPDATED',
+            resourceType: 'LifecycleTask',
+            resourceId: id,
+            metadata: { status: input.status },
+          },
         });
-      await tx.auditLog.create({
-        data: {
-          organizationId: auth.organizationId,
-          actorUserId: auth.userId,
-          action: 'LIFECYCLE_TASK_UPDATED',
-          resourceType: 'LifecycleTask',
-          resourceId: id,
-          metadata: { status: input.status },
-        },
-      });
-      return updated;
-    });
+        return updated;
+      },
+      { isolationLevel: 'Serializable' },
+    );
   }
 }

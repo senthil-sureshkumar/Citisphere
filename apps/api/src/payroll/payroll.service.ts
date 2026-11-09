@@ -28,9 +28,13 @@ export class PayrollService {
       orderBy: { createdAt: 'desc' },
     });
   }
-  runs(auth: AuthContext) {
+  /**
+   * Executives approve runs from totals. Individual pay stays with HR (and each employee's own payslip),
+   * so per-employee amounts are not returned to them, even without names.
+   */
+  async runs(auth: AuthContext) {
     this.ensurePrivileged(auth);
-    return this.prisma.payrollRun.findMany({
+    const runs = await this.prisma.payrollRun.findMany({
       where: { organizationId: auth.organizationId },
       include: {
         _count: { select: { items: true } },
@@ -53,9 +57,17 @@ export class PayrollService {
       },
       orderBy: { payDate: 'desc' },
     });
+    return runs.map((run) => {
+      const totals = {
+        gross: run.items.reduce((sum, item) => sum + Number(item.basePay) + Number(item.allowances), 0),
+        deductions: run.items.reduce((sum, item) => sum + Number(item.deductions), 0),
+        net: run.items.reduce((sum, item) => sum + Number(item.netPay), 0),
+      };
+      return this.isHr(auth) ? { ...run, totals } : { ...run, items: [], totals };
+    });
   }
   async run(auth: AuthContext, id: string) {
-    this.ensurePrivileged(auth);
+    if (!this.isHr(auth)) throw new ForbiddenException('Individual payroll lines require organization HR access');
     const row = await this.prisma.payrollRun.findFirst({
       where: { id, organizationId: auth.organizationId },
       include: {
@@ -142,6 +154,8 @@ export class PayrollService {
       );
     if (input.status === 'APPROVED' && !this.isExecutive(auth))
       throw new ForbiddenException('An organization executive must approve payroll');
+    if (input.status === 'APPROVED' && run.createdByUserId === auth.userId)
+      throw new ForbiddenException('Separation of duties: the person who prepared a payroll run cannot approve it');
     if (input.status !== 'APPROVED' && input.status !== 'PAID' && !this.isHr(auth))
       throw new ForbiddenException('Organization HR access is required for payroll preparation');
     const updated = await this.prisma.payrollRun.update({

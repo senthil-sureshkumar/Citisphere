@@ -392,7 +392,14 @@ describe('RecruitmentService tenant and role scope', () => {
         callback({
           subscription: { findFirst: jest.fn().mockResolvedValue(null) },
           employee: { count: jest.fn() },
-          jobApplication: { count: jest.fn().mockResolvedValue(1) },
+          jobApplication: {
+            findFirst: jest.fn().mockResolvedValue({
+              stage: 'OFFER',
+              employeeId: null,
+              jobOpening: { status: 'OPEN' },
+            }),
+            count: jest.fn().mockResolvedValue(1),
+          },
           user: { create: userCreate },
         }),
       ),
@@ -464,6 +471,13 @@ describe('RecruitmentService tenant and role scope', () => {
         callback({
           subscription: { findFirst: jest.fn().mockResolvedValue({ employeeLimit: 25 }) },
           employee: { count: jest.fn().mockResolvedValue(25) },
+          jobApplication: {
+            findFirst: jest.fn().mockResolvedValue({
+              stage: 'OFFER',
+              employeeId: null,
+              jobOpening: { status: 'OPEN' },
+            }),
+          },
           user: { create: userCreate },
         }),
       ),
@@ -477,36 +491,55 @@ describe('RecruitmentService tenant and role scope', () => {
   });
 
   it('prevents skipping directly from applied to offer', async () => {
-    const update = jest.fn();
+    const updateMany = jest.fn();
+    const client = {
+      jobApplication: { findFirst: jest.fn().mockResolvedValue({ id: 'application', stage: 'APPLIED' }), updateMany },
+    };
     const service = new RecruitmentService({
-      jobApplication: { findFirst: jest.fn().mockResolvedValue({ id: 'application', stage: 'APPLIED' }), update },
+      $transaction: jest.fn((callback: (tx: typeof client) => unknown) => callback(client)),
     } as never);
     const hr = { ...baseAuth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
     await expect(service.updateStage(hr, 'application', { stage: 'OFFER' })).rejects.toThrow('cannot move');
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it('prevents forward stage progression after an opening closes while retaining rejection', async () => {
-    const update = jest.fn().mockResolvedValue({ id: 'application', stage: 'REJECTED' });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const findFirst = jest.fn().mockResolvedValue({
       id: 'application',
       stage: 'SCREENING',
       note: null,
       jobOpening: { status: 'CLOSED' },
     });
-    const service = new RecruitmentService({
-      jobApplication: { findFirst, update },
+    const client = {
+      jobApplication: {
+        findFirst,
+        updateMany,
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 'application', stage: 'REJECTED' }),
+      },
       auditLog: { create: jest.fn() },
+    };
+    const service = new RecruitmentService({
+      $transaction: jest.fn((callback: (tx: typeof client) => unknown) => callback(client)),
     } as never);
     const hr = { ...baseAuth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
 
     await expect(service.updateStage(hr, 'application', { stage: 'INTERVIEW' })).rejects.toThrow(
       'Only rejection is available after a job opening closes',
     );
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
 
     await expect(service.updateStage(hr, 'application', { stage: 'REJECTED' })).resolves.toMatchObject({
       stage: 'REJECTED',
     });
+  });
+
+  it('reports a lost serialization conflict at commit as a retryable conflict, not a server error', async () => {
+    const commitConflict = Object.assign(new Error('TransactionWriteConflict'), {
+      cause: { kind: 'TransactionWriteConflict', originalCode: '40001' },
+    });
+    const service = new RecruitmentService({ $transaction: jest.fn().mockRejectedValue(commitConflict) } as never);
+    const hr = { ...baseAuth, roles: [{ role: 'HR' as const, scope: 'ORGANIZATION' as const, departmentId: null }] };
+    await expect(service.updateStage(hr, 'application', { stage: 'OFFER' })).rejects.toBeInstanceOf(ConflictException);
   });
 });

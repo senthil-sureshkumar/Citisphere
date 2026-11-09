@@ -391,10 +391,10 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
           organizationId: org1.id,
           title: 'Organization one pulse',
           question: 'How are you?',
-          status: 'OPEN',
+          status: 'CLOSED',
           minimumResponses: 5,
-          opensAt: new Date(now - 86_400_000),
-          closesAt: new Date(now + 86_400_000),
+          opensAt: new Date('2026-10-01T00:00:00.000Z'),
+          closesAt: new Date('2026-10-20T00:00:00.000Z'),
           createdByUserId: hr.email,
         },
       }),
@@ -413,6 +413,8 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     ]);
     ownPulseId = ownPulse.id;
     foreignPulseId = foreignPulse.id;
+    // Fixed timestamp: the workforce-trend assertions query a fixed date range, so this must not follow the clock.
+    const engagementResponseAt = new Date('2026-10-15T12:00:00.000Z');
     await prisma.engagementResponse.createMany({
       data: [
         ...Array.from({ length: 5 }, (_, index) => ({
@@ -422,6 +424,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
           respondentHash: `department-a-${index}`,
           score: 5,
           comment: `department-a-comment-${index}`,
+          createdAt: engagementResponseAt,
         })),
         ...Array.from({ length: 5 }, (_, index) => ({
           organizationId: org1.id,
@@ -430,6 +433,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
           respondentHash: `department-b-${index}`,
           score: 1,
           comment: `department-b-comment-${index}`,
+          createdAt: engagementResponseAt,
         })),
         {
           organizationId: org2.id,
@@ -438,6 +442,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
           respondentHash: 'foreign-response',
           score: 2,
           comment: 'foreign-comment',
+          createdAt: engagementResponseAt,
         },
       ],
     });
@@ -1089,9 +1094,16 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .set('Cookie', cookie)
       .send({})
       .expect(201);
-    const approvedPlan = await request(server)
+    // Separation of duties: the plan's author cannot approve it; an independent Executive decides.
+    await request(server)
       .post(`/api/v1/workforce-plans/${plan.body.id}/approve`)
       .set('Cookie', cookie)
+      .send({ reason: 'Approving my own plan' })
+      .expect(403);
+    const independentCookie = await login(organizationExecutive);
+    const approvedPlan = await request(server)
+      .post(`/api/v1/workforce-plans/${plan.body.id}/approve`)
+      .set('Cookie', independentCookie)
       .send({ reason: 'Validated against the department baseline' })
       .expect(201);
     expect(approvedPlan.body).toMatchObject({ status: 'APPROVED', approvalState: 'APPROVED' });
@@ -1120,7 +1132,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .expect(201);
     const approvedScenarioPlan = await request(server)
       .post(`/api/v1/workforce-plans/${scenarioPlan.body.id}/approve`)
-      .set('Cookie', cookie)
+      .set('Cookie', independentCookie)
       .send({ reason: 'Approved scenario-to-demand decision chain' })
       .expect(201);
     expect(approvedScenarioPlan.body).toMatchObject({

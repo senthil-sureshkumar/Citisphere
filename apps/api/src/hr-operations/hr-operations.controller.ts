@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   AssignAssetDto,
@@ -12,8 +12,8 @@ import { HrOperationsService } from './hr-operations.service';
 @Controller('hr-operations')
 export class HrOperationsController {
   constructor(private readonly operations: HrOperationsService) {}
-  @Get('assets') assets(@Req() request: Request) {
-    return this.operations.assets(request.auth!);
+  @Get('assets') assets(@Req() request: Request, @Query('scope') scope?: string) {
+    return this.operations.assets(request.auth!, scope);
   }
   @Post('assets') createAsset(@Req() request: Request, @Body() input: CreateAssetDto) {
     return this.operations.createAsset(request.auth!, input);
@@ -32,8 +32,8 @@ export class HrOperationsController {
   ) {
     return this.operations.returnAsset(request.auth!, id, input);
   }
-  @Get('expenses') expenses(@Req() request: Request) {
-    return this.operations.expenses(request.auth!);
+  @Get('expenses') expenses(@Req() request: Request, @Query('scope') scope?: string) {
+    return this.operations.expenses(request.auth!, scope);
   }
   @Post('expenses') createExpense(@Req() request: Request, @Body() input: CreateExpenseDto) {
     return this.operations.createExpense(request.auth!, input);

@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { assertIndependentDecision } from '../auth/independent-decision';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateCourseDto,
@@ -25,15 +26,11 @@ export class TalentService {
   private isHr(auth: AuthContext) {
     return auth.roles.some((item) => item.role === 'HR' && item.scope === 'ORGANIZATION');
   }
+  /** Individual goals and reviews are HR or self. Executives use the scoped aggregates in Workforce Intelligence. */
   private scopedEmployee(auth: AuthContext) {
-    const executive = auth.roles.find((item) => item.role === 'EXECUTIVE');
-    const organizationWide = this.isHr(auth) || executive?.scope === 'ORGANIZATION';
-    const departmentId = executive?.scope === 'DEPARTMENT' ? executive.departmentId : undefined;
-    return organizationWide
+    return this.isHr(auth)
       ? { organizationId: auth.organizationId }
-      : departmentId
-        ? { organizationId: auth.organizationId, departmentId }
-        : { organizationId: auth.organizationId, id: auth.employeeId };
+      : { organizationId: auth.organizationId, id: auth.employeeId };
   }
   private goalStatus(progress: number, targetDate: Date, currentStatus?: string) {
     if (currentStatus === 'CANCELED') return 'CANCELED' as const;
@@ -205,11 +202,14 @@ export class TalentService {
       throw new ForbiddenException('Only the employee manager or HR can complete this review');
     if (input.status === 'COMPLETE' && !input.rating)
       throw new ConflictException('A rating is required to complete a performance review');
+    if (input.status === 'COMPLETE')
+      await assertIndependentDecision(this.prisma, auth, review.employeeId, 'Completing a performance review');
     const updated = await this.prisma.performanceReview.update({
       where: { id },
       data: {
         status: input.status,
-        selfSummary: input.status === 'MANAGER_REVIEW' && input.summary ? input.summary.trim() : review.selfSummary,
+        selfSummary:
+          isSelf && input.status === 'MANAGER_REVIEW' && input.summary ? input.summary.trim() : review.selfSummary,
         managerSummary: input.status === 'COMPLETE' && input.summary ? input.summary.trim() : review.managerSummary,
         rating: input.status === 'COMPLETE' && input.rating ? input.rating : review.rating,
         completedAt: input.status === 'COMPLETE' ? new Date() : null,
