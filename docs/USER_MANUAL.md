@@ -159,11 +159,13 @@ Review the scoped attendance register, leave queue, company holidays and leave p
 
 ### Company Access
 
-To invite one person:
+Use **People → Add Employee** for the normal employment-first path. It creates the Employee record, invited account, `EMPLOYEE / SELF` access, activation invitation, and email delivery record in one transaction. Use **Company Access** to review invitation/account state and to grant explicit leadership authority after the employment identity exists.
+
+To create an access-led invitation directly from Company Access when that workflow is appropriate:
 
 1. Enter identity, employee number, job title and department.
-2. Choose Employee, HR Manager or Executive.
-3. Choose the permitted scope. Employee scope remains Self; executives may receive Department or Organization scope.
+2. Choose Employee, HR Manager or Executive. Normal People and bulk onboarding should use Employee.
+3. Choose the permitted scope. Employee scope remains Self, HR scope remains Organization, and executives may receive Department or Organization scope.
 4. Select **Create invitation & send email**.
 5. Confirm delivery in **Invitation activity** or the local Mailpit inbox.
 
@@ -172,12 +174,26 @@ For approved bulk onboarding:
 1. Open **Company Access** and select **Download template**.
 2. Enter one employee per row. Keep the header names unchanged.
 3. Use the short department code from **Organization → Departments** (for example `ENG`), not a database ID.
-4. Set `roleCode` to `EMPLOYEE`, `HR` or `EXECUTIVE`; set `scopeType` to `SELF`, `DEPARTMENT` or `ORGANIZATION`. Employees must use `SELF`, HR must use `ORGANIZATION`, and executives may use `DEPARTMENT` or `ORGANIZATION`.
-5. Select the completed `.csv` file and choose **Preview and check file**.
-6. Review the total, ready and error counts. The preview flags invalid fields, unknown department codes, existing company accounts, and duplicate email addresses or employee numbers within the file.
-7. Correct the source file and preview it again until the rows are ready, then select **Import employees and send invitations**.
+4. Use the current columns: `email`, `firstName`, `lastName`, `employeeNumber`, `jobTitle`, `departmentCode`, `teamCode`, `managerEmail`, and `joiningDate`.
+5. A `managerEmail` must identify an employee who already exists in the company; a manager created later in the same file is not resolved during preview.
+6. Select the completed `.csv` file and choose **Preview and check file**.
+7. Review the total, ready, warning, and error counts. The preview flags invalid fields and dates, unknown or mismatched department/team codes, missing managers, existing company accounts, and duplicate email addresses or employee numbers within the file.
+8. Correct the source file and preview it again until the rows are ready, then select **Import employees and send invitations**.
 
-Only valid rows are imported. Each imported person receives an independent, expiring activation email. Pending invitations can be resent or revoked from **Invitation activity**.
+Only valid rows are imported, and each valid row is provisioned independently. Every imported person receives `EMPLOYEE / SELF` access and an independent, expiring activation email. Assign HR, Organization Executive, or Department Executive authority separately through Company Access. Pending invitations can be resent or revoked from **Invitation activity**.
+
+### Scenario and Workforce Planning demo
+
+Use the Northstar planning records to explain the governed handoff:
+
+1. Open **Workforce Intelligence** and identify the authorized workforce baseline and an explainable condition.
+2. Open **Planning → Scenarios**. A Scenario answers “What if?” by displaying the recorded baseline, hypothetical target and signed gap. It does not change any Employee record. Saved versions remain in the register; use **Create next version** only when demonstrating assumption history.
+3. Select **Create workforce plan** from the reviewed Scenario. A Workforce Plan answers “What are we formally committing to?” and persists the baseline, target, signed gap, period, owner, scope and linked Scenario version.
+4. HR may edit a draft and select **Submit for approval**. HR cannot approve or reject the submitted plan.
+5. Sign in as the permitted Department or Organization Executive, open **Workforce Plans**, select the submitted plan and record an approval or rejection reason.
+6. An approved positive-gap plan becomes eligible for one Recruitment Demand. HR explicitly creates the demand and later confirms the separate Job Opening handoff; CitiSphere never creates a job or hiring decision automatically.
+
+For the clearest explanation, use a simple example such as baseline `5`, target `6`, signed gap `+1`: the Scenario is a hypothetical option, the Plan is the governed proposal, and Executive approval makes the positive gap eligible for recruitment action.
 
 ### Payroll & Compensation
 

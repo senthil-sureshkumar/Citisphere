@@ -1,0 +1,3392 @@
+# CitiSphere Complete Project Learning Guide
+
+## Status legend
+
+- **IMPLEMENTED** — present in the current application and database.
+- **DEMO DATA** — implemented workflow with prepared Northstar/Harborline records.
+- **PROPOSED / FUTURE** — not implemented; a possible production expansion.
+
+---
+
+# Part I — What CitiSphere is
+
+## 1. Project idea
+
+### One-line explanation
+
+> CitiSphere is a multi-tenant workforce platform that connects daily HR operations to explainable workforce intelligence and human-controlled executive planning.
+
+### The problem
+
+A traditional college HRMS usually manages:
+
+- Employee profiles
+- Attendance
+- Leave
+- Payroll
+- Documents
+- Recruitment
+
+That answers:
+
+> “What HR records do we currently have?”
+
+But management also needs answers to questions such as:
+
+- Is the workforce growing or declining?
+- Which department is losing employees?
+- Are reviews being completed?
+- Is leave activity increasing?
+- Do we have enough people for the next period?
+- Should we approve additional hiring?
+- Can a hiring decision be traced back to evidence?
+
+A basic CRUD-based HRMS does not connect operational records to strategic decisions.
+
+### CitiSphere’s solution
+
+CitiSphere combines:
+
+```text
+HR Management
++
+Workforce Intelligence
++
+Executive Decision Support
+```
+
+The central product chain is:
+
+```text
+Operational HR Data
+        ↓
+Workforce History and Metrics
+        ↓
+Workforce Intelligence
+        ↓
+Explainable Insights
+        ↓
+Scenario Planning
+        ↓
+Workforce Planning
+        ↓
+Executive Approval
+        ↓
+Recruitment Demand
+        ↓
+Job Opening
+        ↓
+Candidate Hire
+        ↓
+Employee and Workforce History
+```
+
+This is the strongest idea in CitiSphere because the modules are not isolated.
+
+For example:
+
+```text
+Attendance, leave, goals, reviews, engagement and employee records
+        ↓
+generate trustworthy metrics
+        ↓
+which can produce an explainable hiring-gap insight
+        ↓
+which provides context for a scenario
+        ↓
+which can become a governed workforce plan
+        ↓
+which, after Executive approval, becomes recruitment demand
+        ↓
+which HR operationalizes as a job opening
+        ↓
+which eventually creates a new employee
+        ↓
+which feeds back into workforce history
+```
+
+All employment decisions remain human-controlled.
+
+CitiSphere does not automatically hire, reject, terminate, or assign roles based on an opaque algorithm.
+
+---
+
+# Part II — Initial product design
+
+## 2. Multi-tenant structure
+
+CitiSphere is structured as a multi-tenant SaaS-style application.
+
+```text
+CitiSphere Platform
+├── Northstar Labs
+│   ├── Departments
+│   ├── Teams
+│   └── Employees
+└── Harborline Logistics
+    ├── Departments
+    ├── Teams
+    └── Employees
+```
+
+The internal hierarchy is:
+
+```text
+Organization
+→ Department
+→ Team
+→ Employee
+```
+
+Every important tenant record carries an `organizationId`. Department-scoped records also carry or derive a `departmentId`.
+
+### Why multi-tenancy matters
+
+It allows one CitiSphere installation to serve multiple organizations while keeping their data isolated.
+
+Northstar HR must not see Harborline employees. Harborline executives must not see Northstar analytics.
+
+The server enforces this isolation. It is not dependent only on hiding frontend buttons.
+
+---
+
+## 3. Personas
+
+### Employee
+
+Uses personal HR functions:
+
+- Profile
+- Attendance
+- Leave
+- Goals
+- Learning
+- Payroll and documents
+- Requests and activity
+
+### HR
+
+Handles organization-wide operational administration:
+
+- People
+- Company Access
+- Leave decisions
+- Recruitment
+- Onboarding and offboarding
+- Payroll operations
+- Policies and administration
+- Workforce Intelligence
+- Insights
+- Scenario and plan creation
+
+HR also retains an Employee personal workspace.
+
+### Department Executive or HOD
+
+Uses the Executive capability family, restricted to one department.
+
+There is no `HOD_ROLE`.
+
+### Organization Executive or CEO
+
+Uses the Executive capability family at organization scope.
+
+There is no `CEO_ROLE`.
+
+### Platform Administrator
+
+Operates the CitiSphere control plane:
+
+- Creates tenants
+- Assigns a plan
+- Provisions the first HR
+- Suspends or retires tenants
+- Views safe tenant metadata
+
+The Platform Administrator is not automatically HR inside every tenant.
+
+---
+
+# Part III — Role and scope model
+
+## 4. Authorization formula
+
+CitiSphere uses:
+
+```text
+USER + ROLE + ORGANIZATIONAL SCOPE = ACCESS
+```
+
+### Core roles
+
+- `EMPLOYEE`
+- `HR`
+- `EXECUTIVE`
+
+### Core persona scopes
+
+- `SELF`
+- `DEPARTMENT`
+- `ORGANIZATION`
+
+### Employee
+
+```text
+EMPLOYEE + SELF
+```
+
+Can access only personal data.
+
+### HR
+
+```text
+EMPLOYEE + SELF
+HR + ORGANIZATION
+```
+
+This gives:
+
+- My Workspace for personal records
+- HR Workspace for organization operations
+
+### HOD
+
+```text
+EMPLOYEE + SELF
+EXECUTIVE + DEPARTMENT + departmentId
+```
+
+This gives:
+
+- My Workspace
+- Executive Workspace
+- Strategic data only for the assigned department
+
+### CEO
+
+```text
+EMPLOYEE + SELF
+EXECUTIVE + ORGANIZATION
+```
+
+This gives:
+
+- My Workspace
+- Executive Workspace
+- Organization-wide strategic data
+
+### Why not create CEO_ROLE, HOD_ROLE, or HR_ADMIN_ROLE?
+
+CEO and HOD describe organizational positions, not distinct application capabilities.
+
+Both use the `EXECUTIVE` role. Their scope determines the difference:
+
+```text
+EXECUTIVE + ORGANIZATION = CEO-style access
+EXECUTIVE + DEPARTMENT = HOD-style access
+```
+
+This avoids role explosion.
+
+Instead of creating many nearly identical roles, CitiSphere combines a small number of roles with explicit scope.
+
+### Personal workspace protection
+
+When an HR or Executive switches to My Workspace:
+
+- Attendance is self-only.
+- Leave is self-only.
+- Goals are self-only.
+- Reviews are self-only.
+- Learning is self-only.
+- Payroll and documents are self-only.
+- Requests and activity are self-only.
+
+Privileged organization or department access must not leak into personal pages.
+
+---
+
+# Part IV — Frontend structure
+
+## 5. Frontend technology
+
+**IMPLEMENTED**
+
+- Next.js
+- React
+- TypeScript
+
+The frontend:
+
+- Renders public and authenticated pages.
+- Collects validated user input.
+- Sends requests through a shared API helper.
+- Refreshes state after mutations.
+- Presents different workspaces according to server assignments.
+
+The frontend does not decide final authorization. The API does.
+
+---
+
+## 6. Employee workspace
+
+### 1. Employee Home
+
+Purpose:
+
+- Shows personal attendance, leave, goals, learning, requests, notifications, and upcoming items.
+- Provides personal quick actions.
+
+Data remains SELF-scoped.
+
+### 2. My Profile
+
+Purpose:
+
+- Shows employment identity and personal information.
+- Supports permitted contact and emergency-detail updates.
+- Displays account and security state.
+
+It separates:
+
+- Identity
+- Work
+- Organization
+- Contact
+- Personal/emergency
+- Account security
+
+### 3. Attendance
+
+Purpose:
+
+- Check in and check out.
+- View today’s status.
+- View recorded duration.
+- Filter by month and status.
+- View attendance calendar and history.
+- See recorded days, completed days, and hours.
+
+Historical filtering is backed by an actual date-range API.
+
+### 4. Leave
+
+Purpose:
+
+- View policy balances.
+- Submit leave requests.
+- See pending, approved, rejected, or canceled requests.
+- View history.
+
+The application form is secondary to balances and current requests.
+
+### 5. Goals & Performance
+
+Purpose:
+
+- Create personal goals.
+- View HR-assigned goals.
+- Update permitted personal-goal progress.
+- View personal reviews.
+- Submit supported self-review information.
+
+Employees cannot modify manager-only review fields.
+
+### 6. Analytics & Learning
+
+Purpose:
+
+- Shows SELF-scoped analytics derived from attendance, leave, goals, reviews, and learning.
+- Shows assigned courses, progress, and completion.
+
+No organization ranking or fake peer comparison is shown.
+
+### 7. Payroll & Documents
+
+Purpose:
+
+- View personal payroll records.
+- View or download authorized documents.
+- Use contained details/drawers for breakdowns.
+
+An employee cannot request another employee’s payroll or documents.
+
+### 8. Requests & Activity
+
+Purpose:
+
+- Create an HR/service request.
+- Track current requests.
+- View activity and history.
+- Keep request title and category separate.
+
+---
+
+## 7. HR workspace
+
+### 1. HR Overview
+
+Shows:
+
+- Workforce snapshot
+- Pending HR actions
+- Leave decisions
+- Onboarding/offboarding
+- Recruitment activity
+- Governed recent activity
+
+### 2. People
+
+Manages employment records:
+
+- Directory
+- Search and filters
+- Add Employee
+- Employee detail
+- Department/team/manager
+- Employment status
+- Attendance, leave, performance, documents, and history context
+
+### 3. Talent
+
+Contains:
+
+- Recruitment
+- Onboarding
+- Performance
+- Learning
+- Engagement
+- Offboarding
+
+Candidate PII and recruitment operations are HR-only.
+
+### 4. Operations
+
+Contains operational areas such as:
+
+- Payroll
+- Documents
+- Email Delivery
+- Employee Relations
+- Benefits
+- Assets
+- Expenses
+
+Existing records are presented before large creation forms.
+
+### 5. Workforce Intelligence
+
+The analytical core:
+
+- Current workforce
+- Department/team distribution
+- Attendance and leave
+- Goals and reviews
+- Engagement
+- Recruitment aggregates
+- Historical headcount, joins, exits, and movements
+- Methodology and coverage context
+
+### 6. Insights & Reports
+
+Provides:
+
+- Open and resolved workforce insights
+- Evidence and rule explanations
+- Reports and export surfaces
+- Scope and period context
+
+### 7. Planning
+
+Provides:
+
+- Scenarios
+- Workforce Plans
+- Recruitment Demand context
+
+HR can create and submit plans but cannot approve its own plan.
+
+### 8. Administration
+
+Manages:
+
+- Organization profile
+- Departments and teams
+- Company Access
+- Invitations/import
+- Policies
+- Audit logs
+- Settings
+
+---
+
+## 8. Executive workspace
+
+### 1. Executive Overview
+
+Shows:
+
+- Workforce health
+- Key trends
+- Important insight
+- Department context
+- Pending strategic decisions
+
+### 2. Workforce
+
+Shows strategic workforce metrics for the Executive’s permitted scope.
+
+### 3. Departments
+
+Shows department comparison and evidence.
+
+For a department Executive, scope remains restricted.
+
+### 4. Insights
+
+Shows explainable, evidence-backed workforce conditions.
+
+### 5. Scenarios
+
+Shows saved hypothetical workforce scenarios.
+
+### 6. Workforce Plans
+
+Shows:
+
+- Baseline
+- Target
+- Gap
+- Status
+- Owner
+- Linked scenario
+- Approval/rejection controls where authorized
+
+### 7. Recruitment Demand
+
+Shows approved hiring needs and their fulfillment state.
+
+Executives do not gain candidate PII or pipeline operations.
+
+### 8. Reports
+
+Provides compact strategic reporting surfaces and exports.
+
+---
+
+# Part V — Backend architecture
+
+## 9. Technology
+
+**IMPLEMENTED**
+
+- NestJS
+- TypeScript
+- PostgreSQL
+- Prisma
+- Redis
+- BullMQ support
+- Durable EmailOutbox
+- Nodemailer/SMTP
+- Mailpit locally
+
+## 10. Request path
+
+```text
+React component
+→ shared API helper
+→ HTTP /api/v1 request
+→ NestJS Controller
+→ DTO validation
+→ CSRF/session/role guard
+→ service-level scope validation
+→ business logic
+→ Prisma query or transaction
+→ PostgreSQL
+→ JSON response
+→ frontend refresh
+```
+
+### Controller
+
+Receives HTTP requests and maps them to service methods.
+
+### DTO
+
+Defines:
+
+- Permitted fields
+- Required fields
+- Email/date/enum validation
+- Maximum lengths
+
+The global validation pipe rejects unknown fields.
+
+### Guard
+
+Checks security before protected controller code runs.
+
+CitiSphere uses:
+
+- CSRF protection
+- Session validation
+- Role checks
+- Request throttling
+
+### Service
+
+Handles:
+
+- Product rules
+- Organizational scope
+- State transitions
+- Database transactions
+- Audit events
+
+### Prisma
+
+Provides typed access to PostgreSQL and manages transactions and migrations.
+
+---
+
+## 11. Email path
+
+```text
+Business transaction
+→ EmailOutbox row
+→ delivery process claims row
+→ SMTP
+→ Mailpit locally
+→ EmailOutbox becomes SENT
+```
+
+The outbox supports:
+
+- Pending state
+- Processing state
+- Retry behavior
+- Sent/failed state
+- Delivery metadata
+- Sensitive payload redaction after successful delivery
+
+Redis/BullMQ infrastructure is available for asynchronous jobs. Email reliability is anchored by the PostgreSQL `EmailOutbox`, not by storing the only copy of an email job in Redis.
+
+---
+
+# Part VI — Database design
+
+## 12. Tenant and people entities
+
+### Organization
+
+The tenant boundary.
+
+Contains:
+
+- Name
+- Company code/slug
+- Status
+- Timezone
+- Locale
+- Currency
+- Organization metadata
+
+### Department
+
+Belongs to one Organization.
+
+Department codes are unique within that Organization.
+
+### Team
+
+Belongs to:
+
+- One Organization
+- One Department
+
+### Employee
+
+Represents the person’s employment relationship:
+
+- Employee number
+- Name
+- Work email
+- Job title
+- Department
+- Team
+- Manager
+- Joining date
+- Employment status
+- Personal and statutory details
+
+### User
+
+Represents authentication:
+
+- Login email
+- Password hash
+- Account status
+- MFA state
+- Email verification
+- Failed attempts
+- Lockout state
+
+### Why Employee and User are separate
+
+An employment record and a login identity have different lifecycles.
+
+Examples:
+
+- A future employee can exist as PREBOARDING before login is permitted.
+- An offboarded employee’s HR history must remain after login is disabled.
+- An employee may be imported before completing invitation activation.
+
+Therefore:
+
+```text
+Employee = employment identity
+User = authentication identity
+```
+
+---
+
+## 13. Access/security entities
+
+### RoleAssignment
+
+Links a User to:
+
+- Role
+- Scope
+- Optional department
+
+### Invitation
+
+Stores:
+
+- Organization
+- Email
+- Hashed token
+- Intended role and scope
+- Expiry
+- Accepted/revoked status
+
+### Session
+
+Stores:
+
+- Organization
+- User
+- Hashed session token
+- Expiry
+- Last-seen time
+- Optional IP/user-agent metadata
+
+### OtpChallenge
+
+Stores:
+
+- User
+- Organization
+- Purpose
+- Hashed code
+- Expiry
+- Attempt count
+- Resend/consumption state
+
+---
+
+## 14. Operational entities
+
+| Concept | Current schema entity |
+|---|---|
+| Attendance | `AttendanceEntry` |
+| Leave rules | `LeavePolicy` |
+| Leave balance | `LeaveBalance` |
+| Leave request | `LeaveRequest` |
+| Goal | `PerformanceGoal` |
+| Review | `PerformanceReview` |
+| Course | `Course` |
+| Enrollment | `CourseEnrollment` |
+| Onboarding/offboarding | `LifecyclePlan`, `LifecycleTask` |
+
+---
+
+## 15. Workforce and decision entities
+
+### EmployeeWorkforceFact
+
+Stores effective-dated events such as:
+
+- `BASELINE`
+- `EMPLOYMENT_START`
+- `STATUS_CHANGE`
+- `ASSIGNMENT_CHANGE`
+- `EMPLOYMENT_END`
+
+It records current and previous:
+
+- Status
+- Department
+- Team
+
+### Why it is necessary
+
+The Employee row represents the current state.
+
+Example:
+
+```text
+Today:
+Employee.department = Engineering
+```
+
+That row alone cannot prove:
+
+- The employee joined Operations first.
+- They moved to Engineering six months later.
+- Their movement date.
+- What historical department headcount was before the move.
+
+`EmployeeWorkforceFact` preserves those effective-dated changes.
+
+Historical workforce analytics cannot safely reconstruct the past from only current Employee rows.
+
+### WorkforceInsight
+
+Stores:
+
+- Insight type
+- Severity
+- Status
+- Explanation
+- Evidence
+- Scope
+- Fingerprint
+- Detected/resolved dates
+
+### WorkforceScenario
+
+Stores:
+
+- Organization/department scope
+- Baseline range
+- Assumptions
+- Baseline snapshot
+- Calculated result
+- Version
+- Status
+- Creator
+
+### WorkforcePlan
+
+Stores:
+
+- Baseline
+- Target
+- Signed gap
+- Planning period
+- Owner
+- Selected scenario
+- Scope
+- Status
+- Decision actor/reason/date
+
+### RecruitmentDemand
+
+Links one approved workforce plan to its required positive headcount.
+
+### JobOpening
+
+Stores the HR-confirmed opening:
+
+- Department
+- Capacity
+- Status
+- Demand link
+
+### Candidate and JobApplication
+
+Candidate holds candidate identity/PII.
+
+JobApplication connects the candidate to an opening and tracks the stage.
+
+### AuditLog
+
+Records:
+
+- Actor
+- Action
+- Resource type/id
+- Reason
+- Metadata
+- Time
+
+### EmailOutbox
+
+Stores durable email delivery requests and their retry state.
+
+---
+
+# Part VII — Tenant and organization onboarding
+
+## 16. Public access request
+
+**IMPLEMENTED**
+
+```text
+Public Pricing
+→ Request access
+→ email/contact request
+→ manual review
+```
+
+No payment is taken.
+
+No public user can automatically create an arbitrary tenant.
+
+No lead-management backend was invented for the prototype.
+
+## 17. Platform Operations
+
+Platform Operations uses a separate operator login.
+
+It can:
+
+- List tenants using safe metadata.
+- Create a workspace.
+- Select a plan.
+- Provision the first HR.
+- Suspend/reactivate a tenant.
+- Retire a tenant.
+- Schedule deletion after a recovery period.
+
+It cannot access:
+
+- Attendance
+- Leave
+- Payroll
+- Employee documents
+- Candidate PII
+- Tenant HR operations
+
+## 18. Workspace creation transaction
+
+Platform Operations enters:
+
+- Company name
+- Company code
+- Plan
+- Initial administrator first name
+- Initial administrator last name
+- Work email
+- Job title
+
+The backend creates transactionally:
+
+```text
+Organization
++ People Operations department
++ General department
++ Subscription
++ PREBOARDING Employee
++ INVITED User
++ EMPLOYEE/SELF assignment
++ HR/ORGANIZATION assignment
++ Invitation
++ EmailOutbox
++ EMPLOYMENT_START fact
++ Audit events
+```
+
+The plan limits currently represented are:
+
+- Team: 25
+- Starter: 75
+- Professional: 500
+- Enterprise: no fixed limit in the current model
+
+## 19. First HR activation
+
+The first HR:
+
+1. Opens the Mailpit/email invitation.
+2. Follows the activation link.
+3. Creates a password.
+4. Activates the account.
+5. Logs in with company code, email, and password.
+
+Activation:
+
+- Validates token hash.
+- Rejects expired, revoked, accepted, or invalid invitations.
+- Activates the User.
+- Marks email verified.
+- Consumes the invitation.
+- Activates the Employee if the joining date is effective.
+- Writes workforce and audit history.
+
+After login, the first HR receives:
+
+```text
+My Workspace
++
+HR Workspace
+```
+
+---
+
+# Part VIII — Organization setup and access
+
+## 20. First HR setup path
+
+```text
+Organization Profile
+→ Departments
+→ Teams
+→ Leadership
+→ Employees
+→ Company Access
+```
+
+The first HR can create the organizational hierarchy without a separate giant onboarding wizard.
+
+## 21. Adding one employee
+
+UI path:
+
+```text
+HR Workspace
+→ People
+→ Add employee
+```
+
+Fields:
+
+- Employee number
+- First name
+- Last name
+- Work email
+- Job title
+- Department
+- Optional team
+- Optional manager
+- Joining date
+
+Transactional result:
+
+```text
+PREBOARDING Employee
++ INVITED User
++ EMPLOYEE/SELF
++ Invitation
++ EmailOutbox
++ active-policy leave balances
++ EMPLOYMENT_START fact
++ AuditLog
+```
+
+Validation includes:
+
+- Duplicate work email
+- Duplicate employee number
+- Tenant-bound department
+- Correct team/department relationship
+- Tenant-bound manager
+- Seat limit
+- Valid joining date
+
+### PREBOARDING versus ACTIVE
+
+`PREBOARDING` means the employment relationship is prepared but not yet effective.
+
+If the joining date is effective when activation occurs:
+
+```text
+User → ACTIVE
+Employee → ACTIVE
+```
+
+If the joining date is future-dated:
+
+```text
+User may complete invitation activation
+Employee remains PREBOARDING
+Login remains ineligible until employment becomes active
+```
+
+---
+
+## 22. People versus Company Access
+
+```text
+People
+= employment/person records
+
+Company Access
+= authentication, invitations, role and scope
+```
+
+### HR authority
+
+```text
+EMPLOYEE + SELF
+HR + ORGANIZATION
+```
+
+### HOD authority
+
+```text
+EMPLOYEE + SELF
+EXECUTIVE + DEPARTMENT + departmentId
+```
+
+### CEO authority
+
+```text
+EMPLOYEE + SELF
+EXECUTIVE + ORGANIZATION
+```
+
+Updating authority:
+
+- Validates the combination.
+- Confirms department belongs to the tenant.
+- Preserves Employee/SELF.
+- Adds the selected privileged assignment.
+- Updates pending invitation authority.
+- Revokes old sessions.
+- Writes an audit event.
+- Prevents removing the last valid organization HR.
+
+---
+
+## 23. Bulk employee import
+
+CSV columns:
+
+```text
+email
+firstName
+lastName
+employeeNumber
+jobTitle
+departmentCode
+teamCode
+managerEmail
+joiningDate
+```
+
+Flow:
+
+```text
+Upload/paste CSV
+→ parse
+→ preview
+→ valid/warning/error counts
+→ confirm
+→ provision valid rows
+```
+
+Checks include:
+
+- Required fields
+- Email validity
+- Duplicate email/employee number
+- Department code
+- Team code and department relationship
+- Manager identity
+- Joining date
+- Tenant isolation
+- Seat capacity
+
+Each valid row is provisioned independently.
+
+Why not one huge transaction?
+
+If one row is bad, it should not necessarily prevent every valid employee from being invited.
+
+Every imported account defaults to:
+
+```text
+EMPLOYEE + SELF
+```
+
+Privileged HR/Executive access must be intentionally assigned through Company Access.
+
+### Manager limitation
+
+The referenced manager should already exist. If a manager is introduced later in the same CSV, same-file dependency resolution is not guaranteed; assign that manager afterward if necessary.
+
+---
+
+# Part IX — Authentication and lifecycle
+
+## 24. Login
+
+Tenant login requires:
+
+- Company code
+- Email
+- Password
+
+The organization must be active.
+
+The User must be active.
+
+The linked Employee must be:
+
+- `ACTIVE`, or
+- `LEAVE_OF_ABSENCE`
+
+## 25. Invitation activation
+
+Invitation is for initial account activation.
+
+It is:
+
+- Single-use
+- Expiring
+- Organization-bound
+- Stored as a hash
+- Separate from OTP
+
+## 26. OTP purposes
+
+- `LOGIN_VERIFICATION`
+- `EMAIL_VERIFICATION`
+- `PASSWORD_RESET`
+
+Security properties:
+
+- OTP stored as a hash
+- Approximately 10-minute expiry
+- Maximum five attempts
+- Resend cooldown
+- One-time consumption
+- User binding
+- Organization binding
+- Purpose binding
+
+A login OTP cannot be reused as a password-reset OTP.
+
+## 27. Password reset
+
+```text
+Forgot password
+→ PASSWORD_RESET OTP
+→ verify OTP
+→ short-lived reset authorization
+→ choose new password
+```
+
+Password reset does not reactivate:
+
+- Suspended users
+- Offboarded employees
+- Inactive tenants
+
+## 28. Sessions
+
+After successful login:
+
+- A random session token is generated.
+- Only its hash is stored in PostgreSQL.
+- The browser receives an HTTP-only cookie.
+- The SessionGuard reloads the session, User, Employee, organization, and assignments.
+- Logout deletes the session.
+- Access changes revoke sessions.
+- Tenant suspension blocks existing sessions.
+
+---
+
+## 29. Employment lifecycle
+
+Statuses:
+
+- `PREBOARDING`
+- `ACTIVE`
+- `LEAVE_OF_ABSENCE`
+- `OFFBOARDED`
+
+Login eligibility:
+
+| Employee state | Login |
+|---|---|
+| PREBOARDING | Denied |
+| ACTIVE | Allowed |
+| LEAVE_OF_ABSENCE | Allowed |
+| OFFBOARDED | Denied |
+
+### Onboarding
+
+Onboarding uses:
+
+- Lifecycle plan
+- Lifecycle tasks
+- Owners/assignees
+- Progress/status
+- Future joining-date context
+
+### Offboarding
+
+When final offboarding becomes effective:
+
+```text
+Employee → OFFBOARDED
+User → SUSPENDED
+Sessions → revoked
+OTP/reset challenges → invalidated
+WorkforceFact → EMPLOYMENT_END
+AuditLog → access shutdown recorded
+```
+
+The transition is protected against premature future-dated completion and repeated finalization.
+
+Historical records remain:
+
+- Attendance
+- Leave
+- Payroll
+- Documents
+- Goals
+- Reviews
+- Workforce facts
+- Audit logs
+
+Nothing is deleted merely because access is revoked.
+
+---
+
+# Part X — Employee operational workflows
+
+## 30. Attendance
+
+Employees can:
+
+- View today’s attendance.
+- Check in.
+- Check out.
+- View completed/recorded days.
+- View recorded hours.
+- Filter by month/range and status.
+- Use calendar and history views.
+
+Attendance data feeds:
+
+```text
+AttendanceEntry
+→ Employee Analytics
+→ Workforce Intelligence aggregates
+```
+
+Organization-local date handling prevents a server UTC boundary from incorrectly moving a workday.
+
+## 31. Leave
+
+Employees can:
+
+- View balances.
+- Submit a request.
+- View pending, approved, rejected, and canceled history.
+
+HR can:
+
+- Review requests.
+- Approve/reject according to authorization.
+- Maintain policy context.
+
+Balances track:
+
+- Entitled
+- Used
+- Pending
+
+Personal leave shows only the employee’s records.
+
+Workforce Intelligence uses safe organization/department aggregates, not another person’s private request details.
+
+---
+
+## 32. Goals
+
+Goal states:
+
+- `NOT_STARTED`
+- `IN_PROGRESS`
+- `AT_RISK`
+- `COMPLETED`
+- `CANCELED`
+
+Coherent progression:
+
+```text
+0% → NOT_STARTED
+1–99% → IN_PROGRESS
+unfinished and overdue → AT_RISK
+100% → COMPLETED
+```
+
+Goal sources:
+
+- `PERSONAL`
+- `ASSIGNED`
+
+Employees control permitted personal goals.
+
+HR creates/manages assigned goals.
+
+Employees cannot arbitrarily edit manager-owned fields.
+
+## 33. Reviews
+
+Review states include:
+
+```text
+NOT_STARTED
+→ SELF_REVIEW
+→ MANAGER_REVIEW
+→ COMPLETE
+```
+
+The Employee can:
+
+- View their own review.
+- Submit only supported self-feedback.
+
+The Employee cannot provide or overwrite manager-only ratings.
+
+Valid persisted ratings are used in averages. Null ratings are not treated as zero.
+
+## 34. Learning
+
+```text
+Course
+→ CourseEnrollment
+→ progress
+→ completion
+```
+
+Progress behavior:
+
+```text
+0 → ENROLLED
+1–99 → IN_PROGRESS
+100 → COMPLETE
+```
+
+The Employee sees only their own enrollment and progress.
+
+CitiSphere is not an LMS content-hosting platform. It tracks governed course enrollment and completion.
+
+## 35. Employee Analytics
+
+Employee Analytics combines:
+
+```text
+Attendance ─┐
+Leave ──────┤
+Goals ──────┤
+Reviews ────┤→ SELF-scoped employee dashboard
+Learning ───┘
+```
+
+Metrics include:
+
+- Attendance trend
+- Recorded/completed days
+- Hours where meaningful
+- Goal totals/status/progress
+- Learning enrollment/completion
+- Leave available/pending/used
+- Review status/history
+- Rating only when actually present
+
+No hardcoded percentages are used.
+
+No peer ranking or organization-wide comparison is exposed.
+
+HR and Executive users in My Workspace still receive SELF-only analytics.
+
+---
+
+# Part XI — Workforce Intelligence
+
+## 36. Core definition
+
+Workforce Intelligence converts operational HR records into governed, explainable metrics.
+
+It answers:
+
+- What is the current workforce?
+- How is it distributed?
+- What changed during the selected period?
+- What operational conditions require attention?
+- What source and method produced each metric?
+
+## 37. Active workforce semantics
+
+Active workforce includes:
+
+- `ACTIVE`
+- `LEAVE_OF_ABSENCE`
+
+Excluded from active distributions:
+
+- `PREBOARDING`
+- `OFFBOARDED`
+
+This avoids counting a future starter as present workforce or an exited employee as active headcount.
+
+## 38. Current metrics
+
+### Headcount and distribution
+
+- Current workforce
+- Active workforce
+- Department distribution
+- Team distribution
+
+### Attendance
+
+- Recorded days
+- Completed records
+- Completed hours
+- Selected range
+- Organization-local dates
+
+### Leave
+
+- Approved activity
+- Pending activity
+- Used balances
+- No fabricated negative values
+- No duplicate counting
+
+### Performance
+
+- Goal state counts
+- Completion percentage
+- At-risk goals
+- Review completion
+- Average valid rating
+
+### Engagement
+
+- Organization/department aggregates
+- Minimum anonymity threshold
+- No identity leakage
+- No fake score below the threshold
+
+### Recruitment
+
+Only safe aggregates:
+
+- Open roles
+- Distinct active candidates
+- Capacity/status context
+
+Candidate PII is never included in Executive metrics.
+
+## 39. Current versus historical data
+
+Current state can use present Employee and operational records.
+
+Historical state must use effective-dated facts.
+
+```text
+EmployeeWorkforceFact
+→ headcount history
+→ joins
+→ exits
+→ status changes
+→ department movement
+→ team movement
+```
+
+The movement is stored through `ASSIGNMENT_CHANGE`, with previous and current department/team fields.
+
+## 40. Historical coverage
+
+CitiSphere does not generate fake history before fact coverage exists.
+
+If history begins on a known baseline date:
+
+- Earlier dates are not invented.
+- Missing periods are not filled with misleading zero headcount.
+- Methodology reports limited or incomplete coverage.
+
+This is more truthful than displaying a polished but false chart.
+
+## 41. Date contract
+
+- Selected `from` and `to` dates are validated.
+- Reversed ranges are rejected.
+- Maximum range is 366 days.
+- Organization timezone is used.
+- The frontend range matches the backend calculation period.
+- The API does not silently replace an invalid range with another range.
+
+## 42. Scope
+
+- HR + ORGANIZATION → organization metrics
+- Executive + ORGANIZATION → organization metrics
+- Executive + DEPARTMENT → assigned department metrics
+- Employee → no Workforce Intelligence access
+
+Changing a frontend filter cannot broaden server scope.
+
+---
+
+# Part XII — Explainable Insights
+
+## 43. Why no black-box AI?
+
+Employment decisions affect people. A judge or HR user should be able to ask:
+
+- What condition triggered this?
+- Which records were used?
+- What threshold was applied?
+- Which department and period does it cover?
+
+CitiSphere therefore uses deterministic, persisted rules rather than opaque predictions.
+
+## 44. Insight types
+
+- Headcount decline
+- Increasing exits
+- High leave activity
+- Declining engagement
+- Low review completion
+- Hiring gap
+
+## 45. Insight contents
+
+Each insight includes:
+
+- Type
+- Explanation
+- Rule
+- Evidence
+- Scope
+- Period
+- Severity
+- Status
+- Detection time
+- Resolution time
+
+## 46. OPEN versus RESOLVED
+
+```text
+Condition is true
+→ OPEN insight
+```
+
+```text
+Condition clears
+→ RESOLVED insight
+```
+
+The resolved insight is retained. It is not deleted.
+
+## 47. Fingerprint and deduplication
+
+A fingerprint identifies an active condition using concepts such as:
+
+```text
+organization
++ department/scope
++ insight type
+```
+
+Reevaluation:
+
+- Updates or retains the current open episode.
+- Does not create endless duplicate open rows.
+- Resolves the episode when the condition clears.
+- Creates a new episode if the same condition returns later.
+
+What to say:
+
+> “CitiSphere preserves the history of each insight episode while preventing duplicate alerts for the same active condition.”
+
+---
+
+# Part XIII — Scenario and planning
+
+## 48. Scenario Planning
+
+A Scenario answers:
+
+> “What if?”
+
+Example:
+
+```text
+Engineering baseline = 5
+Target = 6
+Gap = +1
+```
+
+A Scenario:
+
+- Uses a real authorized baseline.
+- Stores the baseline range.
+- Stores assumptions.
+- Calculates a hypothetical result.
+- Stores versions.
+- Allows comparison.
+- Preserves organization/department scope.
+- Does not modify Employee records.
+
+Statuses include:
+
+- DRAFT
+- READY
+- ARCHIVED
+- SUPERSEDED
+
+### Demo explanation
+
+1. Open Workforce Intelligence.
+2. Show the real Engineering baseline.
+3. Open an Insight.
+4. Move to Scenario Planning.
+5. Open the saved Engineering scenario.
+6. Point to Baseline, Target, and Gap.
+7. Explain that no employee was created.
+
+Say:
+
+> “The scenario evaluates a possible future. It is analysis, not a commitment.”
+
+---
+
+## 49. Workforce Planning
+
+A Workforce Plan answers:
+
+> “What are we formally committing to?”
+
+### Scenario versus Plan
+
+| Scenario | Workforce Plan |
+|---|---|
+| Hypothetical | Governed proposal |
+| Explores assumptions | Records intended action |
+| No approval required for exploration | Requires decision lifecycle |
+| Does not create demand | Approved positive gap can support demand |
+
+Plan fields:
+
+- Baseline
+- Target
+- Signed gap
+- Period
+- Scope
+- Owner
+- Linked scenario/version
+- Status
+- Decision reason/date
+
+Plan statuses:
+
+```text
+DRAFT
+→ SUBMITTED
+→ APPROVED or REJECTED
+```
+
+`ARCHIVED` also exists for completed historical management.
+
+### Permissions
+
+HR:
+
+- Can create
+- Can edit a valid draft
+- Can submit
+- Cannot approve/reject
+
+Executive:
+
+- Can review
+- Can approve/reject within scope
+
+Department Executive:
+
+- Own department only
+
+Organization Executive:
+
+- Organization-level decision scope
+
+### Why HR cannot approve
+
+The person proposing operational demand should not silently approve their own request.
+
+This creates separation of duties:
+
+```text
+HR proposes
+→ Executive decides
+```
+
+---
+
+# Part XIV — Recruitment and hiring
+
+## 50. Recruitment Demand
+
+Rule:
+
+```text
+APPROVED Workforce Plan
++
+positive workforce gap
+→ Recruitment Demand
+```
+
+Requirements:
+
+- Plan must be approved.
+- Gap must be positive.
+- One demand per plan.
+- Department remains linked.
+- Required headcount comes from the approved gap.
+
+Zero or negative gaps do not produce hiring demand because they do not represent a need to add employees.
+
+## 51. Job Opening
+
+A Recruitment Demand does not automatically become a published job.
+
+HR explicitly creates the opening.
+
+The opening contains:
+
+- Department
+- Approved headcount/capacity
+- Status
+- Demand link
+
+Statuses:
+
+- `DRAFT`
+- `OPEN`
+- `CLOSED`
+
+The explicit HR action preserves human control and allows operational confirmation before recruitment begins.
+
+## 52. Recruitment pipeline
+
+```text
+APPLIED
+→ SCREENING
+→ INTERVIEW
+→ OFFER
+→ HIRED
+```
+
+Alternative outcome:
+
+```text
+REJECTED
+```
+
+Rules:
+
+- Application requires an OPEN job.
+- Duplicate candidate application to the same opening is prevented.
+- Stage changes persist.
+- Candidate PII is HR-only.
+- Executives see aggregates/demand, not candidate details.
+- Conversion is allowed only from the supported offer stage.
+- Closed/full openings cannot continue normal hiring progression.
+- Capacity cannot be exceeded.
+
+## 53. Candidate conversion
+
+When HR hires a candidate, a transaction creates:
+
+```text
+PREBOARDING Employee
++ INVITED User
++ EMPLOYEE/SELF
++ Invitation
++ EmailOutbox
++ Lifecycle onboarding plan/tasks
++ Leave balances
++ EmployeeWorkforceFact
++ AuditLog
+```
+
+No partial account should remain if conversion fails.
+
+### Final capacity
+
+When the final approved position is consumed:
+
+```text
+Job Opening → CLOSED
+Recruitment Demand → FULFILLED
+```
+
+### Concurrency protection
+
+Near-concurrent hire attempts are handled transactionally.
+
+If only one seat remains:
+
+- One conversion can succeed.
+- A competing conversion fails cleanly.
+- It does not leave a partial Employee, User, or Invitation.
+- Approved headcount is not exceeded.
+
+---
+
+# Part XV — Golden demo chain
+
+## 54. Northstar chain
+
+**DEMO DATA**
+
+```text
+HIRING_GAP Insight
+→ Engineering Scenario
+→ Approved Engineering Workforce Plan
+→ Recruitment Demand
+→ Software Engineer Opening
+→ Candidate: Sophia Chen
+→ HIRED Application
+→ Employee
+→ EmployeeWorkforceFact
+→ Workforce Intelligence feedback
+```
+
+### Why this is the strongest demonstration
+
+It proves that CitiSphere is not a collection of unrelated pages.
+
+You can trace:
+
+- The operational condition
+- Evidence
+- The hypothetical response
+- The governed proposal
+- The Executive decision
+- The approved hiring need
+- HR operational action
+- Candidate progression
+- Employee conversion
+- Historical workforce feedback
+
+---
+
+# Part XVI — Platform Operations and multi-tenancy
+
+## 55. Platform Operations
+
+The Platform control plane manages customers, not their private HR work.
+
+It can:
+
+- Provision a tenant
+- Assign plan
+- Provision first HR
+- View safe counts/status
+- Suspend/reactivate
+- Retire and schedule deletion
+
+It cannot inspect ordinary tenant operational records.
+
+## 56. Northstar and Harborline
+
+**DEMO DATA**
+
+- Northstar Labs — primary complete demonstration tenant
+- Harborline Logistics — independent isolation tenant
+- Platform operator — separate from both
+
+They have different:
+
+- Departments
+- Teams
+- Employees
+- Attendance patterns
+- Leave/performance conditions
+- Workforce Intelligence results
+
+They are not identical clones.
+
+## 57. Cross-tenant request behavior
+
+If Northstar HR requests a Harborline employee ID:
+
+- The query also requires Northstar’s `organizationId`.
+- The record is not returned.
+- The request receives a safe denial/not-found response.
+
+Backend enforcement matters because a frontend-only restriction could be bypassed by:
+
+- Changing a URL
+- Editing a query parameter
+- Directly calling the API
+- Manipulating browser state
+
+---
+
+# Part XVII — Redis, worker, email, Prisma
+
+## 58. Redis
+
+Redis is the fast infrastructure layer used for asynchronous queue capability.
+
+It is not the primary HR database.
+
+## 59. BullMQ
+
+BullMQ provides queue-worker support using Redis.
+
+The worker can process asynchronous jobs when enabled.
+
+Do not claim every current business operation is queued through BullMQ. Email delivery’s durable source is the PostgreSQL EmailOutbox.
+
+## 60. EmailOutbox
+
+The outbox prevents a successful HR transaction from depending on immediate SMTP availability.
+
+Example:
+
+```text
+Employee transaction commits
++
+EmailOutbox PENDING row commits
+```
+
+Even if SMTP is temporarily unavailable:
+
+- The Employee transaction remains valid.
+- Delivery can retry.
+- Failure state is observable.
+
+## 61. Mailpit
+
+Mailpit is used locally to:
+
+- Receive invitation emails
+- Receive login OTPs
+- Receive email-verification OTPs
+- Receive password-reset OTPs
+
+Local URL:
+
+[http://localhost:8025](http://localhost:8025)
+
+## 62. Prisma
+
+Prisma provides:
+
+- Schema definition
+- Generated TypeScript client
+- Relations
+- Typed queries
+- Transactions
+- Migrations
+
+Schema:
+
+[apps/api/prisma/schema.prisma](D:/Projects/Citisphere/apps/api/prisma/schema.prisma)
+
+## 63. Migrations
+
+Current validated migration count: **26**.
+
+Migrations version database changes so environments do not depend on manual table edits.
+
+Command:
+
+```powershell
+pnpm db:deploy
+```
+
+This applies only pending migrations. It does not reset or reseed the database.
+
+---
+
+# Part XVIII — Testing and UI refinement
+
+## 64. Testing performed
+
+Current locked validation baseline:
+
+- 28 unit-test suites
+- 204 unit tests passed
+- 2 E2E suites
+- 40 E2E tests passed
+- 106 guarded role/deny checks
+- 26 Prisma migrations
+- Format passed
+- Lint passed
+- Typecheck passed
+- Build passed
+
+### Unit tests
+
+Test isolated business rules, including:
+
+- Goal status progression
+- Role/scope validation
+- Plan transitions
+- Executive approval boundaries
+- Insight generation and deduplication
+- Historical coverage
+- Recruitment capacity
+- Seat limits
+- Candidate conversion
+- Offboarding access shutdown
+
+### E2E tests
+
+Test requests through:
+
+```text
+HTTP
+→ controller
+→ validation
+→ guards
+→ service
+→ database-facing behavior
+```
+
+### Role/deny checks
+
+Verify:
+
+- Employee denied HR routes
+- HR denied Executive plan approval
+- HOD denied other departments
+- Executives denied candidate PII
+- Executives denied Company Access
+- Tenant identifiers cannot cross organizations
+
+### Rendered UI QA
+
+Performed across:
+
+- Employee workspace
+- HR workspace
+- Executive workspace
+- Platform Operations
+- Public site/authentication
+
+Responsive checks included:
+
+- Desktop
+- Exact 390×844 mobile
+
+Console and network behavior were checked on critical pages.
+
+---
+
+## 65. UI development process
+
+The UI began as complete functional surfaces, but some pages were too long or dense.
+
+Observed issues included:
+
+- Forms dominating first viewport
+- Very long pages
+- Candidate cards collapsing too narrowly
+- One-character-per-line recruitment text
+- Giant loading regions
+- Review title/date/badge collisions
+- Request title/category concatenation
+- Inconsistent pricing CTA buttons
+- Login nested scrollbar
+- Back button and branding proximity
+- Retained scroll position between routes
+- Raw percentage decimals
+- Overly tall mastheads
+- Mobile density issues
+
+Corrections were presentation-only where possible:
+
+- Shared spacing and metadata rhythm
+- Compact headers
+- Forms moved behind disclosures
+- Saved records promoted above creation forms
+- Recruitment board given contained horizontal scrolling
+- Safe card/column minimum widths
+- Compact status badges
+- Clean percentage formatting
+- Route-level main-container scroll reset
+- Balanced five-card analytics grid
+- Open Insights emphasized over resolved ones
+- Unified pricing CTAs
+- Login adjusted to fit desktop height
+- Mobile overflow checks
+
+Current design direction:
+
+```text
+simple
+premium
+enterprise-clean
+compact
+colorful but restrained
+```
+
+It preserves:
+
+- Neutral surfaces
+- Teal/green primary accent
+- Restrained blue
+- Semantic green/amber/red
+- Compact 36–40px controls
+- 10–12px panels
+- Subtle borders and shadows
+
+---
+
+# Part XIX — Business model and SDGs
+
+## 66. Product plans
+
+**IMPLEMENTED AS PRODUCT PACKAGING**
+
+- Team
+- Starter
+- Professional
+- Enterprise
+
+The plans currently support controlled access and seat-capacity representation.
+
+### No prototype payment
+
+**OUT OF SCOPE**
+
+- Stripe
+- Razorpay
+- Checkout
+- Recurring billing
+- Invoice processing
+- Fake payment success
+
+Flow:
+
+```text
+Select plan
+→ Request access
+→ manual approval
+→ Platform Operations provisioning
+```
+
+Future SaaS commercialization could add real subscription billing, but it is not currently implemented.
+
+---
+
+## 67. SDG alignment
+
+### Primary: SDG 8 — Decent Work and Economic Growth
+
+CitiSphere supports:
+
+- Structured employment records
+- Transparent workforce planning
+- Employee development
+- Learning
+- Fairer, governed HR processes
+- Evidence-based workforce growth
+
+### Secondary: SDG 3 — Good Health and Well-being
+
+CitiSphere indirectly supports workplace well-being through:
+
+- Leave management
+- Attendance conditions
+- Engagement trends
+- Employee requests
+- Explainable workforce conditions
+
+It is not a medical or health-diagnosis system.
+
+### Tertiary: SDG 16 — Peace, Justice and Strong Institutions
+
+CitiSphere supports governance through:
+
+- Role/scope enforcement
+- Audit trails
+- Separation of duties
+- Explainable rules
+- Tenant isolation
+- Human decision controls
+- Traceable plan and recruitment decisions
+
+---
+
+## 68. Team contributions
+
+Based on the stated project responsibility split:
+
+### Tanushree
+
+- Content
+- Marketing
+- Research
+
+### Senthil
+
+- Full-stack development
+- Architecture and implementation
+- Frontend/backend/database integration
+
+### Surenther
+
+- Testing
+- Frontend design
+- UI verification
+
+During presentation, describe contributions honestly and avoid claiming that every member wrote every module.
+
+---
+
+# Part XX — Current status and future work
+
+## 69. Current project status
+
+At the locked demo-ready baseline:
+
+- Functional logic is frozen.
+- Backend architecture is frozen.
+- UI correction is finalized.
+- No known P0/P1/P2 functional defects remain.
+- Tests are green.
+- Build is green.
+- Database migrations are current.
+- Northstar and Harborline demo tenants are ready.
+- Platform Operations is ready.
+- Golden chain is traceable.
+- PostgreSQL, Redis, Mailpit, API, web, and worker have been locally verified.
+- Public access messaging is truthful.
+- No real payment is implied.
+
+## 70. Future work
+
+### Production work
+
+**PROPOSED / FUTURE**
+
+- Cloud deployment hardening
+- Centralized production monitoring
+- Real backup/restore operations
+- Production SMTP
+- Production object storage
+- Security penetration testing
+- Independent compliance review
+
+### Product expansion
+
+**PROPOSED / FUTURE**
+
+- External HR/payroll integrations
+- Identity-provider/SSO integration
+- Advanced import mapping
+- Broader accessibility review
+- Commercial billing/subscriptions
+- Public self-service signup, if later desired
+
+### Research work
+
+**PROPOSED / FUTURE**
+
+- Real organization pilot
+- External user interviews
+- Validated surveys
+- Longitudinal evaluation
+- Manuscript/publication completion
+
+Do not claim that pilots, external surveys, compliance certification, deployment, or publication are already completed.
+
+---
+
+# Part XXI — Chronological development process
+
+## 71. Project timeline
+
+### Stage 1: Problem identification
+
+Identified that normal HRMS projects stop at record management and do not connect operational data to management decisions.
+
+Achieved:
+
+- Defined CitiSphere as HR Management + Workforce Intelligence + Executive Decision Support.
+
+### Stage 2: Requirement definition
+
+Defined:
+
+- Employee workflows
+- HR operations
+- Executive decision needs
+- Platform tenant operations
+- Security and scope boundaries
+
+### Stage 3: Architecture design
+
+Selected:
+
+- Next.js/React frontend
+- NestJS API
+- PostgreSQL
+- Prisma
+- Redis/BullMQ support
+- EmailOutbox
+- Mailpit
+
+### Stage 4: Role/scope design
+
+Designed:
+
+```text
+USER + ROLE + SCOPE = ACCESS
+```
+
+Avoided role explosion.
+
+### Stage 5: Database design
+
+Created:
+
+- Tenant hierarchy
+- Employment/auth separation
+- Operational HR entities
+- Planning/recruitment entities
+- Audit/outbox/security records
+
+### Stage 6: Authentication
+
+Implemented:
+
+- Tenant login
+- Cookie sessions
+- Invitations
+- OTP purposes
+- Password reset
+- MFA flow
+- Lifecycle-aware login
+- Session revocation
+
+### Stage 7: Employee workflows
+
+Implemented:
+
+- Home
+- Profile
+- Attendance
+- Leave
+- Goals/reviews
+- Learning/analytics
+- Payroll/documents
+- Requests/activity
+
+### Stage 8: HR workflows
+
+Implemented:
+
+- People
+- Company Access
+- Talent
+- Operations
+- Administration
+- Recruitment
+- Lifecycle management
+
+### Stage 9: Personal analytics
+
+Connected real self-scoped:
+
+- Attendance
+- Leave
+- Goals
+- Reviews
+- Learning
+
+### Stage 10: Workforce history
+
+Added effective-dated `EmployeeWorkforceFact` so historical reporting does not misuse current rows.
+
+### Stage 11: Workforce Intelligence
+
+Implemented:
+
+- Current workforce
+- Distributions
+- Operational aggregates
+- Historical joins/exits/movements
+- Scope/date/methodology contracts
+
+### Stage 12: Explainable Insights
+
+Implemented deterministic:
+
+- Evidence
+- Rule
+- Severity
+- Status
+- Deduplication
+- Resolution
+
+### Stage 13: Scenario Planning
+
+Implemented:
+
+- Authorized baselines
+- Hypothetical assumptions
+- Versioning
+- Comparison
+- No employee mutation
+
+### Stage 14: Workforce Planning
+
+Implemented:
+
+- Baseline/target/gap
+- Linked scenario
+- Draft/submission/decision lifecycle
+- HR/Executive separation
+
+### Stage 15: Recruitment Demand
+
+Implemented:
+
+- Approved positive-gap requirement
+- One demand per plan
+- Traceable department/headcount
+
+### Stage 16: Recruitment
+
+Implemented:
+
+- Opening
+- Candidate/application
+- Ordered stages
+- HR-only PII
+- Capacity checks
+- Duplicate prevention
+
+### Stage 17: Hire conversion
+
+Implemented transactionally:
+
+- Employee
+- User
+- Role
+- Invitation
+- Onboarding
+- Leave balances
+- Facts
+- Audit
+- Opening/demand fulfillment
+
+### Stage 18: Lifecycle hardening
+
+Completed:
+
+- Future-date protection
+- Offboarding shutdown
+- Session invalidation
+- OTP/reset invalidation
+- Historical retention
+
+### Stage 19: Demo data
+
+Created:
+
+- Northstar Labs
+- Harborline Logistics
+- Role-based accounts
+- Different employee conditions
+- Workforce history
+- Golden chain
+- Tenant isolation proof
+
+### Stage 20: Testing
+
+Added unit, E2E, scope-denial, concurrency, and workflow testing.
+
+### Stage 21: UI correction
+
+Improved density, hierarchy, responsiveness, containment, loading/error presentation, and demo clarity without redesigning product logic.
+
+### Stage 22: Final QA
+
+Performed:
+
+- Role-by-role manual acceptance
+- Desktop/mobile QA
+- Console/network checks
+- Email smoke checks
+- Full validation
+- Demo preparation
+
+---
+
+# Part XXII — Judge explanations
+
+## 72. Thirty-second explanation
+
+> “CitiSphere is a multi-tenant workforce platform that goes beyond a normal HRMS. Employees use attendance, leave, goals, learning, payroll, documents, and requests. HR manages people, access, recruitment, operations, and administration. CitiSphere then converts operational data into workforce intelligence and explainable insights. Executives can explore scenarios, approve governed workforce plans, and trace an approved hiring need through recruitment to a new employee and workforce history. Access is controlled using role plus organizational scope, and all important transitions are persisted and auditable.”
+
+## 73. Two-minute explanation
+
+> “CitiSphere combines HR Management, Workforce Intelligence, and Executive Decision Support. The system is multi-tenant, so organizations such as Northstar Labs and Harborline Logistics share the application but remain isolated.
+>
+> An Employee receives SELF access. HR receives Employee SELF access plus HR ORGANIZATION access. A department Executive receives EXECUTIVE DEPARTMENT access, while an organization Executive receives EXECUTIVE ORGANIZATION access. Platform Operations is separate and can provision tenants but cannot inspect their private HR records.
+>
+> Daily operations such as attendance, leave, goals, reviews, learning, recruitment, and lifecycle activity are stored in PostgreSQL through a NestJS and Prisma backend. Current workforce state comes from current records, while historical joins, exits, and movements come from effective-dated workforce facts.
+>
+> CitiSphere evaluates deterministic, explainable conditions such as headcount decline or hiring gaps. A user can explore a Scenario without changing real employees. HR can convert it into a Workforce Plan and submit it, but only an authorized Executive can approve it. An approved positive gap can create Recruitment Demand. HR then creates a Job Opening, processes a candidate, and converts the final hire transactionally into an Employee and invited User. The new workforce fact feeds back into analytics.
+>
+> The current build has 26 migrations, 204 unit tests, 40 E2E tests, and 106 guarded role and denial checks.”
+
+## 74. Five-minute explanation
+
+Use this order:
+
+1. Problem: normal HRMS stops at operations.
+2. Product: operations + intelligence + decisions.
+3. Multi-tenancy and role/scope.
+4. Employee and HR workflows.
+5. Workforce Intelligence.
+6. Explainable Insight.
+7. Scenario versus Plan.
+8. Approval and Recruitment Demand.
+9. Candidate conversion and feedback.
+10. Backend/security/testing proof.
+
+Key sentence:
+
+> “The differentiator is traceability: we can move from real workforce evidence to a human-approved hiring action and then back into workforce history.”
+
+## 75. Ten-minute explanation
+
+Suggested allocation:
+
+- 1 minute: problem and product idea
+- 1 minute: architecture and tenant model
+- 1 minute: Employee workspace
+- 1 minute: HR workspace
+- 1 minute: Workforce Intelligence
+- 1 minute: Insights
+- 1 minute: Scenario and plan
+- 1 minute: Executive approval and demand
+- 1 minute: Recruitment/hire feedback
+- 1 minute: Platform provisioning, security, tests, conclusion
+
+---
+
+# Part XXIII — Live demonstration
+
+## 76. Exact live demo script
+
+| Time | Screen/action | What to say | What it proves |
+|---:|---|---|---|
+| 0:00 | Homepage | “CitiSphere connects HR operations to explainable workforce planning.” | Product positioning |
+| 0:30 | Tenant login | “Login uses company code, email, and password, so identity is tenant-bound.” | Multi-tenancy |
+| 0:50 | Employee Home | “This is the personal SELF-scoped workspace.” | Employee experience |
+| 1:20 | Attendance/Leave/Goals | Show one persisted personal record | Operational HR data |
+| 2:00 | Switch to HR Workspace | “The same user can have Employee SELF and HR ORGANIZATION assignments.” | Multi-role workspace |
+| 2:20 | People | Show directory and employee detail | HR system of record |
+| 2:50 | Workforce Intelligence | Show headcount, distribution, history, scope, period | Analytical core |
+| 3:40 | Insights | Open hiring-gap evidence | Explainability |
+| 4:20 | Scenario | Open Engineering scenario; point to baseline/target/gap | Hypothetical planning |
+| 5:00 | Workforce Plan | Show linked approved plan | Governed proposal |
+| 5:40 | Executive login/workspace | Show approval state | Separation of duties |
+| 6:20 | Recruitment Demand | Show link to approved plan | Decision traceability |
+| 6:50 | HR Talent | Show opening and candidate stages | Operational recruitment |
+| 7:30 | Sophia Chen hired application | Show Employee/fact relationship | Conversion and feedback |
+| 8:10 | Workforce/history | Show resulting fact/history | Closed loop |
+| 8:40 | Platform Operations | Show safe directory and Create Workspace | Tenant provisioning |
+| 9:20 | Mailpit | Show invitation email | Outbox delivery |
+| 9:40 | API readiness/Prisma/tests | Show backend proof | Real backend |
+| 10:00 | Close | “Every major action is scoped, persisted, validated, and auditable.” | Summary |
+
+Do not recreate or mutate the golden chain during a timed demo. Show the prepared traceable records.
+
+---
+
+# Part XXIV — Backend demonstration
+
+## 77. Files to open
+
+Keep these tabs ready:
+
+1. [schema.prisma](D:/Projects/Citisphere/apps/api/prisma/schema.prisma)
+2. [platform.service.ts](D:/Projects/Citisphere/apps/api/src/platform/platform.service.ts:114)
+3. [people.service.ts](D:/Projects/Citisphere/apps/api/src/people/people.service.ts:455)
+4. [session.guard.ts](D:/Projects/Citisphere/apps/api/src/auth/session.guard.ts:9)
+5. [organization-scope.ts](D:/Projects/Citisphere/apps/api/src/auth/organization-scope.ts)
+6. [workforce-insights.service.ts](D:/Projects/Citisphere/apps/api/src/insights/workforce-insights.service.ts:107)
+7. [workforce-plans.service.ts](D:/Projects/Citisphere/apps/api/src/workforce-plans/workforce-plans.service.ts:245)
+8. [recruitment.service.ts](D:/Projects/Citisphere/apps/api/src/recruitment/recruitment.service.ts:434)
+
+### What to point at
+
+- Prisma: Organization/User/Employee/Fact/Plan/Demand relations
+- Platform: transaction creates complete tenant
+- People: employee provisioning and seat limit
+- Session guard: lifecycle and tenant checks
+- Scope helper: SELF/DEPARTMENT/ORGANIZATION
+- Insight service: deterministic evidence/fingerprint/resolution
+- Plan service: baseline, target, approval
+- Recruitment: capacity and transactional conversion
+
+## 78. Health and infrastructure
+
+Commands:
+
+```powershell
+docker compose ps
+pnpm db:deploy
+pnpm test
+pnpm test:e2e
+pnpm build
+```
+
+URLs:
+
+- Frontend: [http://localhost:3000](http://localhost:3000)
+- API health: [http://localhost:4000/api/v1/health](http://localhost:4000/api/v1/health)
+- API readiness: [http://localhost:4000/api/v1/ready](http://localhost:4000/api/v1/ready)
+- Swagger: [http://localhost:4000/api/docs](http://localhost:4000/api/docs)
+- Mailpit: [http://localhost:8025](http://localhost:8025)
+- Prisma Studio: normally `http://localhost:5555`
+
+Start Studio:
+
+```powershell
+pnpm --filter @citisphere/api exec prisma studio
+```
+
+---
+
+# Part XXV — Database demonstration
+
+## 79. Records to show
+
+### Organization
+
+Proves a real tenant exists.
+
+### User
+
+Proves authentication state exists separately from employment.
+
+Avoid showing password hashes.
+
+### Employee
+
+Proves employment identity, hierarchy, status, and joining date.
+
+### RoleAssignment
+
+Proves authorization is persisted, not selected by the user at login.
+
+### EmployeeWorkforceFact
+
+Proves effective-dated workforce history.
+
+### WorkforceScenario
+
+Proves hypothetical assumptions and versioned results are stored.
+
+### WorkforcePlan
+
+Proves formal baseline, target, gap, status, owner, and decision.
+
+### RecruitmentDemand
+
+Proves the approved plan created a traceable hiring need.
+
+### JobApplication
+
+Proves the candidate stage and hire conversion are persisted.
+
+Do not show:
+
+- Raw secrets
+- Token hashes
+- OTP hashes
+- Session hashes
+- Private documents
+- Unnecessary payroll/candidate PII
+
+---
+
+# Part XXVI — Full NovaWorks example
+
+## 80. Create a new company
+
+Example:
+
+```text
+Company: NovaWorks
+Code: novaworks
+Plan: Professional
+Initial HR: hr@novaworks.local
+```
+
+### Step 1: Public
+
+Choose Professional and click Request access.
+
+No payment and no automatic provisioning occur.
+
+### Step 2: Platform Operations
+
+Enter:
+
+- NovaWorks
+- novaworks
+- PROFESSIONAL
+- Initial HR name
+- hr@novaworks.local
+- HR/People leadership job title
+
+### Step 3: Backend records
+
+Creates:
+
+- Organization NovaWorks
+- Subscription Professional, trialing
+- People Operations department
+- General department
+- OWNER-001 Employee, PREBOARDING
+- INVITED User
+- Employee/SELF
+- HR/ORGANIZATION
+- Invitation
+- EmailOutbox
+- Workforce start fact
+- Audit events
+
+### Step 4: Mailpit
+
+Open the activation email and follow the single-use link.
+
+### Step 5: Activation
+
+The HR creates a password.
+
+User becomes ACTIVE and email verified.
+
+Employee becomes ACTIVE because the initial owner’s joining date is effective.
+
+### Step 6: Login
+
+Enter:
+
+- Company code: `novaworks`
+- Email: `hr@novaworks.local`
+- Chosen password
+
+### Step 7: Organization structure
+
+Create:
+
+```text
+Engineering
+→ Platform Team
+
+Operations
+→ Customer Operations
+```
+
+### Step 8: Add employees
+
+Use People → Add Employee.
+
+Each receives Employee/SELF and an invitation.
+
+### Step 9: Leadership
+
+Use Administration → Company Access:
+
+- HR employee → HR/ORGANIZATION
+- CEO employee → EXECUTIVE/ORGANIZATION
+- HOD employee → EXECUTIVE/DEPARTMENT + Engineering ID
+
+---
+
+# Part XXVII — Full employee journey
+
+## 81. Lifecycle example
+
+```text
+HR creates Employee
+→ Employee PREBOARDING
+→ User INVITED
+→ Invitation email
+→ Password setup
+→ joining date effective
+→ Employee ACTIVE
+→ login
+→ attendance
+→ leave
+→ goals
+→ review
+→ learning
+→ personal analytics
+→ possible department/team movement
+→ offboarding
+→ access shutdown
+→ historical retention
+```
+
+A movement creates assignment-change history.
+
+Offboarding does not delete the employee. It closes active access and records the employment end.
+
+---
+
+# Part XXVIII — Full recruitment journey
+
+## 82. End-to-end chain
+
+```text
+Operational data
+→ HIRING_GAP insight
+→ Engineering scenario
+→ Workforce plan
+→ HR submits
+→ Executive approves
+→ Recruitment demand
+→ HR confirms Job Opening
+→ Candidate created
+→ Application APPLIED
+→ SCREENING
+→ INTERVIEW
+→ OFFER
+→ HIRED
+→ Employee/User/invitation
+→ onboarding
+→ WorkforceFact
+→ future/current Workforce Intelligence
+```
+
+The chain proves governance and traceability.
+
+---
+
+# Part XXIX — Differentiators and limitations
+
+## 83. Strongest differentiators
+
+1. More than HR CRUD
+2. Multi-tenant isolation
+3. Role plus organizational scope
+4. Effective-dated workforce history
+5. Explainable deterministic insights
+6. Scenario-based planning
+7. Governed plan approval
+8. Recruitment traceability
+9. Human-controlled decisions
+10. End-to-end auditability
+
+## 84. Limitations
+
+### Prototype limitations
+
+- Local Mailpit instead of production email provider
+- Demo data instead of a real organization pilot
+- Local infrastructure and manual presentation workflow
+- Limited real-device/accessibility study
+
+### Product limitations
+
+- No complete LMS content hosting
+- No full banking/tax filing integration
+- No external payroll provider integration
+- Manager dependencies in bulk import may need later assignment
+- Future starter activation still depends on lifecycle administration at the effective time
+- No black-box forecasting or automatic employment decisions by design
+
+### Commercial limitations
+
+- No real payment gateway
+- No recurring billing
+- No automated public tenant signup
+- Plans are packaging plus seat limits, not a complete entitlement/billing engine
+- Production deployment/monitoring is future work
+
+---
+
+# Part XXX — 80 viva questions
+
+## Product and design
+
+1. **What is CitiSphere?**  
+   A multi-tenant HR, workforce intelligence, and executive decision-support platform.
+
+2. **What problem does it solve?**  
+   It connects daily HR operations to explainable strategic workforce decisions.
+
+3. **Why is a normal HRMS insufficient?**  
+   A normal HRMS stores records but often does not connect evidence to planning and recruitment decisions.
+
+4. **What is the main product chain?**  
+   Operational data → Intelligence → Insight → Scenario → Plan → Demand → Recruitment → Workforce history.
+
+5. **What makes CitiSphere different?**  
+   Traceable, governed decisions based on real workforce data.
+
+6. **Does CitiSphere automate hiring decisions?**  
+   No. Human users create, approve, and execute decisions.
+
+7. **Why avoid black-box AI?**  
+   Employment decisions require transparent evidence and accountability.
+
+8. **Who are the users?**  
+   Employee, HR, Department Executive, Organization Executive, and Platform Operator.
+
+## Frontend
+
+9. **Why Next.js?**  
+   It provides a structured React framework, routing, build optimization, and TypeScript support.
+
+10. **Why React?**  
+    It supports reusable interactive components and state-driven interfaces.
+
+11. **Why TypeScript?**  
+    It detects type errors and improves contracts between modules.
+
+12. **Does the frontend enforce security?**  
+    It improves usability, but final security is server-enforced.
+
+13. **How does the frontend call the API?**  
+    Through a shared API helper using `/api/v1` requests and authenticated cookies.
+
+14. **How are mutations confirmed?**  
+    The frontend refreshes server data after successful actions.
+
+15. **How was mobile tested?**  
+    Primary pages were rendered and checked at 390×844.
+
+## Backend
+
+16. **Why NestJS?**  
+    It provides modules, controllers, DTOs, guards, dependency injection, and services.
+
+17. **What is a Controller?**  
+    The HTTP entry point that maps a route to a service.
+
+18. **What is a DTO?**  
+    A validated shape for incoming request data.
+
+19. **What is a Service?**  
+    The layer containing business logic and database operations.
+
+20. **What is a Guard?**  
+    A pre-controller security check.
+
+21. **What is dependency injection?**  
+    NestJS supplies services and dependencies rather than constructing them manually everywhere.
+
+22. **Why use transactions?**  
+    To guarantee related records all succeed or all fail.
+
+23. **What is serializable isolation used for?**  
+    Protecting concurrent capacity and provisioning decisions.
+
+24. **How are errors returned?**  
+    Through NestJS exceptions and a global error filter with safe messages.
+
+## Database and Prisma
+
+25. **Why PostgreSQL?**  
+    It offers reliable transactions, constraints, indexes, and relational queries.
+
+26. **What is Prisma?**  
+    The typed ORM and schema/migration layer.
+
+27. **Why not use only raw SQL?**  
+    Prisma improves type safety and relations; raw SQL is still used selectively.
+
+28. **What is schema.prisma?**  
+    The source definition of database models, enums, relations, and indexes.
+
+29. **What is a migration?**  
+    A versioned database schema change.
+
+30. **How many migrations exist?**  
+    26 in the locked validated state.
+
+31. **What does pnpm db:deploy do?**  
+    Applies pending migrations without resetting data.
+
+32. **Why separate Employee and User?**  
+    Employment and authentication have different lifecycles.
+
+33. **What is EmployeeWorkforceFact?**  
+    An effective-dated record of workforce events.
+
+34. **Why can’t current Employee rows produce history?**  
+    They show only the latest state, not previous assignments or their effective dates.
+
+35. **What is an AuditLog?**  
+    A record of who performed a governed action and when.
+
+## Multi-tenancy and authorization
+
+36. **What is multi-tenancy?**  
+    Multiple organizations share the application while their data remains isolated.
+
+37. **How are tenants isolated?**  
+    Session and service queries require the authenticated organization ID.
+
+38. **What is RBAC?**  
+    Access based on assigned roles.
+
+39. **What is organizational scope?**  
+    The part of the organization where a role applies.
+
+40. **What is the access formula?**  
+    User + Role + Organizational Scope.
+
+41. **Why no CEO_ROLE?**  
+    CEO is Executive with Organization scope.
+
+42. **Why no HOD_ROLE?**  
+    HOD is Executive with Department scope.
+
+43. **What if HOD requests another department?**  
+    Server-side scope restrictions deny or exclude it.
+
+44. **Why does HR also have Employee access?**  
+    HR is still an employee with personal records.
+
+45. **Can Platform Admin read tenant payroll?**  
+    No.
+
+46. **Why is Platform Admin separate?**  
+    Platform operations and tenant HR are different trust boundaries.
+
+## Authentication/security
+
+47. **How does tenant login work?**  
+    Company code, email, and password identify the tenant-bound User.
+
+48. **How are passwords stored?**  
+    As password hashes, not plaintext.
+
+49. **How are session tokens stored?**  
+    Only hashed tokens are persisted.
+
+50. **What is an invitation?**  
+    A single-use initial account-activation mechanism.
+
+51. **Is invitation the same as OTP?**  
+    No.
+
+52. **What OTP purposes exist?**  
+    Login verification, email verification, and password reset.
+
+53. **How are OTPs secured?**  
+    Hashing, expiry, attempt limit, cooldown, one-time use, and user/org/purpose binding.
+
+54. **What employee states may log in?**  
+    ACTIVE and LEAVE_OF_ABSENCE.
+
+55. **Can PREBOARDING log in?**  
+    No.
+
+56. **Can OFFBOARDED log in?**  
+    No.
+
+57. **What happens after role change?**  
+    Existing sessions are revoked.
+
+58. **What happens when a tenant is suspended?**  
+    Tenant login/session use is blocked and sessions are removed.
+
+## HR workflows
+
+59. **What happens when Add Employee is submitted?**  
+    Employee, invited User, self role, invitation, outbox, balances, fact, and audit are created.
+
+60. **Why start as PREBOARDING?**  
+    Employment and access should not become active before activation/effective date.
+
+61. **What is Company Access?**  
+    The role, scope, invitation, and account-administration area.
+
+62. **Why doesn’t bulk import assign HR/CEO/HOD?**  
+    Privileged access must be explicit and reviewed.
+
+63. **How are invalid CSV rows handled?**  
+    They appear in preview and are not provisioned.
+
+64. **Why process valid import rows independently?**  
+    One bad row should not necessarily block every valid employee.
+
+## Workforce Intelligence
+
+65. **Who counts as active workforce?**  
+    ACTIVE and LEAVE_OF_ABSENCE employees.
+
+66. **Who is excluded?**  
+    PREBOARDING and OFFBOARDED employees.
+
+67. **How are historical joins calculated?**  
+    From effective-dated workforce facts.
+
+68. **Why no zero history before coverage?**  
+    A zero would falsely imply confirmed absence rather than missing coverage.
+
+69. **How are dates handled?**  
+    Validated ranges using organization-local date semantics.
+
+70. **What is the maximum range?**  
+    366 days.
+
+71. **How is engagement privacy protected?**  
+    Aggregation requires a minimum threshold and does not expose identities.
+
+## Insights, planning, and recruitment
+
+72. **What is an Explainable Insight?**  
+    A persisted deterministic condition with evidence, rule, scope, severity, and status.
+
+73. **How are duplicate insights prevented?**  
+    Active conditions use unique fingerprints.
+
+74. **What happens when a condition clears?**  
+    The insight becomes RESOLVED and remains historical.
+
+75. **What is a Scenario?**  
+    A versioned hypothetical workforce calculation.
+
+76. **Does a Scenario change employees?**  
+    No.
+
+77. **What is a Workforce Plan?**  
+    A governed proposal based on baseline, target, gap, period, and scope.
+
+78. **Why can’t HR approve a plan?**  
+    Separation of duties prevents self-approval.
+
+79. **When can Recruitment Demand be created?**  
+    From an approved plan with a positive gap.
+
+80. **How is over-hiring prevented?**  
+    Transactional capacity checks reject conversions beyond approved headcount.
+
+81. **What happens at final capacity?**  
+    Opening closes and demand becomes fulfilled.
+
+82. **Who can see candidate PII?**  
+    HR, not Executives or Employees.
+
+## Infrastructure and testing
+
+83. **Why use Redis?**  
+    For queue and asynchronous job infrastructure.
+
+84. **What is BullMQ?**  
+    A Redis-backed job queue library.
+
+85. **What is EmailOutbox?**  
+    A durable database queue for email delivery.
+
+86. **What is Mailpit?**  
+    A local SMTP inbox for testing emails safely.
+
+87. **How many unit tests passed?**  
+    204 across 28 suites.
+
+88. **How many E2E tests passed?**  
+    40 across two suites.
+
+89. **What are the 106 checks?**  
+    Guarded role and denial checks for workspace/route access.
+
+90. **How do you prove the backend is real?**  
+    Show API health/readiness, service transactions, PostgreSQL records, Mailpit delivery, and tests.
+
+## Business, SDG, limitations
+
+91. **Is payment implemented?**  
+    No.
+
+92. **What do the four plans represent?**  
+    Product packaging and existing seat-capacity levels.
+
+93. **Why controlled access?**  
+    It avoids insecure public provisioning before commercial onboarding is implemented.
+
+94. **What is the main SDG?**  
+    SDG 8: Decent Work and Economic Growth.
+
+95. **How does SDG 16 apply?**  
+    Through governance, traceability, role separation, and auditability.
+
+96. **What is the biggest current limitation?**  
+    It remains a locally demonstrated college/prototype product without production deployment or real organizational pilot.
+
+97. **What would you do next?**  
+    Pilot it with a real organization, perform security/compliance/accessibility reviews, deploy with monitoring, and validate usability.
+
+---
+
+# Final memory checklist
+
+## Top 10 things you must remember
+
+1. CitiSphere is HR Management + Workforce Intelligence + Executive Decision Support.
+2. The key differentiator is the end-to-end decision chain.
+3. Access is User + Role + Organizational Scope.
+4. HOD and CEO are scopes of EXECUTIVE, not separate roles.
+5. Employee and User are separate because employment and login lifecycles differ.
+6. Historical workforce truth comes from EmployeeWorkforceFact.
+7. Insights are deterministic and explainable, not black-box AI.
+8. Scenario means “what if”; Plan means “what we are committing to.”
+9. HR proposes; Executive approves.
+10. Hiring feeds back into workforce history and intelligence.
+
+## Top 10 questions judges are likely to ask
+
+1. What makes CitiSphere different from an HRMS?
+2. Why did you use NestJS?
+3. Why separate Employee and User?
+4. How do you isolate tenants?
+5. How does HOD scope work?
+6. How is workforce history calculated?
+7. Are Insights AI?
+8. What is the difference between Scenario and Plan?
+9. How do you prevent over-hiring?
+10. How did you test the system?
+
+## Top 5 strongest features
+
+1. Effective-dated Workforce Intelligence
+2. Explainable deterministic Insights
+3. Scenario → Plan → Approval governance
+4. Recruitment Demand → Hire traceability
+5. Multi-tenant role-and-scope authorization
+
+## Top 5 features to demonstrate live
+
+1. Workforce Intelligence with scope, period, and history
+2. Insight evidence
+3. Scenario baseline/target/gap
+4. Approved Plan → Demand → Opening → Hire
+5. Platform tenant provisioning and Mailpit invitation
+
+## Top 5 mistakes to avoid
+
+1. Do not call Insights predictive AI.
+2. Do not say public Request Access creates or purchases a tenant.
+3. Do not say CEO/HOD are database roles.
+4. Do not expose passwords, OTPs, hashes, tokens, or sensitive PII.
+5. Do not spend the demo navigating every page; tell one connected story.
