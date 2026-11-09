@@ -395,7 +395,9 @@ export class WorkforceInsightsService {
     const rows = await this.prisma.workforceInsight.findMany({
       where: {
         organizationId: access.organizationId,
-        ...(departmentId ? { departmentId } : {}),
+        // Each scope is evaluated separately: an organization view lists organization-level insights only, because
+        // department rows are only refreshed when that department is evaluated and would show as stale duplicates.
+        departmentId,
       },
       orderBy: [{ status: 'asc' }, { detectedAt: 'desc' }],
     });

@@ -136,6 +136,19 @@ describe('WorkforcePlansService', () => {
     );
   });
 
+  it('cites only organization-level insights as evidence for an organization-wide plan', async () => {
+    const prisma = prismaMock();
+    const history = historyMock();
+    await new WorkforcePlansService(prisma as never, history as never).create(
+      organizationAuth as never,
+      directInput as never,
+    );
+
+    expect(prisma.workforceInsight.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: 'org-a', status: 'OPEN', departmentId: null } }),
+    );
+  });
+
   it('does not allow organization HR to approve or reject submitted plans', async () => {
     const prisma = prismaMock();
     const service = new WorkforcePlansService(prisma as never, historyMock() as never);

@@ -126,6 +126,21 @@ describe('ScenariosService', () => {
     );
   });
 
+  it('relates an organization-wide scenario only to organization-level hiring-gap insights', async () => {
+    const prisma = prismaMock();
+    const history = historyMock();
+    await new ScenariosService(prisma as never, history as never).create(
+      { ...organizationAuth, roles: [{ role: 'HR', scope: 'ORGANIZATION', departmentId: null }] } as never,
+      { ...input, departmentId: undefined } as never,
+    );
+
+    expect(prisma.workforceInsight.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organizationId: 'org-a', type: 'HIRING_GAP', departmentId: null }),
+      }),
+    );
+  });
+
   it('rejects cross-department IDs for a department executive', async () => {
     const prisma = prismaMock();
     const history = historyMock();

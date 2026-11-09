@@ -126,8 +126,10 @@ describe('WorkforceInsightsService', () => {
     } as never);
 
     expect(prisma.employee.findMany).toHaveBeenCalledWith({ where: { organizationId: 'org-b' }, select: { id: true } });
+    // Organization-wide views list organization-level insights only. Department-level rows are evaluated on their
+    // own schedule and would otherwise appear as stale duplicates of the organization condition.
     expect(prisma.workforceInsight.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { organizationId: 'org-b' } }),
+      expect.objectContaining({ where: { organizationId: 'org-b', departmentId: null } }),
     );
   });
 

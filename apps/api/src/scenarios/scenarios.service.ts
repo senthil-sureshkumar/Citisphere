@@ -173,7 +173,8 @@ export class ScenariosService {
         organizationId: access.organizationId,
         type: WorkforceInsightType.HIRING_GAP,
         status: 'OPEN',
-        ...(department ? { departmentId: department.id } : {}),
+        // Organization scenarios relate to the organization-level insight, which already counts every opening.
+        departmentId: department ? department.id : null,
       },
       select: { id: true },
     });

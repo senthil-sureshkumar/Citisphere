@@ -136,7 +136,8 @@ export class WorkforcePlansService {
         where: {
           organizationId: auth.organizationId,
           status: 'OPEN',
-          ...(department ? { departmentId: department.id } : {}),
+          // An organization-wide plan cites organization-level insights; department rows would duplicate them.
+          departmentId: department ? department.id : null,
         },
         select: { id: true, type: true, severity: true },
       }),
