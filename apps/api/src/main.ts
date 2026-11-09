@@ -11,6 +11,7 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './operations/all-exceptions.filter';
 import { OperationsService } from './operations/operations.service';
 import { assertRuntimeConfiguration } from './configuration';
+import { isProductionLike } from './runtime-environment';
 
 async function bootstrap() {
   assertRuntimeConfiguration();
@@ -22,8 +23,7 @@ async function bootstrap() {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'same-site' },
-      hsts:
-        process.env.NODE_ENV === 'production' ? { maxAge: 31_536_000, includeSubDomains: true, preload: true } : false,
+      hsts: isProductionLike() ? { maxAge: 31_536_000, includeSubDomains: true, preload: true } : false,
     }),
   );
   app.use(cookieParser());
@@ -39,7 +39,9 @@ async function bootstrap() {
     response.setHeader('x-request-id', requestId);
     response.once('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      operations.recordRequest(request.method, request.route?.path ?? request.path, response.statusCode, durationMs);
+      // Only matched routes become metric labels: raw unmatched paths are attacker-controlled and unbounded.
+      const route = (request.route as { path?: string } | undefined)?.path ?? 'unmatched';
+      operations.recordRequest(request.method, route, response.statusCode, durationMs);
     });
     next();
   });
@@ -55,7 +57,7 @@ async function bootstrap() {
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new AllExceptionsFilter());
-  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_API_DOCS === 'true') {
+  if (!isProductionLike() || process.env.ENABLE_API_DOCS === 'true') {
     const swagger = new DocumentBuilder()
       .setTitle('CitiSphere API')
       .setDescription('CitiSphere people operations API')
@@ -63,6 +65,7 @@ async function bootstrap() {
       .build();
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
   }
+  app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT ?? 4000), '0.0.0.0');
 }
 

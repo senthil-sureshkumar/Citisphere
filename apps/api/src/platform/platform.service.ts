@@ -3,18 +3,19 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { PrismaService } from '../prisma/prisma.service';
 import { workforceFactData } from '../insights/workforce-history.fact';
 import { CreateOrganizationDto, PlatformLoginDto, RetireOrganizationDto, UpdateOrganizationDto } from './platform.dto';
+import { isProductionLike } from '../runtime-environment';
 
 @Injectable()
 export class PlatformService {
   constructor(private readonly prisma: PrismaService) {}
 
   private adminEmail() {
-    return process.env.PLATFORM_ADMIN_EMAIL || (process.env.NODE_ENV === 'production' ? '' : 'owner@citisphere.local');
+    return process.env.PLATFORM_ADMIN_EMAIL || (isProductionLike() ? '' : 'owner@citisphere.local');
   }
 
   private secret() {
     const configured = process.env.PLATFORM_TOKEN_SECRET;
-    if (process.env.NODE_ENV === 'production' && (!configured || configured.length < 32))
+    if (isProductionLike() && (!configured || configured.length < 32))
       throw new Error('PLATFORM_TOKEN_SECRET must contain at least 32 characters');
     return configured || 'citisphere-local-platform-secret-change-me';
   }
@@ -31,8 +32,7 @@ export class PlatformService {
 
   login(input: PlatformLoginDto) {
     const expectedEmail = this.adminEmail();
-    const expectedPassword =
-      process.env.PLATFORM_ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'CitiSphereAdmin2026!');
+    const expectedPassword = process.env.PLATFORM_ADMIN_PASSWORD || (isProductionLike() ? '' : 'CitiSphereAdmin2026!');
     if (
       !expectedEmail ||
       !expectedPassword ||
@@ -225,11 +225,12 @@ export class PlatformService {
           throw new ConflictException('That company code or initial administrator identity is already in use');
         throw error;
       });
+    const { tokenHash: _tokenHash, ...invitation } = result.invitation;
     return {
       ...result,
       invitation: {
-        ...result.invitation,
-        activationUrl: process.env.NODE_ENV === 'production' ? undefined : activationUrl,
+        ...invitation,
+        activationUrl: isProductionLike() ? undefined : activationUrl,
         delivery: 'QUEUED',
       },
     };

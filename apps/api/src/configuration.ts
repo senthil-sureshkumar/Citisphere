@@ -1,4 +1,5 @@
-const PLACEHOLDER_MARKERS = ['replace-', 'change-me', 'example', 'local-only', 'development'];
+const PLACEHOLDER_MARKERS = ['replace-', 'change-me', 'example', 'local-only', 'development', 'generate', 'your_'];
+import { isProductionLike } from './runtime-environment';
 
 function required(name: string) {
   const value = process.env[name]?.trim();
@@ -22,7 +23,7 @@ function validPositiveInteger(name: string, fallback: number, maximum: number) {
 export function assertRuntimeConfiguration() {
   validPositiveInteger('PORT', 4000, 65_535);
   validPositiveInteger('SESSION_TTL_DAYS', 7, 30);
-  if (process.env.NODE_ENV !== 'production') return;
+  if (!isProductionLike()) return;
 
   required('DATABASE_URL');
   required('PLATFORM_ADMIN_EMAIL');

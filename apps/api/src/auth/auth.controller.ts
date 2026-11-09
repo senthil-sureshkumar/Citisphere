@@ -15,6 +15,7 @@ import {
   VerifyPasswordResetOtpDto,
 } from './auth.dto';
 import { AuthService } from './auth.service';
+import { isProductionLike } from '../runtime-environment';
 
 @Controller('auth')
 export class AuthController {
@@ -23,7 +24,7 @@ export class AuthController {
   private setSessionCookie(response: Response, result: { token: string; expiresAt: Date }) {
     response.cookie(process.env.SESSION_COOKIE_NAME ?? 'citisphere_session', result.token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isProductionLike(),
       sameSite: 'lax',
       expires: result.expiresAt,
       path: '/',
@@ -140,7 +141,7 @@ export class AuthController {
     await this.auth.logout(request.auth!.sessionId);
     response.clearCookie(process.env.SESSION_COOKIE_NAME ?? 'citisphere_session', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isProductionLike(),
       sameSite: 'lax',
       path: '/',
       priority: 'high',

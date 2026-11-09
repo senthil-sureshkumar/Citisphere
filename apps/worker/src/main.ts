@@ -12,33 +12,36 @@ type OutboxRow = {
   attempts: number;
 };
 
+// Anything other than local development or tests (staging, preview, ...) gets production-grade safeguards.
+const productionLike = !['', 'development', 'test'].includes((process.env.NODE_ENV ?? '').trim().toLowerCase());
 const bullmqEnabled = process.env.BULLMQ_ENABLED === 'true';
-if (bullmqEnabled && process.env.NODE_ENV === 'production' && !process.env.REDIS_URL) {
+if (bullmqEnabled && productionLike && !process.env.REDIS_URL) {
   throw new Error('REDIS_URL is required when BULLMQ_ENABLED=true');
 }
 const redis = bullmqEnabled
   ? new IORedis(process.env.REDIS_URL ?? 'redis://localhost:6379', { maxRetriesPerRequest: null })
   : null;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+// An idle client losing its connection must not take the whole process down.
+pool.on('error', (error) => console.error(JSON.stringify({ event: 'database.pool.error', message: error.message })));
 const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_FROM);
 const transporter = smtpConfigured
   ? nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT ?? 587),
       secure: process.env.SMTP_SECURE === 'true',
-      requireTLS: process.env.NODE_ENV === 'production' || process.env.SMTP_REQUIRE_TLS === 'true',
+      requireTLS: productionLike || process.env.SMTP_REQUIRE_TLS === 'true',
+      // Well below the 10-minute stale-claim lease, so a slow send cannot outlive its claim.
+      connectionTimeout: 15_000,
+      socketTimeout: 60_000,
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } : undefined,
       tls: {
-        rejectUnauthorized:
-          process.env.NODE_ENV === 'production' || process.env.SMTP_ALLOW_INVALID_CERTIFICATES !== 'true',
+        rejectUnauthorized: productionLike || process.env.SMTP_ALLOW_INVALID_CERTIFICATES !== 'true',
       },
     })
   : null;
 
-if (
-  process.env.NODE_ENV === 'production' &&
-  (!smtpConfigured || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD)
-) {
+if (productionLike && (!smtpConfigured || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD)) {
   throw new Error('Production email delivery requires SMTP_HOST, SMTP_USER, SMTP_PASSWORD and SMTP_FROM');
 }
 
@@ -118,58 +121,78 @@ async function claimEmail(client: PoolClient) {
   }
 }
 
+const SENSITIVE_TEMPLATES_SQL = `'EMPLOYEE_ACTIVATION', 'PASSWORD_RESET', 'LOGIN_VERIFICATION', 'EMAIL_VERIFICATION', 'PASSWORD_RESET_OTP'`;
+
 async function processEmailOutbox() {
   if (!transporter) return;
+  // Hold the database client only for the claim, never across the SMTP send.
   const client = await pool.connect();
-  let row: OutboxRow | null = null;
+  let row: OutboxRow | null;
   try {
     row = await claimEmail(client);
-    if (!row) return;
-    const content = renderEmail(row);
+  } finally {
+    client.release();
+  }
+  if (!row) return;
+  // Completion updates apply only while this attempt still owns the row.
+  const claimedAttempts = row.attempts + 1;
+  let providerId: string | null;
+  try {
     const result = await transporter.sendMail({
       from: process.env.SMTP_FROM,
       to: row.recipient,
       subject: row.subject,
-      ...content,
+      ...renderEmail(row),
     });
+    providerId = result.messageId || null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown email delivery error';
+    const nextStatus = claimedAttempts >= 5 ? 'FAILED' : 'PENDING';
+    const delayMinutes = Math.min(60, 2 ** Math.min(row.attempts, 5));
     await pool.query(
       `UPDATE "EmailOutbox"
-       SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL,
-           "payload" = CASE WHEN "template" IN ('EMPLOYEE_ACTIVATION', 'PASSWORD_RESET', 'LOGIN_VERIFICATION', 'EMAIL_VERIFICATION', 'PASSWORD_RESET_OTP')
-             THEN '{"redacted":true}'::jsonb ELSE "payload" END,
-           "updatedAt" = NOW()
-       WHERE "id" = $1`,
-      [row.id, result.messageId || null],
+       SET "status" = $2::"EmailStatus", "lastError" = $3, "nextAttemptAt" = NOW() + ($4 * INTERVAL '1 minute'), "updatedAt" = NOW(),
+           "payload" = CASE WHEN $2 = 'FAILED' AND "template" IN (${SENSITIVE_TEMPLATES_SQL})
+             THEN '{"redacted":true}'::jsonb ELSE "payload" END
+       WHERE "id" = $1 AND "status" = 'PROCESSING' AND "attempts" = $5`,
+      [row.id, nextStatus, message.slice(0, 1000), delayMinutes, claimedAttempts],
     );
-    console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
-  } catch (error) {
-    if (row) {
-      const message = error instanceof Error ? error.message : 'Unknown email delivery error';
-      const nextStatus = row.attempts + 1 >= 5 ? 'FAILED' : 'PENDING';
-      const delayMinutes = Math.min(60, 2 ** Math.min(row.attempts, 5));
-      await pool.query(
-        `UPDATE "EmailOutbox" SET "status" = $2::"EmailStatus", "lastError" = $3, "nextAttemptAt" = NOW() + ($4 * INTERVAL '1 minute'), "updatedAt" = NOW() WHERE "id" = $1`,
-        [row.id, nextStatus, message.slice(0, 1000), delayMinutes],
-      );
-      console.error(JSON.stringify({ event: 'email.failed', outboxId: row.id, message }));
-    } else {
-      console.error(
-        JSON.stringify({ event: 'outbox.failed', message: error instanceof Error ? error.message : String(error) }),
-      );
-    }
-  } finally {
-    client.release();
+    console.error(JSON.stringify({ event: 'email.failed', outboxId: row.id, message }));
+    return;
   }
+  // The email has left: a failure recording that must not cause another send attempt here.
+  await pool.query(
+    `UPDATE "EmailOutbox"
+     SET "status" = 'SENT', "sentAt" = NOW(), "providerId" = $2, "lastError" = NULL,
+         "payload" = CASE WHEN "template" IN (${SENSITIVE_TEMPLATES_SQL})
+           THEN '{"redacted":true}'::jsonb ELSE "payload" END,
+         "updatedAt" = NOW()
+     WHERE "id" = $1 AND "status" = 'PROCESSING' AND "attempts" = $3`,
+    [row.id, providerId, claimedAttempts],
+  );
+  console.log(JSON.stringify({ event: 'email.sent', outboxId: row.id, template: row.template }));
 }
 
+let draining = false;
+
+/** Runs on a timer, so it must contain its failures: a database outage is retried on the next tick. */
 async function drainEmailOutbox() {
-  if (!transporter) return;
-  for (let count = 0; count < 20; count += 1) {
-    const pending = await pool.query<{ count: string }>(
-      `SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW()`,
+  if (!transporter || draining) return;
+  draining = true;
+  try {
+    for (let count = 0; count < 20; count += 1) {
+      const pending = await pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS "count" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "nextAttemptAt" <= NOW()`,
+      );
+      if (Number(pending.rows[0]?.count ?? 0) === 0) return;
+      await processEmailOutbox();
+    }
+  } catch (error) {
+    console.error(
+      JSON.stringify({ event: 'outbox.failed', message: error instanceof Error ? error.message : String(error) }),
     );
-    if (Number(pending.rows[0]?.count ?? 0) === 0) return;
-    await processEmailOutbox();
+  } finally {
+    draining = false;
   }
 }
 

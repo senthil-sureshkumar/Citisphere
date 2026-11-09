@@ -4,6 +4,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import { isProductionLike } from '../runtime-environment';
 
 @Injectable()
 export class StorageService {
@@ -23,7 +24,7 @@ export class StorageService {
       : null;
 
   constructor() {
-    if (process.env.NODE_ENV === 'production' && this.driver !== 's3')
+    if (isProductionLike() && this.driver !== 's3')
       throw new Error('Production document storage requires STORAGE_DRIVER=s3');
     if (this.driver === 's3' && !this.bucket) throw new Error('S3_BUCKET is required when STORAGE_DRIVER=s3');
   }

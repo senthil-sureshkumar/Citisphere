@@ -28,4 +28,18 @@ describe('CsrfGuard', () => {
     expect(new CsrfGuard().canActivate(context('PATCH', 'https://people.example.test'))).toBe(true);
     expect(new CsrfGuard().canActivate(context('GET'))).toBe(true);
   });
+
+  it.each(['staging', 'preview', 'uat'])('also enforces the origin check when NODE_ENV is %s', (environment) => {
+    process.env.NODE_ENV = environment;
+    process.env.WEB_ORIGIN = 'https://people.example.test';
+    expect(() => new CsrfGuard().canActivate(context('POST'))).toThrow(ForbiddenException);
+    expect(() => new CsrfGuard().canActivate(context('POST', 'https://attacker.example'))).toThrow(ForbiddenException);
+  });
+
+  it('skips the origin check only for local development and tests', () => {
+    for (const environment of ['development', 'test']) {
+      process.env.NODE_ENV = environment;
+      expect(new CsrfGuard().canActivate(context('POST'))).toBe(true);
+    }
+  });
 });
