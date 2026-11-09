@@ -296,7 +296,7 @@ export function WorkforceIntelligencePage({
       </section>
     );
   const common: Array<[string, string | number, string]> = [
-    ['Headcount', data.metrics.headcount, 'Employment records'],
+    ['Employee records', data.metrics.headcount, 'Includes future starters and leavers'],
     ['Active workforce', data.metrics.active, 'Active or on leave'],
     ['Open roles', data.metrics.openRoles, 'Recruiting'],
     ['Candidates', data.metrics.activeCandidates, 'Distinct active pipeline'],
@@ -328,43 +328,43 @@ export function WorkforceIntelligencePage({
     Hiring: [
       ['Open roles', data.metrics.openRoles, 'Approved demand'],
       ['Candidates', data.metrics.activeCandidates, 'Distinct active pipeline'],
-      ['Headcount', data.metrics.headcount, 'Current baseline'],
+      ['Employee records', data.metrics.headcount, 'Includes future starters and leavers'],
       ['Active workforce', data.metrics.active, 'In role'],
     ],
     Reports:
       role === 'Executive'
         ? [
-            ['Headcount', data.metrics.headcount, 'Workforce report'],
+            ['Employee records', data.metrics.headcount, 'Workforce report'],
             ['Departments', data.departments.length, 'Authorized scope'],
             ['Attendance', data.metrics.attendanceRecordsInRange, `${data.range.days}-day records`],
             ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Performance context'],
           ]
         : [
-            ['Headcount', data.metrics.headcount, 'People report'],
+            ['Employee records', data.metrics.headcount, 'People report'],
             ['Attendance', data.metrics.attendanceRecordsInRange, `${data.range.days}-day records`],
             ['Payroll records', data.metrics.payrollRecords, 'Pay report'],
             ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Performance report'],
           ],
     Team: [
-      ['Team members', data.metrics.headcount, 'Permitted scope'],
+      ['Team members', data.metrics.active, 'Active in permitted scope'],
       ['Pending leave', data.metrics.pendingLeave, 'Awaiting action'],
       ['Active goals', data.metrics.activeGoals, 'In progress'],
       ['Reviews due', data.metrics.overdueReviews, 'Manager action'],
     ],
     'Workforce Planning': [
-      ['Current headcount', data.metrics.headcount, 'Governed baseline'],
-      ['Open demand', data.metrics.openRoles, 'Approved roles'],
+      ['Current headcount', data.metrics.active, 'Active or on leave'],
+      ['Open roles', data.metrics.openRoles, 'Job openings'],
       ['Active workforce', data.metrics.active, 'Available capacity'],
       ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Delivery signal'],
     ],
     'Scenario Planning': [
-      ['Current headcount', data.metrics.headcount, 'Governed baseline'],
-      ['Open demand', data.metrics.openRoles, 'Approved roles'],
+      ['Current headcount', data.metrics.active, 'Active or on leave'],
+      ['Open roles', data.metrics.openRoles, 'Job openings'],
       ['Active workforce', data.metrics.active, 'Available capacity'],
       ['Goal progress', `${data.metrics.averageGoalProgress}%`, 'Delivery signal'],
     ],
     'Risk & Forecasting': [
-      ['People in scope', data.metrics.headcount, 'Exposure base'],
+      ['People in scope', data.metrics.active, 'Active or on leave'],
       ['Pending leave', data.metrics.pendingLeave, 'Capacity watch'],
       ['Reviews overdue', data.metrics.overdueReviews, 'Talent risk'],
       ['Open roles', data.metrics.openRoles, 'Hiring dependency'],

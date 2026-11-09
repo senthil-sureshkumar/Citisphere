@@ -193,10 +193,10 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.metrics.headcount}</b> headcount
+              <b>{data.metrics.headcount}</b> employee records
             </span>
             <span>
-              <b>{data.metrics.active}</b> active
+              <b>{data.metrics.active}</b> headcount (active or on leave)
             </span>
             <span>
               <b>{data.departments.length}</b> departments

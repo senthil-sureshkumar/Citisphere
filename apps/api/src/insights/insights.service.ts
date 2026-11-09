@@ -415,7 +415,7 @@ export class InsightsService {
       },
       methodology: {
         headcount:
-          'Total headcount counts stored employment records in scope; active workforce and department/team distributions include ACTIVE and LEAVE OF ABSENCE records only.',
+          'Employee records counts every stored employment record in scope, including future starters and leavers. Headcount is the active workforce: ACTIVE and LEAVE OF ABSENCE records only, and department/team distributions use the same definition.',
         attendance: 'Groups stored attendance entries by work date; completed means a check-out timestamp exists.',
         leave: 'Groups stored leave requests by start date and sums their recorded approved or pending day values.',
         engagement:

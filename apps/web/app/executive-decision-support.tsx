@@ -203,8 +203,8 @@ export function ExecutiveDecisionSupport({
         <article className="app-panel">
           <Users size={18} />
           <small>Current headcount</small>
-          <b>{data.workforce.metrics.headcount}</b>
-          <em>{data.workforce.metrics.active} active</em>
+          <b>{data.workforce.metrics.active}</b>
+          <em>Active or on leave · {data.workforce.metrics.headcount} employee records</em>
         </article>
         <article className="app-panel">
           <ShieldAlert size={18} />
@@ -244,7 +244,7 @@ export function ExecutiveDecisionSupport({
           <dl>
             <div>
               <dt>Latest headcount</dt>
-              <dd>{latestHeadcount?.headcount ?? data.workforce.metrics.headcount}</dd>
+              <dd>{latestHeadcount?.headcount ?? data.workforce.metrics.active}</dd>
               <small>
                 {previousHeadcount
                   ? `${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount >= 0 ? '+' : ''}${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount} since prior recorded point`
