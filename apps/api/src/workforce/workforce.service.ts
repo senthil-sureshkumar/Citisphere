@@ -1,4 +1,12 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
+import type { IncomingMessage } from 'node:http';
 import type { AuthContext } from '../auth/auth.types';
 import { assertHrContinuity } from '../auth/independent-decision';
 import {
@@ -9,18 +17,26 @@ import {
 } from '../auth/organization-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { workforceFactData } from '../insights/workforce-history.fact';
+import { allowedDocumentTypes, MAX_DOCUMENT_BYTES } from '../storage/file-signatures';
 import { StorageService } from '../storage/storage.service';
+import { tooLarge } from '../storage/upload-guard';
 import {
   AdjustAttendanceDto,
   AttendanceNoteDto,
   AttendanceRangeDto,
-  CreateDocumentDto,
   CreateLifecyclePlanDto,
   CreateLifecycleTemplateDto,
   UpdateLifecycleTaskDto,
   UpdateLifecycleTemplateDto,
   UpdateProfilePhotoDto,
+  UploadDocumentQueryDto,
 } from './workforce.dto';
+
+class LengthRequiredException extends HttpException {
+  constructor() {
+    super('Send the file with a Content-Length header', 411);
+  }
+}
 
 @Injectable()
 export class WorkforceService {
@@ -497,7 +513,12 @@ export class WorkforceService {
       orderBy: { createdAt: 'desc' },
     });
   }
-  async createDocument(auth: AuthContext, input: CreateDocumentDto) {
+  /**
+   * Streams an uploaded document into storage. Everything that can refuse the request (who the caller is, whose
+   * record it is, the declared type and size) is decided from the headers and query before a byte of the body is
+   * read, so a caller who may not upload costs the server nothing.
+   */
+  async uploadDocument(auth: AuthContext, input: UploadDocumentQueryDto, upload: IncomingMessage) {
     const employeeId = input.employeeId ?? auth.employeeId;
     if (employeeId !== auth.employeeId && !hasOrganizationHrAccess(auth))
       throw new ForbiddenException('Only HR can add documents to another employee record');
@@ -505,12 +526,17 @@ export class WorkforceService {
       where: { id: employeeId, organizationId: auth.organizationId },
     });
     if (!employee) throw new NotFoundException('Employee not found');
-    const stored = await this.storage.save(
-      auth.organizationId,
-      employeeId,
-      input.contentBase64,
-      input.contentType.toLowerCase(),
-    );
+
+    const contentType = (upload.headers['content-type'] ?? '').split(';', 1)[0]!.trim().toLowerCase();
+    if (!allowedDocumentTypes.includes(contentType))
+      throw new UnsupportedMediaTypeException('This file type is not allowed');
+    const declared = upload.headers['content-length'];
+    if (declared === undefined) throw new LengthRequiredException();
+    const declaredBytes = Number(declared);
+    if (!Number.isInteger(declaredBytes) || declaredBytes < 1) throw new BadRequestException('The document is empty');
+    if (declaredBytes > MAX_DOCUMENT_BYTES) throw tooLarge(MAX_DOCUMENT_BYTES);
+
+    const stored = await this.storage.saveStream(auth.organizationId, employeeId, upload, contentType, declaredBytes);
     let document;
     try {
       document = await this.prisma.employeeDocument.create({
@@ -521,8 +547,9 @@ export class WorkforceService {
           title: input.title.trim(),
           fileName: input.fileName.trim(),
           storageKey: stored.key,
-          contentType: input.contentType,
+          contentType,
           sizeBytes: stored.sizeBytes,
+          uploadedByUserId: auth.userId,
         },
       });
     } catch (error) {
@@ -546,7 +573,10 @@ export class WorkforceService {
       where: { id, organizationId: auth.organizationId },
     });
     if (!document) throw new NotFoundException('Document not found');
-    if (document.employeeId !== auth.employeeId && !hasOrganizationHrAccess(auth))
+    // HR may delete any document in the organization. An employee may delete only a document they uploaded to
+    // their own record: documents HR issued, and documents with no recorded uploader, are not theirs to remove.
+    const uploadedByCaller = document.uploadedByUserId !== null && document.uploadedByUserId === auth.userId;
+    if (!hasOrganizationHrAccess(auth) && !(document.employeeId === auth.employeeId && uploadedByCaller))
       throw new ForbiddenException('You cannot delete this document');
     await this.prisma.employeeDocument.delete({ where: { id } });
     await this.storage.remove(document.storageKey);

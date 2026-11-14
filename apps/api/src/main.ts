@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
+import { jsonBodyParser } from './common/request-body-limits';
 import { AllExceptionsFilter } from './operations/all-exceptions.filter';
 import { OperationsService } from './operations/operations.service';
 import { assertRuntimeConfiguration } from './configuration';
@@ -18,7 +19,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   if (process.env.TRUST_PROXY === 'true') app.getHttpAdapter().getInstance().set('trust proxy', 1);
   const operations = app.get(OperationsService);
-  app.use(express.json({ limit: '35mb' }));
+  app.use(jsonBodyParser());
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
   app.use(
     helmet({

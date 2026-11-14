@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PayrollService } from './payroll.service';
 
@@ -27,6 +27,36 @@ describe('PayrollService controls', () => {
     };
     const service = new PayrollService(prisma as never);
     await expect(service.updateStatus(hrAuth, 'run', { status: 'READY' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('reports a step the run has already reached as a conflict, not as bad input', async () => {
+    const prisma = {
+      payrollRun: { findFirst: jest.fn().mockResolvedValue({ id: 'run', organizationId: 'o', status: 'READY' }) },
+    };
+    const service = new PayrollService(prisma as never);
+    await expect(service.updateStatus(hrAuth, 'run', { status: 'READY' })).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.updateStatus(hrAuth, 'run', { status: 'VALIDATING' })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('fails instead of repeating a step when another request already moved the run', async () => {
+    const tx = {
+      payrollRun: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      auditLog: { create: jest.fn() },
+    };
+    const prisma = {
+      payrollRun: { findFirst: jest.fn().mockResolvedValue({ id: 'run', organizationId: 'o', status: 'DRAFT' }) },
+      $transaction: jest.fn((work: (client: typeof tx) => unknown) => work(tx)),
+    };
+    const service = new PayrollService(prisma as never);
+    await expect(service.updateStatus(hrAuth, 'run', { status: 'VALIDATING' })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(tx.payrollRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'run', organizationId: 'o', status: 'DRAFT' } }),
+    );
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('calculates an itemized Indian payroll preview on the server', async () => {

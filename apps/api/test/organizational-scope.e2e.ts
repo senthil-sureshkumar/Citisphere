@@ -650,6 +650,80 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .expect(404);
   });
 
+  describe('document deletion follows who uploaded the document', () => {
+    const upload = (cookie: string, employeeId?: string) =>
+      request(server)
+        .post(
+          `/api/v1/documents/upload?${new URLSearchParams({
+            category: 'OTHER',
+            title: 'Deletion rule fixture',
+            fileName: 'fixture.txt',
+            ...(employeeId ? { employeeId } : {}),
+          })}`,
+        )
+        .set('Cookie', cookie)
+        .set('Content-Type', 'text/plain')
+        .send('fixture')
+        .expect(201);
+    const exists = async (id: string) => (await prisma.employeeDocument.count({ where: { id } })) === 1;
+
+    it('lets an employee delete a document they uploaded themselves', async () => {
+      const employeeCookie = await login(employee);
+      const own = await upload(employeeCookie);
+      await request(server).delete(`/api/v1/documents/${own.body.id}`).set('Cookie', employeeCookie).expect(200);
+      expect(await exists(own.body.id)).toBe(false);
+    });
+
+    it('stops an employee deleting a document HR added to their record', async () => {
+      const hrCookie = await login(hr);
+      const issued = await upload(hrCookie, employee.employeeId);
+      await request(server)
+        .delete(`/api/v1/documents/${issued.body.id}`)
+        .set('Cookie', await login(employee))
+        .expect(403);
+      expect(await exists(issued.body.id)).toBe(true);
+      await request(server).delete(`/api/v1/documents/${issued.body.id}`).set('Cookie', hrCookie).expect(200);
+    });
+
+    it('treats a document with no recorded uploader as HR-issued', async () => {
+      await request(server)
+        .delete(`/api/v1/documents/${employeeDocumentId}`)
+        .set('Cookie', await login(employee))
+        .expect(403);
+      expect(await exists(employeeDocumentId)).toBe(true);
+
+      const legacy = await prisma.employeeDocument.create({
+        data: {
+          organizationId: org1Id,
+          employeeId: employee.employeeId,
+          category: 'OTHER',
+          title: 'Legacy document',
+          fileName: 'legacy.txt',
+          storageKey: 'e2e/org-one/legacy.txt',
+          contentType: 'text/plain',
+          sizeBytes: 6,
+        },
+      });
+      await request(server)
+        .delete(`/api/v1/documents/${legacy.id}`)
+        .set('Cookie', await login(hr))
+        .expect(200);
+      expect(await exists(legacy.id)).toBe(false);
+    });
+
+    it('does not let executives or other tenants delete a document', async () => {
+      await request(server)
+        .delete(`/api/v1/documents/${employeeDocumentId}`)
+        .set('Cookie', await login(organizationExecutive))
+        .expect(403);
+      await request(server)
+        .delete(`/api/v1/documents/${foreignEmployeeDocumentId}`)
+        .set('Cookie', await login(hr))
+        .expect(404);
+      expect(await exists(foreignEmployeeDocumentId)).toBe(true);
+    });
+  });
+
   it('keeps profile photos private to self and organization HR', async () => {
     const employeeCookie = await login(employee);
     const image = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]);

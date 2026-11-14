@@ -36,7 +36,9 @@ import { WorkforcePlansModule } from './workforce-plans/workforce-plans.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    // Routes that need a tighter limit (sign-in, codes) set their own with @Throttle; this is only the default.
+    // THROTTLE_DEFAULT_LIMIT exists so browser tests, which load many pages from one address, are not rate limited.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: Number(process.env.THROTTLE_DEFAULT_LIMIT) || 120 }]),
     PrismaModule,
     AuthModule,
     DashboardModule,

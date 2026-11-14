@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePayrollRunDto, UpdatePayrollStatusDto } from './payroll.dto';
@@ -148,7 +154,13 @@ export class PayrollService {
     const run = await this.prisma.payrollRun.findFirst({ where: { id, organizationId: auth.organizationId } });
     if (!run) throw new NotFoundException('Payroll run not found');
     const order = ['DRAFT', 'VALIDATING', 'READY', 'APPROVED', 'PAID'];
-    if (order.indexOf(input.status) !== order.indexOf(run.status) + 1)
+    const requested = order.indexOf(input.status);
+    const current = order.indexOf(run.status);
+    // Asking for a step the run has already reached means the caller's view is stale (usually a concurrent
+    // request won), so it is a conflict. Only a request that skips ahead is invalid input.
+    if (requested <= current)
+      throw new ConflictException(`The payroll run is already ${run.status}; reload it before changing it`);
+    if (requested !== current + 1)
       throw new BadRequestException(
         `Payroll can only advance from ${run.status} to ${order[order.indexOf(run.status) + 1] ?? 'no further status'}`,
       );
@@ -158,31 +170,35 @@ export class PayrollService {
       throw new ForbiddenException('Separation of duties: the person who prepared a payroll run cannot approve it');
     if (input.status !== 'APPROVED' && input.status !== 'PAID' && !this.isHr(auth))
       throw new ForbiddenException('Organization HR access is required for payroll preparation');
-    const updated = await this.prisma.payrollRun.update({
-      where: { id },
-      data: {
-        status: input.status,
-        approvedByUserId: input.status === 'APPROVED' ? auth.userId : run.approvedByUserId,
-        approvedAt: input.status === 'APPROVED' ? new Date() : run.approvedAt,
-        paidAt: input.status === 'PAID' ? new Date() : run.paidAt,
-        items:
-          input.status === 'READY'
-            ? { updateMany: { where: {}, data: { status: 'VALIDATED' } } }
-            : input.status === 'PAID'
-              ? { updateMany: { where: {}, data: { status: 'PAID' } } }
-              : undefined,
-      },
-      include: { items: true },
+    // The transition is claimed by a conditional update on the status that was read above. If a concurrent request
+    // already moved the run, no row matches and this request fails instead of repeating or overwriting the step
+    // (a second approval would otherwise replace the first approver and approval time).
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.payrollRun.updateMany({
+        where: { id, organizationId: auth.organizationId, status: run.status },
+        data: {
+          status: input.status,
+          approvedByUserId: input.status === 'APPROVED' ? auth.userId : run.approvedByUserId,
+          approvedAt: input.status === 'APPROVED' ? new Date() : run.approvedAt,
+          paidAt: input.status === 'PAID' ? new Date() : run.paidAt,
+        },
+      });
+      if (claimed.count === 0) throw new ConflictException('The payroll run was changed by another request; reload it');
+      if (input.status === 'READY' || input.status === 'PAID')
+        await tx.payrollItem.updateMany({
+          where: { payrollRunId: id, organizationId: auth.organizationId },
+          data: { status: input.status === 'READY' ? 'VALIDATED' : 'PAID' },
+        });
+      await tx.auditLog.create({
+        data: {
+          organizationId: auth.organizationId,
+          actorUserId: auth.userId,
+          action: `PAYROLL_${input.status}`,
+          resourceType: 'PayrollRun',
+          resourceId: id,
+        },
+      });
+      return tx.payrollRun.findUniqueOrThrow({ where: { id }, include: { items: true } });
     });
-    await this.prisma.auditLog.create({
-      data: {
-        organizationId: auth.organizationId,
-        actorUserId: auth.userId,
-        action: `PAYROLL_${input.status}`,
-        resourceType: 'PayrollRun',
-        resourceId: id,
-      },
-    });
-    return updated;
   }
 }

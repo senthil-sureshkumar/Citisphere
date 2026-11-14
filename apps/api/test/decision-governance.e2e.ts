@@ -811,6 +811,44 @@ describe('decision chain governance (API + PostgreSQL)', () => {
         .expect(200);
     });
 
+    it('lets only one of several simultaneous requests advance a payroll run', async () => {
+      const hrCookie = await cookieFor(hr);
+      const run = await request(server)
+        .post('/api/v1/payroll/runs')
+        .set('Cookie', hrCookie)
+        .send({
+          periodStart: '2026-09-01',
+          periodEnd: '2026-09-30',
+          payDate: '2026-10-01',
+          currency: 'INR',
+          items: [{ employeeId: employee.employeeId, basePay: 50000 }],
+        })
+        .expect(201);
+      const statusUrl = `/api/v1/payroll/runs/${run.body.id}/status`;
+
+      const advance = (cookie: string, status: string) =>
+        request(server).patch(statusUrl).set('Cookie', cookie).send({ status });
+      const outcomes = async (cookie: string, status: string) =>
+        (await Promise.all(Array.from({ length: 8 }, () => advance(cookie, status)))).map(
+          (response) => response.status,
+        );
+      const expectOneWinner = (statuses: number[]) => {
+        expect(statuses.filter((code) => code === 200)).toHaveLength(1);
+        expect(statuses.filter((code) => code === 409)).toHaveLength(7);
+      };
+
+      expectOneWinner(await outcomes(hrCookie, 'VALIDATING'));
+      await advance(hrCookie, 'READY').expect(200);
+
+      expectOneWinner(await outcomes(await cookieFor(organizationExecutive), 'APPROVED'));
+      const stored = await prisma.payrollRun.findUniqueOrThrow({ where: { id: run.body.id } });
+      expect(stored.status).toBe('APPROVED');
+      const approvals = await prisma.auditLog.count({
+        where: { organizationId, resourceType: 'PayrollRun', resourceId: run.body.id, action: 'PAYROLL_APPROVED' },
+      });
+      expect(approvals).toBe(1);
+    });
+
     it('rejects an unbounded leave range before calculating it', async () => {
       const policy = await prisma.leavePolicy.findFirstOrThrow({ where: { organizationId, code: 'ANNUAL' } });
       await request(server)

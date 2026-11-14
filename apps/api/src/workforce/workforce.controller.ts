@@ -19,12 +19,12 @@ import {
   AdjustAttendanceDto,
   AttendanceNoteDto,
   AttendanceRangeDto,
-  CreateDocumentDto,
   CreateLifecyclePlanDto,
   CreateLifecycleTemplateDto,
   UpdateLifecycleTaskDto,
   UpdateLifecycleTemplateDto,
   UpdateProfilePhotoDto,
+  UploadDocumentQueryDto,
 } from './workforce.dto';
 import { WorkforceService } from './workforce.service';
 
@@ -88,8 +88,8 @@ export class WorkforceController {
   @Get('documents') documents(@Req() request: Request, @Query('scope') scope?: string) {
     return this.workforce.documents(request.auth!, scope === 'mine');
   }
-  @Post('documents') createDocument(@Req() request: Request, @Body() input: CreateDocumentDto) {
-    return this.workforce.createDocument(request.auth!, input);
+  @Post('documents/upload') uploadDocument(@Req() request: Request, @Query() query: UploadDocumentQueryDto) {
+    return this.workforce.uploadDocument(request.auth!, query, request);
   }
   @Delete('documents/:id') deleteDocument(@Req() request: Request, @Param('id') id: string) {
     return this.workforce.deleteDocument(request.auth!, id);

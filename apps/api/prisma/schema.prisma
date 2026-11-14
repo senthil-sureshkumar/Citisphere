@@ -393,6 +393,7 @@ model User {
   sessions                  Session[]
   notifications             Notification[]
   auditLogs                 AuditLog[]
+  uploadedDocuments         EmployeeDocument[]      @relation("EmployeeDocumentUploader")
   reviewedLeaveRequests     LeaveRequest[]          @relation("LeaveReviewer")
   assignedLifecycleTasks    LifecycleTask[]         @relation("LifecycleAssignee")
   passwordResets            PasswordResetToken[]
@@ -841,19 +842,23 @@ model AttendanceEntry {
 }
 
 model EmployeeDocument {
-  id             String           @id @default(cuid())
-  organizationId String
-  employeeId     String
-  category       DocumentCategory
-  title          String
-  fileName       String
-  storageKey     String
-  contentType    String
-  sizeBytes      Int
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id               String           @id @default(cuid())
+  organizationId   String
+  employeeId       String
+  category         DocumentCategory
+  title            String
+  fileName         String
+  storageKey       String
+  contentType      String
+  sizeBytes        Int
+  // Null means provenance is unknown (documents created before this column existed, or an uploader whose user was
+  // deleted). Unknown is treated like HR-issued when deciding who may delete the document.
+  uploadedByUserId String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee         Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  uploadedBy       User?            @relation("EmployeeDocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, employeeId, category])
 }

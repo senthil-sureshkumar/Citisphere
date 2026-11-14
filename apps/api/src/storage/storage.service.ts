@@ -2,9 +2,14 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import { pipeline, type Readable } from 'node:stream';
+import { pipeline as streamPipeline } from 'node:stream/promises';
 import { isProductionLike } from '../runtime-environment';
+import { matchesFileType, MAX_DOCUMENT_BYTES } from './file-signatures';
+import { UploadGuard } from './upload-guard';
 
 @Injectable()
 export class StorageService {
@@ -40,48 +45,77 @@ export class StorageService {
 
   async save(organizationId: string, employeeId: string, contentBase64: string, contentType: string) {
     const content = Buffer.from(contentBase64, 'base64');
-    if (!content.length || content.length > 25_000_000)
+    if (!content.length || content.length > MAX_DOCUMENT_BYTES)
       throw new BadRequestException('Document must contain between 1 byte and 25 MB');
-    const signatures: Record<string, (buffer: Buffer) => boolean> = {
-      'application/pdf': (buffer) => buffer.subarray(0, 5).toString() === '%PDF-',
-      'image/png': (buffer) =>
-        buffer.length >= 8 &&
-        buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-      'image/jpeg': (buffer) => buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff,
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': (buffer) =>
-        buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b,
-      'application/msword': (buffer) =>
-        buffer.length >= 8 &&
-        buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])),
-      'text/plain': (buffer) => !buffer.includes(0),
-    };
-    const signature = signatures[contentType.toLowerCase()];
-    if (!signature || !signature(content))
+    if (!matchesFileType(contentType, content))
       throw new BadRequestException('Document content does not match its allowed file type');
     const key = `${organizationId}/${employeeId}/${randomUUID()}`;
-    if (this.s3)
-      await this.s3.send(
-        new PutObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-          Body: content,
-          ContentType: contentType,
-          ServerSideEncryption:
-            process.env.S3_SERVER_SIDE_ENCRYPTION?.toLowerCase() === 'none'
-              ? undefined
-              : process.env.S3_SERVER_SIDE_ENCRYPTION === 'aws:kms'
-                ? 'aws:kms'
-                : 'AES256',
-          SSEKMSKeyId:
-            process.env.S3_SERVER_SIDE_ENCRYPTION === 'aws:kms' ? process.env.S3_KMS_KEY_ID || undefined : undefined,
-        }),
-      );
+    if (this.s3) await this.s3.send(this.putCommand(key, content, contentType));
     else {
       const target = this.path(key);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, content, { flag: 'wx' });
     }
     return { key, sizeBytes: content.length };
+  }
+
+  private putCommand(key: string, body: Buffer | Readable, contentType: string, contentLength?: number) {
+    return new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      Body: body,
+      ContentLength: contentLength,
+      ContentType: contentType,
+      ServerSideEncryption:
+        process.env.S3_SERVER_SIDE_ENCRYPTION?.toLowerCase() === 'none'
+          ? undefined
+          : process.env.S3_SERVER_SIDE_ENCRYPTION === 'aws:kms'
+            ? 'aws:kms'
+            : 'AES256',
+      SSEKMSKeyId:
+        process.env.S3_SERVER_SIDE_ENCRYPTION === 'aws:kms' ? process.env.S3_KMS_KEY_ID || undefined : undefined,
+    });
+  }
+
+  /**
+   * Stores an upload as it arrives instead of holding it in memory. `declaredBytes` is the Content-Length the
+   * caller already checked against the limit; the guard rejects a stream that is longer, shorter, or does not look
+   * like `contentType`. Nothing is visible under the final key until the whole file has been accepted: local files
+   * are written to a `.part` file and renamed, and an S3 put that fails stores no object.
+   */
+  async saveStream(
+    organizationId: string,
+    employeeId: string,
+    source: Readable,
+    contentType: string,
+    declaredBytes: number,
+  ) {
+    const key = `${organizationId}/${employeeId}/${randomUUID()}`;
+    const guard = new UploadGuard(contentType, declaredBytes);
+    try {
+      if (this.s3) {
+        const body = pipeline(source, guard, () => undefined);
+        await this.s3.send(this.putCommand(key, body, contentType, declaredBytes));
+      } else {
+        const target = this.path(key);
+        await mkdir(dirname(target), { recursive: true });
+        const partial = `${target}.part`;
+        try {
+          await streamPipeline(source, guard, createWriteStream(partial, { flags: 'wx' }));
+          await rename(partial, target);
+        } catch (error) {
+          await rm(partial, { force: true });
+          throw error;
+        }
+      }
+    } catch (error) {
+      if (guard.failure) throw guard.failure;
+      // The client went away before sending the whole file. Anything else is a storage fault and stays a 500.
+      if ((error as { code?: string }).code === 'ERR_STREAM_PREMATURE_CLOSE' || source.destroyed)
+        throw new BadRequestException('The upload was interrupted');
+      throw error;
+    }
+    return { key, sizeBytes: declaredBytes };
   }
 
   async read(key: string) {

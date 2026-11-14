@@ -19,17 +19,12 @@ import {
 } from 'class-validator';
 import { DocumentCategory, LifecycleType, TaskStatus } from '../generated/prisma/enums';
 
-export class CreateDocumentDto {
+/** Metadata for a document upload. It travels in the query string so it can be validated before the file is read. */
+export class UploadDocumentQueryDto {
   @IsOptional() @IsString() employeeId?: string;
   @IsEnum(DocumentCategory) category!: DocumentCategory;
   @IsString() @IsNotEmpty() @MaxLength(120) title!: string;
   @IsString() @IsNotEmpty() @MaxLength(180) @Matches(/^[^\\/\x00-\x1f\x7f]+$/) fileName!: string;
-  @IsString()
-  @Matches(
-    /^(application\/pdf|image\/(png|jpeg)|text\/plain|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/,
-  )
-  contentType!: string;
-  @IsString() @IsBase64() @MaxLength(33_400_000) contentBase64!: string;
 }
 
 export class UpdateProfilePhotoDto {

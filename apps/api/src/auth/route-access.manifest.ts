@@ -89,7 +89,7 @@ export const SERVICE_SCOPED_ROUTES: readonly string[] = [
   'POST /auth/mfa',
   'POST /auth/sessions/:id/revoke',
   'POST /benefits/enrollments',
-  'POST /documents',
+  'POST /documents/upload',
   'POST /engagement/pulses',
   'POST /engagement/pulses/:id/respond',
   'POST /hr-operations/assets',
