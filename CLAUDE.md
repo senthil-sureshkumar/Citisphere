@@ -46,7 +46,7 @@ Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the loc
 
 ## Hard restrictions
 
-- Do NOT `git reset`, `git clean`, `git checkout -- .`, `git stash`, commit, push or deploy unless the user explicitly asks. The working tree holds ~67 uncommitted paths mixed with the user's own edits (notably `workforce-planning.tsx`, `workspace.tsx`).
+- Do NOT `git reset`, `git clean`, `git checkout -- .`, `git stash`, commit, push or deploy unless the user explicitly asks. The working tree usually holds uncommitted work from the user and earlier sessions; check `git status` and never discard it.
 - Do NOT run `pnpm db:deploy`, `db:migrate`, `db:seed`, restore or any write against the demo database. `202611060001_normalize_constraint_names` is intentionally unapplied there; the user decides.
 - Do NOT delete the tracked `tatus` file (1.1 MB stray diff dump); removal is the user's call.
 - Never read, print or commit `.env`, `backups/`, or `production.env.example` values. No secrets in docs, logs or replies.
@@ -68,6 +68,10 @@ Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the loc
 - Source briefs: `docs/Pasted text (2).txt` (Learning Guide), `docs/Pasted text(20261106-094130).txt` (Product Expansion direction)
 - Dated snapshots (stale, do not trust counts): `docs/IMPLEMENTATION_STATUS.md`, `docs/TECHNICAL_RELEASE_EVIDENCE.md`
 
+## UI redesign (in progress)
+
+The redesign lives in `apps/web/app/ledger/` and `app/cl-*.css` (tokens in `cl-tokens.css`, routes under `/app`). Palette: Navy, Warm Cream, Coral (secondary Sage, Tomato); token names in `cl-tokens.css` are legacy (`--cl-plum` is Navy). Every sidebar item for all three roles is now a native page under `/app` (routes in `apps/web/app/app/`; shared table/loader helpers in `ledger/data-view.tsx`; role pages in `ledger/employee-pages.tsx` and `ledger/organisation-pages.tsx`). Most pages are read-only: only HR leave decisions (`/app/time-leave`) write. Editing, check-in, payroll preparation, recruitment stages and similar actions still open the classic hash-routed workspace through each page's "…in classic" link. The classic workspace shares the palette (overrides live in the stylesheets and the `cl-sidebar` layer in `calm-ledger.css`) and is covered by `classic-accessibility.spec.ts`; the native pages by `role-pages.spec.ts`. Start the preview web server from PowerShell, not Git Bash (it mangles `/api/citisphere`). Official logo: `public/citisphere-logo.png` (transparent; source in `docs/design/brand/`). Design, security follow-ups, migration review and browser-test notes are in `docs/design/` (start with `PHASE1_DESIGN_PROPOSAL.md` and `BROWSER_TESTING.md`). Browser tests run only against a disposable database. Skills for this repo: `efficient-engineering` (scoping, verification, short reports) and `production-web-engineering` (quality checklist), both in `.claude/skills/`.
+
 ## Resuming unfinished work
 
-Follow `docs/engineering-review/RESUME_INSTRUCTIONS.md`. Engagement anonymity is done. Next phase order: user enumeration (wait for the user to start it) -> frontend error handling -> real-browser test of the flagship flow -> runtime check of upgraded deps -> outcome reviews + Executive decision queue -> workforce metric reconciliation -> authorization policy layer -> backup/restore/deployment readiness. Four product decisions are PENDING (see handoff section 14); do not treat current behaviour as final policy.
+Follow `docs/engineering-review/RESUME_INSTRUCTIONS.md` for the security and product backlog; user enumeration, engagement anonymity and the payroll and upload fixes are already done (see git log and `docs/design/SECURITY_FOLLOWUPS.md`). Four product decisions are PENDING (see handoff section 14); do not treat current behaviour as final policy.
