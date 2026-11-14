@@ -44,6 +44,9 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   transpilePackages: ['@citisphere/ui', '@citisphere/contracts'],
   output: 'standalone',
+  // Next buffers a proxied request body and cuts it off at 10 MB by default. Document uploads go through the
+  // /api/citisphere rewrite and may be 25 MB, so allow a little more than that; the API enforces the real limit.
+  experimental: { proxyClientMaxBodySize: '26mb' },
   async rewrites() {
     const target = process.env.API_PROXY_TARGET;
     return target ? [{ source: '/api/citisphere/:path*', destination: `${target.replace(/\/$/, '')}/:path*` }] : [];

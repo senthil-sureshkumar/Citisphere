@@ -1,0 +1,807 @@
+/*
+ * The HR overview: briefing, headcount, metric strip, decision queue, workforce signals, hiring pipeline,
+ * attendance and decision activity. Tokens come from cl-tokens.css; shared pieces from calm-ledger.css.
+ * Layout is deliberately uneven: the briefing and headcount lead, supporting panels are narrower or quieter.
+ */
+
+/* ---- Briefing and headcount ----------------------------------------------------------------------------- */
+.cl-overview-top {
+  display: grid;
+  gap: var(--cl-space-4);
+}
+.cl-briefing {
+  padding: var(--cl-space-5);
+  border-radius: var(--cl-radius-panel);
+  background: var(--cl-gradient-briefing);
+  color: var(--cl-ink);
+}
+.cl-briefing-context {
+  margin: 0 0 var(--cl-space-3);
+  color: var(--cl-plum);
+  font-size: var(--cl-text-sm);
+  font-weight: 600;
+}
+.cl-briefing-title {
+  margin: 0;
+  font-family: var(--cl-font-display);
+  font-weight: 600;
+  font-size: var(--cl-text-display);
+  line-height: 40px;
+  letter-spacing: -0.01em;
+  color: var(--cl-plum);
+}
+.cl-briefing-summary {
+  margin: var(--cl-space-3) 0 0;
+  max-width: 44ch;
+  font-size: var(--cl-text-md);
+  line-height: 24px;
+}
+.cl-briefing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-3);
+  margin-top: var(--cl-space-5);
+}
+.cl-headcount {
+  padding: var(--cl-space-5);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-panel);
+  background: var(--cl-white);
+  box-shadow: var(--cl-shadow-card);
+}
+.cl-headcount h2 {
+  margin: 0;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+  font-weight: 500;
+}
+.cl-headcount-number {
+  margin: var(--cl-space-1) 0 var(--cl-space-2);
+  color: var(--cl-plum);
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cl-headcount-trend {
+  margin: var(--cl-space-2) 0;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+@media (min-width: 640px) {
+  .cl-briefing {
+    padding: var(--cl-space-6);
+  }
+  .cl-briefing-title {
+    font-size: var(--cl-text-hero);
+    line-height: 52px;
+  }
+  .cl-headcount-number {
+    font-size: var(--cl-text-figure);
+    line-height: 76px;
+  }
+}
+@media (min-width: 1024px) {
+  .cl-overview-top {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--cl-space-5);
+  }
+  .cl-briefing {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 320px;
+    padding: var(--cl-space-7);
+  }
+}
+
+/* ---- Sparkline: drawn once, with a tooltip ------------------------------------------------------------------ */
+.cl-spark {
+  position: relative;
+  margin: var(--cl-space-2) 0;
+}
+.cl-sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.cl-sparkline .area {
+  fill: var(--cl-peach);
+  opacity: 0.55;
+  animation: cl-fade var(--cl-duration-draw) var(--cl-ease) backwards;
+}
+.cl-sparkline .line {
+  fill: none;
+  stroke: var(--cl-plum);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: cl-draw var(--cl-duration-draw) var(--cl-ease) backwards;
+}
+.cl-sparkline .end,
+.cl-sparkline .cursor {
+  fill: var(--cl-terracotta);
+  stroke: var(--cl-white);
+  stroke-width: 2;
+}
+.cl-spark-tip {
+  position: absolute;
+  top: -34px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: var(--cl-space-1) var(--cl-space-2);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-plum);
+  color: var(--cl-on-plum);
+  font-size: var(--cl-text-xs);
+  white-space: nowrap;
+  pointer-events: none;
+}
+@keyframes cl-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes cl-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Metric strip: one wider tile, the rest narrower, each with its own accent ------------------------------- */
+.cl-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cl-space-3);
+  margin: var(--cl-space-4) 0 0;
+}
+.cl-metric-tile {
+  position: relative;
+  padding: var(--cl-space-4);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-card);
+  background: var(--cl-white);
+  box-shadow: var(--cl-shadow-card);
+  overflow: hidden;
+  transition:
+    box-shadow var(--cl-duration) var(--cl-ease),
+    transform var(--cl-duration) var(--cl-ease);
+}
+.cl-metric-tile:hover {
+  box-shadow: var(--cl-shadow-hover);
+  transform: translateY(-2px);
+}
+.cl-metric-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--accent);
+}
+.cl-metric-tile[data-accent='peach'] {
+  --accent: var(--cl-peach);
+}
+.cl-metric-tile[data-accent='rose'] {
+  --accent: var(--cl-rose);
+}
+.cl-metric-tile[data-accent='butter'] {
+  --accent: var(--cl-butter);
+}
+.cl-metric-tile[data-accent='mauve'] {
+  --accent: var(--cl-mauve);
+}
+.cl-metric-tile dt {
+  margin-top: var(--cl-space-1);
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-metric-tile dd {
+  margin: var(--cl-space-1) 0 0;
+}
+.cl-metric-value {
+  display: block;
+  color: var(--cl-plum);
+  font-size: var(--cl-text-display);
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.cl-metric-value.is-missing {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-md);
+  line-height: 24px;
+  font-weight: 500;
+}
+.cl-metric-note {
+  display: block;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+@media (min-width: 1024px) {
+  .cl-metrics {
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+    gap: var(--cl-space-4);
+  }
+  .cl-metric-tile:first-child .cl-metric-value {
+    font-size: var(--cl-text-hero);
+    line-height: 52px;
+  }
+}
+
+/* ---- Overview layout: wide column beside a narrow one, so panels differ in weight ------------------------------ */
+.cl-overview-main,
+.cl-overview-operations {
+  display: grid;
+  gap: var(--cl-space-4);
+  margin-top: var(--cl-space-5);
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .cl-overview-main {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--cl-space-5);
+  }
+  .cl-overview-operations {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--cl-space-5);
+  }
+}
+
+/* ---- Decision queue ------------------------------------------------------------------------------------ */
+.cl-queue-panel {
+  background: var(--cl-white);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-card);
+  box-shadow: var(--cl-shadow-card);
+  overflow: hidden;
+}
+.cl-queue-panel > header {
+  padding: var(--cl-space-5) var(--cl-space-5) var(--cl-space-3);
+}
+.cl-queue-panel h2,
+.cl-pipeline h2,
+.cl-attendance h2,
+.cl-intelligence-panel h2 {
+  margin: 0;
+  color: var(--cl-plum);
+  font-size: 18px;
+  line-height: 24px;
+}
+.cl-queue-panel > header p,
+.cl-pipeline > header p,
+.cl-intelligence-panel > header p {
+  margin: var(--cl-space-1) 0 0;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-queue {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-app .cl-queue a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3);
+  color: var(--cl-ink);
+  text-decoration: none;
+  transition: background-color var(--cl-duration) var(--cl-ease);
+}
+.cl-queue-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cl-queue.is-waiting li {
+  border-top: 1px solid var(--cl-blush);
+}
+.cl-app .cl-queue.is-waiting a {
+  min-height: 64px;
+  padding: var(--cl-space-3) var(--cl-space-5);
+  font-size: var(--cl-text-md);
+  font-weight: 500;
+}
+.cl-app .cl-queue.is-waiting a:hover {
+  background: var(--cl-peach);
+}
+.cl-queue.is-waiting .cl-count {
+  min-width: 44px;
+  padding: var(--cl-space-1) var(--cl-space-3);
+  font-size: var(--cl-text-lg);
+  line-height: 28px;
+}
+.cl-count {
+  min-width: 32px;
+  padding: 0 var(--cl-space-2);
+  border-radius: 999px;
+  background: var(--cl-sand);
+  color: var(--cl-ink);
+  text-align: center;
+  font-weight: 600;
+}
+.cl-count.is-active {
+  background: var(--cl-plum);
+  color: var(--cl-on-plum);
+}
+.cl-queue.is-clear {
+  margin: var(--cl-space-2) var(--cl-space-3) var(--cl-space-3);
+  padding: var(--cl-space-1) 0;
+  border-radius: var(--cl-radius-control);
+  background: var(--cl-sand);
+}
+.cl-app .cl-queue.is-clear a {
+  min-height: 40px;
+  padding: var(--cl-space-1) var(--cl-space-3);
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-app .cl-queue.is-clear a:hover {
+  background: var(--cl-peach);
+  color: var(--cl-ink);
+}
+
+/* ---- Workforce signals: the intelligence panel (rose and mauve) ---------------------------------------------- */
+.cl-intelligence-panel {
+  background: var(--cl-white);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-card);
+  box-shadow: var(--cl-shadow-card);
+  overflow: hidden;
+}
+.cl-intelligence-panel > header {
+  padding: var(--cl-space-4) var(--cl-space-5);
+  background: var(--cl-rose);
+  color: var(--cl-ink);
+}
+.cl-intelligence-panel > header h2,
+.cl-intelligence-panel > header p {
+  color: var(--cl-ink);
+}
+.cl-intelligence-panel > div {
+  padding: var(--cl-space-4);
+}
+.cl-signal {
+  padding: var(--cl-space-4);
+  border: 1px solid var(--cl-blush);
+  border-left: 5px solid var(--cl-mauve);
+  border-radius: var(--cl-radius-control);
+  background: var(--cl-white);
+}
+.cl-signal.severity-high {
+  border-left-color: var(--cl-danger);
+}
+.cl-signal.severity-medium {
+  border-left-color: var(--cl-warning);
+}
+.cl-signal.severity-low {
+  border-left-color: var(--cl-info);
+}
+.cl-signal + .cl-signal {
+  margin-top: var(--cl-space-3);
+}
+.cl-signal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cl-space-2);
+}
+.cl-signal-head h3 {
+  margin: 0;
+  font-size: var(--cl-text-md);
+}
+.cl-signal-explanation {
+  margin: var(--cl-space-2) 0 0;
+  color: var(--cl-ink);
+}
+.cl-signal-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-4);
+  margin: var(--cl-space-3) 0 0;
+  padding: var(--cl-space-3) 0 0;
+  border-top: 1px solid var(--cl-blush);
+  list-style: none;
+}
+.cl-signal-figures strong {
+  display: block;
+  color: var(--cl-plum);
+  font-size: var(--cl-text-xl);
+  line-height: 28px;
+}
+.cl-signal-figures span {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-xs);
+}
+.cl-signal details {
+  margin-top: var(--cl-space-3);
+  font-size: var(--cl-text-sm);
+}
+.cl-signal summary {
+  color: var(--cl-mauve-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cl-signal dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--cl-space-1) var(--cl-space-3);
+  margin: var(--cl-space-2) 0 0;
+  color: var(--cl-ink);
+}
+.cl-signal dt {
+  font-weight: 600;
+}
+.cl-signal dd {
+  margin: 0;
+}
+.cl-signal-detected {
+  margin: var(--cl-space-2) 0 0;
+  color: var(--cl-muted);
+  font-size: var(--cl-text-xs);
+}
+
+/* ---- Hiring pipeline and attendance ---------------------------------------------------------------------- */
+.cl-pipeline,
+.cl-attendance {
+  padding: var(--cl-space-5);
+  background: var(--cl-white);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-card);
+  box-shadow: var(--cl-shadow-card);
+}
+.cl-pipeline > header,
+.cl-attendance > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cl-space-2);
+  margin-bottom: var(--cl-space-4);
+}
+.cl-pipeline-bar {
+  display: flex;
+  gap: 3px;
+  height: 18px;
+}
+.cl-pipeline-bar span {
+  min-width: 8px;
+  border-radius: 999px;
+  background: var(--stage);
+  transform-origin: left;
+  animation: cl-grow var(--cl-duration-slow) var(--cl-ease) backwards;
+}
+.cl-pipeline [data-stage='screening'] {
+  --stage: var(--cl-butter);
+}
+.cl-pipeline [data-stage='interviews'] {
+  --stage: var(--cl-peach);
+}
+.cl-pipeline [data-stage='offers'] {
+  --stage: var(--cl-terracotta);
+}
+.cl-pipeline [data-stage='other'] {
+  --stage: var(--cl-blush-strong);
+}
+.cl-pipeline-empty {
+  margin: 0;
+  color: var(--cl-muted);
+}
+.cl-pipeline-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cl-space-3);
+  margin: var(--cl-space-4) 0 0;
+}
+.cl-pipeline-legend dt {
+  display: flex;
+  align-items: center;
+  gap: var(--cl-space-2);
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-pipeline-legend dt::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--stage);
+}
+.cl-pipeline-legend dd {
+  margin: var(--cl-space-1) 0 0 var(--cl-space-5);
+  color: var(--cl-plum);
+  font-size: var(--cl-text-xl);
+  line-height: 28px;
+  font-weight: 600;
+}
+@media (min-width: 640px) {
+  .cl-pipeline-legend {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@keyframes cl-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.cl-attendance-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--cl-space-3);
+  margin: 0;
+}
+.cl-attendance-figures dt {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-attendance-figures dd {
+  margin: var(--cl-space-1) 0 0;
+  color: var(--cl-plum);
+  font-size: var(--cl-text-xl);
+  font-weight: 600;
+}
+.cl-attendance p,
+.cl-pipeline > p {
+  margin: var(--cl-space-3) 0 0;
+}
+
+/* ---- Decision activity: the thread introduced, beside the plans it can be opened from ----------------------- */
+.cl-activity {
+  display: grid;
+  gap: var(--cl-space-4);
+  margin-top: var(--cl-space-5);
+}
+.cl-activity-intro {
+  padding: var(--cl-space-5);
+  border-radius: var(--cl-radius-panel);
+  background: var(--cl-gradient-thread);
+}
+.cl-activity-intro h2 {
+  margin: 0 0 var(--cl-space-2);
+  color: var(--cl-plum);
+  font-family: var(--cl-font-display);
+  font-size: var(--cl-text-xl);
+  line-height: 32px;
+}
+.cl-activity-intro p {
+  margin: 0 0 var(--cl-space-4);
+  max-width: 40ch;
+}
+.cl-activity-list {
+  padding: var(--cl-space-5);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-card);
+  background: var(--cl-white);
+  box-shadow: var(--cl-shadow-card);
+}
+.cl-activity-list h3 {
+  margin: 0 0 var(--cl-space-3);
+  color: var(--cl-plum);
+  font-size: 18px;
+}
+.cl-activity-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-activity-list li + li {
+  border-top: 1px solid var(--cl-blush);
+}
+.cl-app .cl-activity-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3);
+  min-height: 52px;
+  color: var(--cl-ink);
+  text-decoration: none;
+  transition: color var(--cl-duration) var(--cl-ease);
+}
+.cl-app .cl-activity-list a:hover {
+  color: var(--cl-plum);
+  text-decoration: underline;
+}
+@media (min-width: 1024px) {
+  .cl-activity {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--cl-space-5);
+  }
+}
+
+/* ---- Employee shortcuts ----------------------------------------------------------------------------------- */
+.cl-shortcuts {
+  margin-top: var(--cl-space-4);
+}
+.cl-shortcuts ul {
+  display: grid;
+  gap: var(--cl-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-app .cl-shortcuts a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--cl-space-1);
+  min-height: 44px;
+  color: var(--cl-ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.cl-app .cl-shortcuts a:hover {
+  color: var(--cl-plum);
+  text-decoration: underline;
+}
+.cl-shortcuts small {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+  font-weight: 400;
+}
+@media (min-width: 640px) {
+  .cl-shortcuts ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- Directory and tables ----------------------------------------------------------------------------------- */
+.cl-filters {
+  display: grid;
+  gap: var(--cl-space-3);
+  align-items: end;
+}
+.cl-field {
+  display: grid;
+  gap: var(--cl-space-1);
+}
+.cl-field label {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+  font-weight: 500;
+}
+.cl-field input,
+.cl-field select {
+  min-height: 44px;
+  padding: 0 var(--cl-space-3);
+  border: 1px solid var(--cl-mauve-ink);
+  border-radius: var(--cl-radius-control);
+  background: var(--cl-white);
+  color: var(--cl-ink);
+  font: inherit;
+}
+.cl-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3);
+  margin-bottom: var(--cl-space-3);
+}
+.cl-section-head h2 {
+  margin: 0;
+}
+.cl-table-wrap {
+  overflow-x: auto;
+  margin-top: var(--cl-space-3);
+  border-radius: var(--cl-radius-control);
+}
+.cl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--cl-text-base);
+}
+.cl-table th,
+.cl-table td {
+  padding: var(--cl-space-3);
+  border-bottom: 1px solid var(--cl-blush);
+  text-align: left;
+  vertical-align: top;
+}
+.cl-table thead th {
+  background: var(--cl-sand);
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cl-table tbody th {
+  font-weight: 500;
+}
+.cl-table tbody th strong {
+  display: block;
+  font-weight: 600;
+}
+.cl-table tbody th small {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-xs);
+  font-weight: 400;
+}
+.cl-table tbody tr:hover {
+  background: var(--cl-sand);
+}
+@media (min-width: 640px) {
+  .cl-filters {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 639px) {
+  .cl-table th,
+  .cl-table td {
+    padding: var(--cl-space-3) var(--cl-space-2);
+    font-size: var(--cl-text-sm);
+  }
+  .cl-table thead th {
+    white-space: normal;
+  }
+}
+
+/* ---- Review list (requests that need a decision) ------------------------------------------------------------- */
+.cl-review-list {
+  display: grid;
+  gap: var(--cl-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-review-item {
+  display: grid;
+  gap: var(--cl-space-3);
+  padding-bottom: var(--cl-space-4);
+  border-bottom: 1px solid var(--cl-blush);
+}
+.cl-review-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.cl-review-main {
+  display: grid;
+  gap: var(--cl-space-1);
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-review-main strong {
+  color: var(--cl-ink);
+  font-size: var(--cl-text-md);
+}
+.cl-review-actions {
+  display: grid;
+  gap: var(--cl-space-3);
+}
+.cl-review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cl-space-2);
+}
+.cl-review-error {
+  margin: 0;
+  color: var(--cl-danger);
+  font-size: var(--cl-text-sm);
+}
+
+/* ---- Facts (label and value pairs) --------------------------------------------------------------------------- */
+.cl-facts {
+  display: grid;
+  gap: var(--cl-space-3) var(--cl-space-5);
+  margin: 0;
+}
+.cl-facts dt {
+  color: var(--cl-muted);
+  font-size: var(--cl-text-sm);
+}
+.cl-facts dd {
+  margin: var(--cl-space-1) 0 0;
+  color: var(--cl-ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 640px) {
+  .cl-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cl-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

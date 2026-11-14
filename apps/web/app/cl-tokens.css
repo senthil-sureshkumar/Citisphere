@@ -1,0 +1,123 @@
+/*
+ * CitiSphere design tokens ("Soft Editorial" layout, navy and coral palette). The only place colour, type, spacing,
+ * radius, shadow and motion values are defined for the redesigned interface; the other cl-*.css files use these and
+ * define none of their own.
+ *
+ * Palette: Navy #263B56, Deep Navy #192B40, Warm Cream #F7F3EA, Soft Cream #EEE7D9, Coral #E98570 (primary);
+ * Sage #A3B5A0, Off-white #F5F5EF, Tomato #E45B4F (secondary).
+ *
+ * NAMING NOTE: the token names below date from the previous palette and were kept so that this change touches colour
+ * values only. --cl-plum now holds Navy, --cl-peach a light Coral tint, --cl-butter Sage, --cl-mauve a Navy tint,
+ * --cl-terracotta Coral, --cl-rose and --cl-sand Soft Cream tones, --cl-ivory Warm Cream. A rename would be a
+ * separate, mechanical change.
+ *
+ * Brand colours and status colours are separate on purpose: a brand colour never means success, warning or danger.
+ *
+ * Contrast corrections to the supplied palette (ratios measured with the WCAG formula):
+ *   White on Coral is 2.6:1 and white on Tomato 3.6:1, so text on Coral or Tomato is Deep Navy (5.5:1 and, on the
+ *   lighter --cl-tomato-fill, 5.1:1). Navy on Coral is 4.4:1, so the active navigation item uses Deep Navy.
+ *   Coral is 2.4:1 against Warm Cream, so it is used for fills and shapes, never for text or for a mark that carries
+ *   meaning alone; coral text uses --cl-terracotta-ink (#A8432F, 6.0:1 on white).
+ *   Sage is a fill; text on Sage is Deep Navy (6.6:1).
+ *   Secondary text is --cl-muted #566679 (5.3:1 on cream, 4.8:1 on Soft Cream).
+ * Decorative fills carry no meaning alone: state is always also carried by text and an icon, never by colour alone.
+ */
+:root {
+  /* Foundation */
+  --cl-cream: #f7f3ea; /* application background and top bar */
+  --cl-ivory: #f7f3ea; /* top bar (same as the workspace) */
+  --cl-white: #ffffff; /* cards and elevated surfaces */
+  --cl-sand: #eee7d9; /* inset areas, table headers, hover surfaces */
+
+  /* Brand accents (fills and shapes) */
+  --cl-peach: #f8dcd3; /* Coral tint */
+  --cl-rose: #e6dcc8; /* Soft Cream, one step deeper */
+  --cl-mauve: #8496ad; /* Navy tint */
+  --cl-terracotta: #e98570; /* Coral */
+  --cl-butter: #a3b5a0; /* Sage */
+  --cl-blush: #e4dccb; /* borders and dividers */
+  --cl-blush-strong: #d3c9b4; /* borders that separate larger regions */
+
+  /* Text */
+  --cl-plum: #263b56; /* Navy: navigation text, headings, primary actions */
+  --cl-plum-deep: #192b40; /* Deep Navy: hover and pressed state */
+  --cl-ink: #192b40; /* body text */
+  --cl-muted: #566679; /* secondary text */
+  --cl-terracotta-ink: #a8432f; /* coral used as text or as a meaningful graphic */
+  --cl-mauve-ink: #4a5d78; /* navy tint used as text, and control borders */
+  --cl-on-plum: #ffffff;
+
+  /* Sidebar: Navy, with Coral for the current page */
+  --cl-rail-bg: #263b56;
+  --cl-rail-border: #192b40;
+  --cl-rail-hover: #192b40;
+  --cl-rail-text: #f7f3ea;
+  --cl-rail-muted: #c5d0dd;
+  --cl-rail-active-bg: #e98570;
+  --cl-rail-active-text: #192b40;
+  --cl-rail-focus: #f7f3ea;
+
+  /* Important alerts that are not errors: the unread-notification mark */
+  --cl-tomato: #e45b4f;
+  --cl-tomato-fill: #f07468;
+  --cl-on-tomato: #192b40;
+
+  /* Status (semantic; never reused for brand) */
+  --cl-success: #2d6a3e;
+  --cl-success-weak: #e3f0e4;
+  --cl-warning: #8a5100;
+  --cl-warning-weak: #fbefd3;
+  --cl-danger: #a3281f;
+  --cl-danger-weak: #fbe3df;
+  --cl-info: #2f5d8a;
+  --cl-info-weak: #e3ecf5;
+
+  /* Surfaces built from the palette */
+  --cl-gradient-briefing: linear-gradient(135deg, var(--cl-peach) 0%, #f3ddd0 55%, var(--cl-rose) 120%);
+  --cl-gradient-thread: linear-gradient(120deg, var(--cl-peach) 0%, var(--cl-rose) 100%);
+
+  /* Type scale */
+  --cl-text-xs: 12px;
+  --cl-text-sm: 13px;
+  --cl-text-base: 14px;
+  --cl-text-md: 16px;
+  --cl-text-lg: 20px;
+  --cl-text-xl: 24px;
+  --cl-text-display: 32px;
+  --cl-text-hero: 44px; /* editorial greeting on large screens */
+  --cl-text-figure: 72px; /* the one big number on a screen */
+
+  /* Spacing, 4px base */
+  --cl-space-1: 4px;
+  --cl-space-2: 8px;
+  --cl-space-3: 12px;
+  --cl-space-4: 16px;
+  --cl-space-5: 24px;
+  --cl-space-6: 32px;
+  --cl-space-7: 48px;
+
+  /* Radii */
+  --cl-radius-sm: 8px; /* badges, small chips */
+  --cl-radius-control: 10px; /* buttons, inputs, nav links */
+  --cl-radius-card: 16px; /* cards */
+  --cl-radius-panel: 24px; /* large feature panels */
+
+  /* Shadows: soft, navy-tinted */
+  --cl-shadow-card: 0 1px 2px rgb(38 59 86 / 6%), 0 4px 14px rgb(38 59 86 / 5%);
+  --cl-shadow-hover: 0 2px 4px rgb(38 59 86 / 8%), 0 10px 24px rgb(38 59 86 / 10%);
+  --cl-shadow-overlay: 0 12px 32px rgb(38 59 86 / 18%);
+
+  /* Motion: ordinary interactions are 140ms; reveals and chart drawing are a little longer */
+  --cl-duration: 140ms;
+  --cl-duration-slow: 220ms;
+  --cl-duration-draw: 700ms;
+  --cl-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cl-duration: 0ms;
+    --cl-duration-slow: 0ms;
+    --cl-duration-draw: 0ms;
+  }
+}

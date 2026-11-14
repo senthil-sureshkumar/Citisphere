@@ -1918,7 +1918,7 @@ export default function AccessibleWorkspace({
               </button>
               <button
                 className="notification-button"
-                aria-label="Open notifications"
+                aria-label={unreadCount > 0 ? `Open notifications, ${unreadCount} unread` : 'Open notifications'}
                 onClick={() => open('Requests & Activity')}
               >
                 <Bell size={20} />

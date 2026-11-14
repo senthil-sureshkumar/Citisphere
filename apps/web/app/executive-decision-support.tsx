@@ -244,31 +244,37 @@ export function ExecutiveDecisionSupport({
           <dl>
             <div>
               <dt>Latest headcount</dt>
-              <dd>{latestHeadcount?.headcount ?? data.workforce.metrics.active}</dd>
-              <small>
-                {previousHeadcount
-                  ? `${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount >= 0 ? '+' : ''}${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount} since prior recorded point`
-                  : 'Current recorded point'}
-              </small>
+              <dd>
+                {latestHeadcount?.headcount ?? data.workforce.metrics.active}
+                <small>
+                  {previousHeadcount
+                    ? `${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount >= 0 ? '+' : ''}${(latestHeadcount?.headcount ?? 0) - previousHeadcount.headcount} since prior recorded point`
+                    : 'Current recorded point'}
+                </small>
+              </dd>
             </div>
             <div>
               <dt>Joins / exits</dt>
               <dd>
                 {joins} / {exits}
+                <small>
+                  {data.workforce.range.from} to {data.workforce.range.to}
+                </small>
               </dd>
-              <small>
-                {data.workforce.range.from} to {data.workforce.range.to}
-              </small>
             </div>
             <div>
               <dt>Attendance</dt>
-              <dd>{data.workforce.metrics.attendanceRecordsInRange}</dd>
-              <small>Recorded entries in range</small>
+              <dd>
+                {data.workforce.metrics.attendanceRecordsInRange}
+                <small>Recorded entries in range</small>
+              </dd>
             </div>
             <div>
               <dt>Approved leave</dt>
-              <dd>{approvedLeaveDays}</dd>
-              <small>Days starting in range</small>
+              <dd>
+                {approvedLeaveDays}
+                <small>Days starting in range</small>
+              </dd>
             </div>
           </dl>
           {!data.headcount.range.complete && (

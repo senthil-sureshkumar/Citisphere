@@ -265,6 +265,19 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, _ac
   return request<T>(path, { ...options, headers });
 }
 
+type DocumentUpload = { file: File; title: string; category: string; employeeId?: string };
+
+/** Sends the file itself as the request body, so the browser streams it instead of encoding it into JSON. */
+export function apiUploadDocument<T>({ file, title, category, employeeId }: DocumentUpload) {
+  const query = new URLSearchParams({ title, category, fileName: file.name });
+  if (employeeId) query.set('employeeId', employeeId);
+  return request<T>(`/documents/upload?${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+    body: file,
+  });
+}
+
 export const apiForgotPassword = (organizationSlug: string, email: string) =>
   request<{ message: string; resetUrl?: string }>('/auth/forgot-password', {
     method: 'POST',

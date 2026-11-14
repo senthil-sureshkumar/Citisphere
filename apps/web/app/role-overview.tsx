@@ -131,6 +131,8 @@ export function RoleOverview({
   const attendanceRate = responsibility?.people
     ? Math.round((responsibility.attendanceRecordedToday / responsibility.people) * 100)
     : 0;
+  // A rate needs records to measure; with none recorded today the figure is missing, not 0%.
+  const attendanceRecorded = (responsibility?.attendanceRecordedToday ?? 0) + (responsibility?.onLeaveToday ?? 0) > 0;
   const noAttendanceRecord = responsibility
     ? Math.max(0, responsibility.people - responsibility.attendanceRecordedToday - responsibility.onLeaveToday)
     : 0;
@@ -285,8 +287,17 @@ export function RoleOverview({
                 Review attendance
               </AppButton>
             </header>
-            <strong>{attendanceRate}%</strong>
-            <p>of the current scoped workforce has an attendance record today.</p>
+            {attendanceRecorded ? (
+              <>
+                <strong>{attendanceRate}%</strong>
+                <p>of the current scoped workforce has an attendance record today.</p>
+              </>
+            ) : (
+              <>
+                <strong>No records</strong>
+                <p>No attendance has been recorded today, so no rate can be shown.</p>
+              </>
+            )}
             <dl>
               <div>
                 <dt>Recorded</dt>

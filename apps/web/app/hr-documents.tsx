@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, FileText, Search, Trash2, Upload } from 'lucide-react';
-import { apiFileUrl, apiGet, apiRequest } from './api';
+import { apiFileUrl, apiGet, apiRequest, apiUploadDocument } from './api';
 import {
   WorkflowEmpty as Empty,
   WorkflowHeading as Heading,
@@ -30,15 +30,6 @@ type EmployeeDocument = {
   updatedAt: string;
   employee: Pick<Employee, 'id' | 'firstName' | 'lastName'>;
 };
-
-function fileBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Unable to read the selected file'));
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-    reader.readAsDataURL(file);
-  });
-}
 
 function formatFileSize(sizeBytes: number) {
   if (sizeBytes < 1_000_000) return `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
@@ -104,16 +95,11 @@ export function HrDocumentsPage() {
     }
     setUploading(true);
     try {
-      await apiRequest('/documents', {
-        method: 'POST',
-        body: JSON.stringify({
-          employeeId: data.get('employeeId'),
-          title: data.get('title'),
-          category: data.get('category'),
-          fileName: file.name,
-          contentType: file.type || 'application/octet-stream',
-          contentBase64: await fileBase64(file),
-        }),
+      await apiUploadDocument({
+        employeeId: String(data.get('employeeId') || '') || undefined,
+        file,
+        title: String(data.get('title') ?? ''),
+        category: String(data.get('category') ?? ''),
       });
       setMessage('Document uploaded to the selected employee record.');
       form.reset();

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Eye, FileImage, FileText, Trash2, Upload } from 'lucide-react';
-import { apiFileUrl, apiGet, apiRequest } from './api';
+import { apiFileUrl, apiGet, apiRequest, apiUploadDocument } from './api';
 import {
   AppButton,
   DataTable,
@@ -27,15 +27,6 @@ type DocumentRow = {
   sizeBytes: number;
   createdAt: string;
 };
-
-function fileBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Unable to read the selected file'));
-    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-    reader.readAsDataURL(file);
-  });
-}
 
 function fileSize(bytes: number) {
   return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
@@ -76,15 +67,10 @@ export function EmployeeDocumentsPage() {
     }
     setPending('upload');
     try {
-      await apiRequest('/documents', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: data.get('title'),
-          category: data.get('category'),
-          fileName: file.name,
-          contentType: file.type || 'application/octet-stream',
-          contentBase64: await fileBase64(file),
-        }),
+      await apiUploadDocument({
+        file,
+        title: String(data.get('title') ?? ''),
+        category: String(data.get('category') ?? ''),
       });
       form.reset();
       await load();

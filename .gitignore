@@ -25,3 +25,7 @@ artifacts/
 .idea/
 .vscode/
 skills-lock.json
+
+# Playwright
+apps/web/e2e/.results/
+apps/web/playwright-report/
