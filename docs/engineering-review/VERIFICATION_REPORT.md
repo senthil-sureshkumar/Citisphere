@@ -198,4 +198,4 @@ Run in a Linux copy of the repository with a real PostgreSQL (embedded, port 543
 | `pnpm test` (API unit)                                                  | 245 of 245                                                                                                                |
 | `pnpm test:e2e` (API, real PostgreSQL)                                  | 114 of 114                                                                                                                |
 | `pnpm build`                                                            | pass on the project machine (`next build`, api, worker)                                                                   |
-| Browser e2e on the project machine (real Chrome, disposable PostgreSQL) | 171 of 171: `write-flows.spec.ts` (new, axe on every new form at 1440 and 390), `people-and-leave` and `hr-slice` updated |
+| Browser e2e on the project machine (real Chrome, disposable PostgreSQL) | 174 of 174 (full suite, run on the committed state): `write-flows.spec.ts` (new, axe on every new form at 1440 and 390), `people-and-leave` and `hr-slice` updated |
