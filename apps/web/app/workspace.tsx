@@ -66,6 +66,7 @@ import {
   searchItemsFor,
 } from './workspace-catalog';
 import type { RoleName } from './workspace-role';
+import { tenantColor } from './brand-color';
 
 const personalSecondaryRoutes: Record<RoleName, string[]> = {
   Employee: [
@@ -1310,7 +1311,7 @@ export default function AccessibleWorkspace({
     () => (role === 'Executive' ? executivePersonas[initialPersona] || executivePersonas.CEO : roleProfiles[role]),
     [role, initialPersona],
   );
-  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#287B68' });
+  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#3F51D9' });
   const [liveIdentity, setLiveIdentity] = useState<{ firstName: string; lastName: string; jobTitle: string } | null>(
     null,
   );
@@ -1368,24 +1369,43 @@ export default function AccessibleWorkspace({
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, []);
+  // Notifications, the signed-in person and the branding only decorate the workspace. When one of them cannot be
+  // loaded the workspace still opens, says which part is unavailable and offers a retry. A 401 still ends the
+  // session in the API client, so an expired sign-in returns to sign-in as before.
+  const [unavailable, setUnavailable] = useState<string[]>([]);
+  const loadSecondary = useCallback(
+    async (isCurrent: () => boolean) => {
+      const [notifications, me, brand] = await Promise.allSettled([
+        apiGet<Array<{ readAt: string | null }>>('/notifications', apiSession.accessToken),
+        apiGet<{ employee: { firstName: string; lastName: string; jobTitle: string } | null }>(
+          '/me',
+          apiSession.accessToken,
+        ),
+        apiGet<{ name: string; primaryColor: string }>('/organization/branding', apiSession.accessToken),
+      ]);
+      if (!isCurrent()) return;
+      const missing: string[] = [];
+      if (notifications.status === 'fulfilled') setApiUnread(notifications.value.filter((item) => !item.readAt).length);
+      else {
+        setApiUnread(null);
+        missing.push('Notifications');
+      }
+      if (me.status === 'fulfilled') setLiveIdentity(me.value.employee);
+      else missing.push('Your profile');
+      if (brand.status === 'fulfilled') setBranding(brand.value);
+      else missing.push('Company branding');
+      setUnavailable(missing);
+    },
+    [apiSession.accessToken],
+  );
   useEffect(() => {
     let active = true;
     setApiState('loading');
-    Promise.all([
-      apiGet<ApiDashboard>(`/dashboard?workspace=${role.toUpperCase()}`, apiSession.accessToken),
-      apiGet<Array<{ readAt: string | null }>>('/notifications', apiSession.accessToken),
-      apiGet<{ employee: { firstName: string; lastName: string; jobTitle: string } | null }>(
-        '/me',
-        apiSession.accessToken,
-      ),
-      apiGet<{ name: string; primaryColor: string }>('/organization/branding', apiSession.accessToken),
-    ])
-      .then(([dashboard, notifications, me, brand]) => {
+    void loadSecondary(() => active);
+    apiGet<ApiDashboard>(`/dashboard?workspace=${role.toUpperCase()}`, apiSession.accessToken)
+      .then((dashboard) => {
         if (!active) return;
         setApiDashboard(dashboard);
-        setApiUnread(notifications.filter((item) => !item.readAt).length);
-        setLiveIdentity(me.employee);
-        setBranding(brand);
         setApiState('connected');
       })
       .catch(() => {
@@ -1394,7 +1414,7 @@ export default function AccessibleWorkspace({
     return () => {
       active = false;
     };
-  }, [apiSession, role]);
+  }, [apiSession, role, loadSecondary]);
   useEffect(() => {
     if (menu && isMobile) (navigation.current?.querySelector('button') as HTMLButtonElement | null)?.focus();
   }, [menu, isMobile]);
@@ -1522,9 +1542,14 @@ export default function AccessibleWorkspace({
       );
       setApiDashboard(dashboard);
       setApiState('connected');
+      void loadSecondary(() => true);
       notify('Live workspace data refreshed');
     } catch {
-      setApiState('failed');
+      // Keep what is already on screen; only a workspace that never loaded falls back to the full-page message.
+      if (apiDashboard) {
+        setApiState('connected');
+        notify('Live workspace data could not be refreshed. Your last loaded data is still shown.');
+      } else setApiState('failed');
     }
   }
   async function leaveWorkspace() {
@@ -1841,7 +1866,7 @@ export default function AccessibleWorkspace({
   return (
     <main
       className="workspace-shell accessible-workspace role-workspace"
-      style={{ '--tenant-color': branding.primaryColor } as React.CSSProperties}
+      style={{ '--tenant-color': tenantColor(branding.primaryColor) } as React.CSSProperties}
     >
       {notice && (
         <div className="toast" role="status">
@@ -1907,6 +1932,11 @@ export default function AccessibleWorkspace({
                 <i className={apiConnected ? 'connected' : ''} />
                 <b>{branding.name}</b>
                 <span>{workspaceLens === 'personal' ? 'Personal records' : scopeLabel}</span>
+                {unavailable.length > 0 ? (
+                  <button type="button" className="cl-retry-chip" onClick={() => void loadSecondary(() => true)}>
+                    {unavailable.join(', ')} unavailable. Retry
+                  </button>
+                ) : null}
               </div>
             </div>
             <div className="header-quick-actions">

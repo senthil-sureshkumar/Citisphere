@@ -3,9 +3,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiRequest, clearStoredSession } from '../api';
-import { loadOrganizationName } from './organization';
+import { loadOrganization } from './organization';
 import { navForRole, type NavItem } from './nav';
 import { rememberReturnTo } from './return-to';
 import { LoadingPanel } from './states';
@@ -77,6 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [organizationName, setOrganizationName] = useState<string | null>(null);
+  const [organizationFailed, setOrganizationFailed] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -95,14 +96,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [session]);
 
-  useEffect(() => {
-    if (!session) return;
+  const loadOrganizationContext = useCallback(() => {
     let current = true;
-    loadOrganizationName().then((name) => current && setOrganizationName(name));
+    setOrganizationFailed(false);
+    loadOrganization().then((result) => {
+      if (!current) return;
+      setOrganizationName(result.name);
+      setOrganizationFailed(result.failed);
+    });
     return () => {
       current = false;
     };
-  }, [session]);
+  }, []);
+
+  // A failed branding load never blocks the shell: the top bar says it is unavailable and offers a retry.
+  useEffect(() => {
+    if (!session) return;
+    return loadOrganizationContext();
+  }, [session, loadOrganizationContext]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -149,6 +160,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           session={session}
           role={role}
           organizationName={organizationName}
+          organizationFailed={organizationFailed}
+          onRetryOrganization={() => void loadOrganizationContext()}
           brand={<Brand className="cl-topbar-brand" />}
           menuOpen={menuOpen}
           menuButton={menuButton}

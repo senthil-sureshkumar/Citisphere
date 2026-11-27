@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Sans, Manrope, Source_Serif_4 } from 'next/font/google';
+import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import './enterprise-polish.css';
 import './ux-cleanup.css';
@@ -10,14 +10,16 @@ import './cl-overview.css';
 import './cl-decisions.css';
 import { ThemedFormValidation } from './pearl-controls';
 
-const manrope = Manrope({ variable: '--font-manrope', subsets: ['latin'], display: 'swap' });
-const plex = IBM_Plex_Sans({
-  variable: '--font-plex',
+// Variable names are kept from the earlier fonts so no stylesheet changes: --font-manrope and --font-plex now hold
+// Inter (interface), --font-serif holds Space Grotesk (headings and figures). A rename is a separate mechanical change.
+const inter = Inter({ variable: '--font-manrope', subsets: ['latin'], display: 'swap' });
+const interUi = Inter({ variable: '--font-plex', subsets: ['latin'], display: 'swap' });
+const heading = Space_Grotesk({
+  variable: '--font-serif',
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['600', '700'],
   display: 'swap',
 });
-const serif = Source_Serif_4({ variable: '--font-serif', subsets: ['latin'], weight: ['600'], display: 'swap' });
 const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
 export const metadata: Metadata = {
@@ -44,8 +46,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" style={{ colorScheme: 'light' }}>
-      <body className={`${manrope.variable} ${plex.variable} ${serif.variable}`}>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" style={{ colorScheme: 'light' }}>
+      <body className={`${inter.variable} ${interUi.variable} ${heading.variable}`}>
         <ThemedFormValidation />
         <a className="skip-link" href="#main-content">
           Skip to main content

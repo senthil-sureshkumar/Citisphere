@@ -613,6 +613,107 @@
   background: var(--cl-info-weak);
   color: var(--cl-info);
 }
+.cl-button.is-danger {
+  background: var(--cl-danger-weak);
+  color: var(--cl-danger);
+  border-color: var(--cl-danger);
+}
+.cl-app a.cl-button.is-danger {
+  color: var(--cl-danger);
+}
+.cl-button.is-danger:hover {
+  background: var(--cl-danger);
+  color: var(--cl-white);
+}
+.cl-button.is-ghost {
+  background: transparent;
+  color: var(--cl-plum);
+  border-color: transparent;
+}
+.cl-app a.cl-button.is-ghost {
+  color: var(--cl-plum);
+}
+.cl-button.is-ghost:hover {
+  background: var(--cl-peach);
+}
+.cl-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cl-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cl-space-3);
+  margin-bottom: var(--cl-space-3);
+}
+.cl-panel-head h2 {
+  margin: 0;
+}
+.cl-state-action {
+  margin-top: var(--cl-space-3);
+}
+.cl-skeleton {
+  display: grid;
+  gap: var(--cl-space-3);
+}
+.cl-skeleton-line {
+  display: block;
+  height: 14px;
+  border-radius: var(--cl-radius-sm);
+  background: linear-gradient(90deg, var(--cl-sand) 0%, var(--cl-peach) 50%, var(--cl-sand) 100%);
+  background-size: 200% 100%;
+  animation: cl-shimmer 1.4s var(--cl-ease) infinite;
+}
+.cl-skeleton-line:last-child {
+  width: 60%;
+}
+@keyframes cl-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-skeleton-line {
+    animation: none;
+  }
+}
+.cl-lineage {
+  position: relative;
+  display: inline-flex;
+}
+.cl-lineage-trigger {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--cl-mauve-ink);
+  border-radius: 999px;
+  background: var(--cl-white);
+  color: var(--cl-plum);
+  font: inherit;
+  font-size: var(--cl-text-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+.cl-lineage-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--cl-space-2));
+  left: 0;
+  display: grid;
+  gap: var(--cl-space-1);
+  width: 260px;
+  padding: var(--cl-space-3);
+  border: 1px solid var(--cl-blush);
+  border-radius: var(--cl-radius-control);
+  background: var(--cl-white);
+  box-shadow: var(--cl-shadow-overlay);
+  color: var(--cl-ink);
+  font-size: var(--cl-text-sm);
+  text-align: left;
+}
 .cl-state {
   padding: var(--cl-space-5);
   text-align: center;
@@ -753,4 +854,22 @@
   aside.workspace-nav :focus-visible {
     outline-color: var(--cl-rail-focus) !important;
   }
+}
+
+/* ---- Inline retry: shown beside a part of the shell that could not load ------------------------------- */
+.cl-retry-chip {
+  min-height: 32px;
+  padding: 0 var(--cl-space-3);
+  border: 1px solid var(--cl-danger);
+  border-radius: var(--cl-radius-sm);
+  background: var(--cl-danger-weak);
+  color: var(--cl-danger);
+  font: inherit;
+  font-size: var(--cl-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cl-retry-chip:hover {
+  background: var(--cl-danger);
+  color: var(--cl-white);
 }

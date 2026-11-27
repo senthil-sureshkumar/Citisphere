@@ -1,7 +1,7 @@
 'use client';
 
 import { Bell } from 'lucide-react';
-import { useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import { apiGet, type ApiSession } from '../api';
 import { AccountMenu } from './account-menu';
 import { classicViewHref } from './nav';
@@ -14,33 +14,50 @@ const roleContext: Record<WorkspaceRole, string> = {
   Employee: 'My workspace',
 };
 
-/** Unread notifications, or null when they could not be loaded: an unknown count is never shown as zero. */
+/**
+ * Unread notifications. `unread` is null until known and stays null when the load failed: an unknown count is never
+ * shown as zero. `failed` lets the bell say so and offer a retry.
+ */
 function useUnreadNotifications() {
   const [unread, setUnread] = useState<number | null>(null);
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
     let current = true;
+    setFailed(false);
     apiGet<Array<{ readAt: string | null }>>('/notifications')
       .then((rows) => current && setUnread(rows.filter((row) => row.readAt === null).length))
-      .catch(() => current && setUnread(null));
+      .catch(() => {
+        if (!current) return;
+        setUnread(null);
+        setFailed(true);
+      });
     return () => {
       current = false;
     };
   }, []);
-  return unread;
+  useEffect(() => load(), [load]);
+  return { unread, failed, retry: load };
 }
 
 function Notifications({ role }: { role: WorkspaceRole }) {
-  const unread = useUnreadNotifications();
+  const { unread, failed, retry } = useUnreadNotifications();
   return (
-    <a className="cl-icon-link" href={classicViewHref(role, 'Notifications')}>
-      <Bell size={18} aria-hidden="true" />
-      <span className="cl-sr-only">Notifications{unread === null ? '' : `, ${unread} unread`}</span>
-      {unread ? (
-        <span className="cl-dot" aria-hidden="true">
-          {unread > 9 ? '9+' : unread}
-        </span>
+    <>
+      {failed ? (
+        <button type="button" className="cl-retry-chip" onClick={() => void retry()}>
+          Notifications unavailable. Retry
+        </button>
       ) : null}
-    </a>
+      <a className="cl-icon-link" href={classicViewHref(role, 'Notifications')}>
+        <Bell size={18} aria-hidden="true" />
+        <span className="cl-sr-only">Notifications{unread === null ? '' : `, ${unread} unread`}</span>
+        {unread ? (
+          <span className="cl-dot" aria-hidden="true">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        ) : null}
+      </a>
+    </>
   );
 }
 
@@ -48,6 +65,8 @@ type TopBarProps = {
   session: ApiSession;
   role: WorkspaceRole;
   organizationName: string | null;
+  organizationFailed?: boolean;
+  onRetryOrganization?: () => void;
   brand: React.ReactNode;
   menuOpen: boolean;
   menuButton: RefObject<HTMLButtonElement | null>;
@@ -60,6 +79,8 @@ export function TopBar({
   session,
   role,
   organizationName,
+  organizationFailed,
+  onRetryOrganization,
   brand,
   menuOpen,
   menuButton,
@@ -71,6 +92,11 @@ export function TopBar({
       {brand}
       <p className="cl-context">
         {organizationName ? <strong>{organizationName}</strong> : null}
+        {organizationFailed && onRetryOrganization ? (
+          <button type="button" className="cl-retry-chip" onClick={onRetryOrganization}>
+            Organisation name unavailable. Retry
+          </button>
+        ) : null}
         <span>{roleContext[role]}</span>
       </p>
       <TopSearch role={role} />

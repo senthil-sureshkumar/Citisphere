@@ -38,6 +38,7 @@ import {
 import { takeReturnTo } from './ledger/return-to';
 import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
 import { PasswordResetFlow } from './password-reset-flow';
+import { tenantColor } from './brand-color';
 
 const AccessibleWorkspace = dynamic(() => import('./workspace'), {
   loading: () => (
@@ -905,7 +906,7 @@ function AccountAccessPage({
             {info && (
               <div
                 className="activation-tenant"
-                style={{ '--tenant-color': info.organization.primaryColor } as React.CSSProperties}
+                style={{ '--tenant-color': tenantColor(info.organization.primaryColor) } as React.CSSProperties}
               >
                 <Building2 size={19} />
                 <div>

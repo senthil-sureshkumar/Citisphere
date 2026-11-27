@@ -38,11 +38,45 @@ E2E and anything that writes: **disposable database only.**
 ```powershell
 docker run -d --rm --name citisphere-audit-pg -e POSTGRES_PASSWORD=audit -e POSTGRES_USER=audit -e POSTGRES_DB=audit -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data postgres:17-alpine
 $env:TEST_DATABASE_URL = 'postgresql://audit:audit@127.0.0.1:55432/audit'
-pnpm test:e2e      # run 3 times in a row for concurrency work
+pnpm test:e2e      # root script = API Jest E2E; run 3 times in a row for concurrency work
 docker stop citisphere-audit-pg
 ```
 
+Browser tests (Playwright, real Chrome, owns ports 3100/4100, stop any local preview first):
+
+```powershell
+$env:E2E_DATABASE_URL = 'postgresql://audit:audit@127.0.0.1:55432/audit'
+pnpm --filter @citisphere/web test:e2e
+```
+
 Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the local demo DB, separate schema). Always set it.
+
+## Working method
+
+1. Read only what the task touches: Grep for the exact symbol, then read those lines. Never re-read an unchanged file.
+2. State the plan in a few lines, then make the smallest correct change that matches the code around it.
+3. Run the narrowest check first (one spec or package), then the wider gate the change warrants.
+4. Finish with: files changed, checks run and their results, what was not run, open issues. Do not recap earlier turns.
+5. Use a subagent only for independent work whose output would flood the main context; otherwise work directly.
+
+## Token rules (large files)
+
+Never open these whole; grep for the selector or symbol and read a range: `apps/web/app/globals.css` (15k lines), `enterprise-polish.css` (7.8k), `product-system.css` (5.3k), `workspace.tsx` (2k), `page.tsx` (1.4k). Do not read `tatus`, `PROJECT_REVIEW_2026-11-09.md` (36 KB) or `PROJECT_HANDOFF.md` (26 KB) unless the task needs them. Start from `docs/REPO_MAP.md`. Summarise long command output instead of pasting it.
+
+## Database and migrations
+
+- Additive migrations only. Never edit or rename an applied migration. No structural change without discussion.
+- Never run `db:deploy`, `db:migrate` or `db:seed` against the demo database (also an `ask` rule in `.claude/settings.json`).
+- Anything that writes uses a disposable PostgreSQL: `TEST_DATABASE_URL` for API E2E, `E2E_DATABASE_URL` for browser tests.
+
+## Testing
+
+- `pnpm test` is unit. Root `pnpm test:e2e` is the API Jest E2E. Browser tests are `pnpm --filter @citisphere/web test:e2e`.
+- Authorization or concurrency change: failing API-level E2E first (invariant 7). Say "not run" for any check you did not run.
+
+## UI direction
+
+"Soft Editorial" layout in the **Graphite & Indigo** palette (locked 2026-11-25): `#F6F7F9` background, white surfaces, `#3F51D9` primary, `#12151C` sidebar, Inter with Space Grotesk headings. Tokens live only in `apps/web/app/cl-tokens.css`; token names date from earlier palettes (see its NAMING NOTE). Shared pieces are in `apps/web/app/ledger/ui.tsx` (Button, StatusChip, Card, Panel, EmptyState, Skeleton, CoverageBadge), `states.tsx` (ErrorPanel with Retry) and `lineage-info.tsx`. Design skills refine craft inside the tokens; ask before changing the palette. Use tokens, not hex, and add no new `!important`. State is always text plus icon, never colour alone. Motion is minimal and honours reduced-motion. Not yet applied: dark mode.
 
 ## Hard restrictions
 
@@ -57,9 +91,11 @@ Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the loc
 - Prettier + ESLint (web only) must pass. Prefer small diffs, additive migrations, no structural DB change without discussion.
 - Explain code and keep the user in the loop; this user is learning and wants an engineering partner, not code dumps.
 - Do not claim runtime behaviour you did not run. Say "not verified".
+- Do not change unrelated behaviour. No drive-by refactor or new dependency without a one-line reason.
 
 ## Documentation map
 
+- Code map: `docs/REPO_MAP.md` (read first when locating code)
 - Current record: `docs/engineering-review/README.md` (index) and:
   - `PROJECT_HANDOFF.md` — full context, start here
   - `RESUME_INSTRUCTIONS.md` — exact resume sequence
@@ -68,10 +104,6 @@ Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the loc
 - Source briefs: `docs/Pasted text (2).txt` (Learning Guide), `docs/Pasted text(20261106-094130).txt` (Product Expansion direction)
 - Dated snapshots (stale, do not trust counts): `docs/IMPLEMENTATION_STATUS.md`, `docs/TECHNICAL_RELEASE_EVIDENCE.md`
 
-## UI redesign (in progress)
+## Status and resuming
 
-The redesign lives in `apps/web/app/ledger/` and `app/cl-*.css` (tokens in `cl-tokens.css`, routes under `/app`). Palette: Navy, Warm Cream, Coral (secondary Sage, Tomato); token names in `cl-tokens.css` are legacy (`--cl-plum` is Navy). Every sidebar item for all three roles is now a native page under `/app` (routes in `apps/web/app/app/`; shared table/loader helpers in `ledger/data-view.tsx`; role pages in `ledger/employee-pages.tsx` and `ledger/organisation-pages.tsx`). Most pages are read-only: only HR leave decisions (`/app/time-leave`) write. Editing, check-in, payroll preparation, recruitment stages and similar actions still open the classic hash-routed workspace through each page's "…in classic" link. The classic workspace shares the palette (overrides live in the stylesheets and the `cl-sidebar` layer in `calm-ledger.css`) and is covered by `classic-accessibility.spec.ts`; the native pages by `role-pages.spec.ts`. Start the preview web server from PowerShell, not Git Bash (it mangles `/api/citisphere`). Official logo: `public/citisphere-logo.png` (transparent; source in `docs/design/brand/`). Design, security follow-ups, migration review and browser-test notes are in `docs/design/` (start with `PHASE1_DESIGN_PROPOSAL.md` and `BROWSER_TESTING.md`). Browser tests run only against a disposable database. Skills for this repo: `efficient-engineering` (scoping, verification, short reports) and `production-web-engineering` (quality checklist), both in `.claude/skills/`.
-
-## Resuming unfinished work
-
-Follow `docs/engineering-review/RESUME_INSTRUCTIONS.md` for the security and product backlog; user enumeration, engagement anonymity and the payroll and upload fixes are already done (see git log and `docs/design/SECURITY_FOLLOWUPS.md`). Four product decisions are PENDING (see handoff section 14); do not treat current behaviour as final policy.
+Branch `hardening/nov-2026`, nothing pushed. Controlled alpha. Done and pending lists, the local-preview recipe and approvals still owed are in `docs/engineering-review/STATUS_2026-11-14.md`; the security and product backlog resumes via `docs/engineering-review/RESUME_INSTRUCTIONS.md`.

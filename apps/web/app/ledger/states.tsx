@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Skeleton } from './skeleton';
 
 /** `embedded` drops the card, for a state shown inside a panel that already is one. */
 const surface = (embedded?: boolean) => (embedded ? 'cl-state' : 'cl-panel cl-state');
@@ -6,7 +7,7 @@ const surface = (embedded?: boolean) => (embedded ? 'cl-state' : 'cl-panel cl-st
 export function LoadingPanel({ label = 'Loading', embedded }: { label?: string; embedded?: boolean }) {
   return (
     <div className={surface(embedded)} role="status" aria-live="polite">
-      {label}…
+      {label}…{embedded ? null : <Skeleton lines={3} />}
     </div>
   );
 }
@@ -28,7 +29,7 @@ export function ErrorPanel({
       <p>{message}</p>
       {onRetry ? (
         <button className="cl-button is-secondary" onClick={onRetry}>
-          Try again
+          Retry
         </button>
       ) : null}
     </div>

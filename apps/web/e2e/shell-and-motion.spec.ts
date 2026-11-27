@@ -75,18 +75,18 @@ test.describe('top bar', () => {
 });
 
 test.describe('shell colours and layout', () => {
-  test('the sidebar is navy, the top bar and workspace are warm cream, and the current page is coral', async ({
+  test('the sidebar is graphite, the workspace is pale grey, and the current page is marked on the dark rail', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAs(page, accounts.hr);
     const background = (selector: string) =>
       page.locator(selector).evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(await background('#cl-rail')).toBe('rgb(38, 59, 86)');
-    expect(await background('header.cl-topbar')).toBe('rgb(247, 243, 234)');
-    expect(await background('.cl-app')).toBe('rgb(247, 243, 234)');
+    expect(await background('#cl-rail')).toBe('rgb(18, 21, 28)');
+    expect(await background('header.cl-topbar')).toBe('rgb(255, 255, 255)');
+    expect(await background('.cl-app')).toBe('rgb(246, 247, 249)');
     const current = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Overview' });
-    expect(await current.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(233, 133, 112)');
+    expect(await current.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(34, 40, 54)');
   });
 
   test('marks the current page with an indicator and aria-current', async ({ page }) => {
