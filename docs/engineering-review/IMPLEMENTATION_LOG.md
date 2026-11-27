@@ -99,3 +99,37 @@ These files already had your uncommitted edits, which were preserved. Three of t
 
 - `workforce-planning.tsx` and `workspace.tsx`: your edits plus this review's additions.
 - `admin-workflows.tsx`, `scenario-planning.tsx`, `product-system.css`, `docs/DEMO_ACCOUNTS.md`, `docs/USER_MANUAL.md`: your edits only.
+
+## Slice 1: shared design system and local failure, 2026-11-25
+
+Branch `hardening/nov-2026`. Nothing committed. Format, lint, typecheck, API unit tests and build pass; `audit --prod` reports one high (pre-existing, transitive); API e2e passed three times (6 suites, 114 tests); browser e2e passes 140 of 140 after two test-side fixes (see VERIFICATION_REPORT).
+
+- **Palette.** Graphite & Indigo replaces Navy/Cream/Coral. `cl-tokens.css` keeps every token name and changes values only. 46 hard-coded hex values of the old navy, deep navy and cream in `globals.css`, `enterprise-polish.css` and `product-system.css`, plus `#A8432F` in `globals.css` and `talent-lifecycle.css`, were replaced by the new equivalents so the classic workspace matches. Fonts are Inter and Space Grotesk through the existing CSS variable names.
+- **Shared components.** `ledger/ui.tsx` (Button with primary, secondary, danger and ghost; StatusChip with a glyph per tone; Card; Panel; EmptyState; CoverageBadge, which reads Unavailable when the API gave no coverage flag), `ledger/skeleton.tsx`, `ledger/lineage-info.tsx` (popover: Escape and outside click close it). ErrorPanel's button now reads "Retry".
+- **Non-fatal loads.** `/app` shell: `organization.ts` no longer swallows a failure or caches it; the top bar shows "Organisation name unavailable. Retry" and "Notifications unavailable. Retry". Classic `workspace.tsx`: notifications, `/me` and branding load with `Promise.allSettled`; a chip names what failed and retries; a failed refresh keeps loaded data. A 401 still ends the session in the API client.
+- **Migrated.** Top bar and shell, Executive overview (buttons), Workforce plans list (StatusChip, Card, EmptyState).
+- **`!important`.** 1,230 in `apps/web/app/**/*.css` before and after. No reduction: none was attempted, and the new CSS adds none.
+- **Not done.** Dark mode. Real-browser check at 390/700/1024/1440. A dashboard that never loads in the classic workspace still shows the full-page message.
+
+## Slice 1 follow-up: audit fix and whole-project palette sweep (2026-11-25)
+
+- **Audit:** `pnpm audit --prod` reported 1 high in `effect`. Added override `effect@<3.22.1: ^3.22.1` in `pnpm-workspace.yaml`. Needs `pnpm install` and a re-run of audit, build and tests to confirm (Prisma's config package may pin effect).
+- **Palette:** legacy CSS (`globals.css`, `enterprise-polish.css`, `product-system.css`, `talent-lifecycle.css`, `ux-cleanup.css`) remapped by property type. 1134 values converted; every hex is now a palette colour. Custom properties named success/warning/danger/info map to the status colours, so `--status-warning` is now #8A5A00 and no longer equals error. `!important` count unchanged at 1230 (separate piece of work).
+- **Brand colour:** `icon.tsx`, `manifest.ts` and the default branding colour use #3F51D9. New `brand-color.ts` shows organisations still on the old database default (#568E68) in the product primary; a colour a company chose itself is kept.
+- **Console errors:** duplicate React key on the Scenarios table fixed (column keys include the index); `data-scroll-behavior="smooth"` added to `<html>`.
+- **Not done:** logo and OG PNG assets are still multi-colour; dark mode; `!important` reduction.
+
+## Write actions in the redesigned pages (2026-11-26)
+
+The `/app` pages could only read; every change sent the person to the classic workspace. These now work in place, through shared form pieces (`ledger/forms.tsx`: `useAction`, `Field`, `ActionMessage`). A failed save keeps what was typed and shows the API's own message; a success is announced to screen readers. The API stays the authority on who may do what.
+
+- **Employee:** check in and out (only the sensible step is offered), request leave and cancel a pending request, add a goal and record progress, raise a service request, edit own contact details (a reason is required), enrol on a course, upload and download documents.
+- **HR:** invite a person, create a job opening and open/close it, advance a payroll run one stage (the preparer still cannot approve), start a workforce plan.
+- **Plan lifecycle:** submit, approve or reject (reason required) and archive, from the plan page. Plans waiting for a decision are listed on the HR and Executive home, with whether the signed-in person may decide each one (as reported by `decisionEligibility`).
+- `useApi` now refreshes in place, so a save does not blank the page or lose its confirmation message.
+
+- **Candidate pipeline (HR, Hiring page):** add a candidate to an open opening, move them between stages with a note, and create the employee record from an offer. The API decides which moves and conversions are allowed.
+
+- **Payroll run creation (HR, Pay & benefits):** prepare a draft run for one or more people (period, pay date, base pay and optional components). The server calculates provident fund and ESIC; the preparer still cannot approve.
+
+Still in the classic workspace (each page keeps its link): benefit enrolment, organisation settings (departments, teams, locations), scenario modelling, review cycles, leave policies and holidays, lifecycle checklists, attendance adjustments.

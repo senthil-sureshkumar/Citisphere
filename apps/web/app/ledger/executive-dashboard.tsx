@@ -1,13 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { briefingSummary } from './briefing';
 import { DecisionQueue, type QueueItem } from './decision-queue';
 import { loadHrOverview, type HrOverview, type Loaded, type PlanRow, type Responsibility } from './hr-overview-data';
 import { DecisionActivity } from './operations-panels';
+import { PlansWaiting } from './plans-waiting';
 import { HeadcountCard, MetricTiles, OverviewBriefing, type MetricTile } from './overview-hero';
 import { ErrorPanel, LoadingPanel } from './states';
+import { Button } from './ui';
 import { WorkforceSignals } from './workforce-signal';
 
 // Executives see aggregates only. These are all counts the dashboard summary reports for the organisation.
@@ -88,12 +89,10 @@ export function ExecutiveDashboard() {
           summary={summary(overview, queue)}
           actions={
             <>
-              <Link className="cl-button" href="/app/decisions">
-                Review workforce plans
-              </Link>
-              <Link className="cl-button is-secondary" href="/app/insights">
+              <Button href="/app/decisions">Review workforce plans</Button>
+              <Button variant="secondary" href="/app/insights">
                 Open insights
-              </Link>
+              </Button>
             </>
           }
         />
@@ -103,6 +102,7 @@ export function ExecutiveDashboard() {
 
       <div className="cl-overview-main">
         <div>
+          <PlansWaiting plans={overview.plans} />
           <DecisionQueue items={queue} />
           {overview.plans.status === 'failed' ? (
             <p className="cl-metric-note">Workforce plans could not be loaded, so that item is not shown.</p>

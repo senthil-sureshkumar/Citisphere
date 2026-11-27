@@ -8,15 +8,20 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from './states';
 export function useApi<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const reload = useCallback(() => {
+    // A refresh keeps what is on screen until the new answer arrives, so a save does not blank the page or lose its message.
     setError('');
-    setData(null);
     apiGet<T>(path)
-      .then(setData)
+      .then((value) => {
+        setData(value);
+        setLoaded(true);
+      })
       .catch((reason: Error) => setError(reason.message));
   }, [path]);
   useEffect(reload, [reload]);
-  return { data, error, reload };
+  /** `loaded` is true once an answer arrived, even when that answer is null (for example no record today). */
+  return { data, error, loaded, reload };
 }
 
 type SectionProps = { title: string; id: string; action?: ReactNode; children: ReactNode; first?: boolean };
@@ -69,8 +74,8 @@ export function DataTable<T>({ caption, rows, columns, rowKey, emptyTitle, empty
         <caption className="cl-sr-only">{caption}</caption>
         <thead>
           <tr>
-            {columns.map((column) => (
-              <th key={column.header} scope="col">
+            {columns.map((column, index) => (
+              <th key={`${index}-${column.header}`} scope="col">
                 {column.header}
               </th>
             ))}
@@ -79,13 +84,13 @@ export function DataTable<T>({ caption, rows, columns, rowKey, emptyTitle, empty
         <tbody>
           {rows.map((row) => (
             <tr key={rowKey(row)}>
-              {columns.map((column) =>
+              {columns.map((column, index) =>
                 column.rowHeader ? (
-                  <th key={column.header} scope="row">
+                  <th key={`${index}-${column.header}`} scope="row">
                     {column.cell(row)}
                   </th>
                 ) : (
-                  <td key={column.header}>{column.cell(row)}</td>
+                  <td key={`${index}-${column.header}`}>{column.cell(row)}</td>
                 ),
               )}
             </tr>

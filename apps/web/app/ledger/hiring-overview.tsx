@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, type ApiDashboard } from '../api';
 import type { Responsibility } from './hr-overview-data';
-import { classicViewHref } from './nav';
+import { CandidatesPanel } from './candidates-panel';
+import { JobForm, JobStatusButton } from './job-form';
 import { HiringPipeline } from './operations-panels';
 import { EmptyPanel, ErrorPanel, LoadingPanel } from './states';
+import { Button } from './ui';
 
 type Job = {
   id: string;
@@ -27,6 +29,7 @@ export function HiringOverview() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [responsibility, setResponsibility] = useState<Responsibility | null>(null);
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(() => {
     setError('');
@@ -50,13 +53,30 @@ export function HiringOverview() {
       <section className="cl-panel cl-section" aria-labelledby="openings-title">
         <div className="cl-section-head">
           <h2 id="openings-title">Job openings</h2>
-          <a className="cl-button is-secondary" href={classicViewHref('HR', 'Recruitment')}>
-            Manage in classic Recruitment
-          </a>
+          <div className="cl-form-actions">
+            <Button
+              variant={creating ? 'secondary' : 'primary'}
+              aria-expanded={creating}
+              aria-controls="new-job-form"
+              onClick={() => setCreating((open) => !open)}
+            >
+              {creating ? 'Close form' : 'New opening'}
+            </Button>
+          </div>
         </div>
+        {creating ? (
+          <div id="new-job-form" className="cl-form-panel">
+            <JobForm
+              onCreated={() => {
+                setCreating(false);
+                load();
+              }}
+            />
+          </div>
+        ) : null}
         {jobs.length === 0 ? (
           <EmptyPanel title="No job openings">
-            Openings are created from approved recruitment demand in the classic Recruitment view.
+            Create an opening to start hiring. Openings linked to approved recruitment demand show their plan here.
           </EmptyPanel>
         ) : (
           <div className="cl-table-wrap" role="region" aria-label="Job openings table" tabIndex={0}>
@@ -72,6 +92,9 @@ export function HiringOverview() {
                   <th scope="col">Available</th>
                   <th scope="col">Applications</th>
                   <th scope="col">Workforce plan</th>
+                  <th scope="col">
+                    <span className="cl-sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -96,6 +119,9 @@ export function HiringOverview() {
                       </td>
                       <td>{job._count.applications}</td>
                       <td>{plan ? <Link href={`/app/decisions/plans/${plan.id}`}>{plan.name}</Link> : 'Not linked'}</td>
+                      <td>
+                        <JobStatusButton id={job.id} title={job.title} status={job.status} onChanged={load} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -104,6 +130,7 @@ export function HiringOverview() {
           </div>
         )}
       </section>
+      <CandidatesPanel />
     </>
   );
 }

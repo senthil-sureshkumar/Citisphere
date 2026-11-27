@@ -2,7 +2,15 @@ import { apiGet, type ApiDashboard } from '../api';
 import { loadOrganizationName } from './organization';
 
 export type Responsibility = NonNullable<ApiDashboard['responsibility']>;
-export type PlanRow = { id: string; name: string; status: string };
+export type PlanRow = {
+  id: string;
+  name: string;
+  status: string;
+  department?: { id: string; name: string } | null;
+  workforceGap?: number;
+  /** What the API says about the signed-in person deciding this plan; absent means it was not reported. */
+  decisionEligibility?: { canApprove: boolean; canReject: boolean; reason: string | null };
+};
 
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH';
 export type Insight = {

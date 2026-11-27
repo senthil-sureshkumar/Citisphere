@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import {
   DataTable,
   Facts,
@@ -17,8 +18,11 @@ import type { PlanSummary } from './decision-thread-model';
 import type { Insight } from './hr-overview-data';
 import { classicViewHref } from './nav';
 import { MetricTiles } from './overview-hero';
+import { PayrollRunForm } from './payroll-run-form';
+import { PayrollStep } from './payroll-step';
 import { primaryRole, useRestoredSession, type WorkspaceRole } from './session';
 import { EmptyPanel } from './states';
+import { Button } from './ui';
 import { WorkforceSignal } from './workforce-signal';
 
 /**
@@ -477,7 +481,7 @@ type PayrollRun = {
   totals: { gross: number; deductions: number; net: number };
 };
 
-const runColumns: Column<PayrollRun>[] = [
+const runColumns = (reload: () => void): Column<PayrollRun>[] => [
   {
     header: 'Pay period',
     rowHeader: true,
@@ -489,10 +493,22 @@ const runColumns: Column<PayrollRun>[] = [
   { header: 'Deductions', cell: (row) => money(row.totals.deductions, row.currency) },
   { header: 'Net', cell: (row) => <strong>{money(row.totals.net, row.currency)}</strong> },
   { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
+  {
+    header: 'Next step',
+    cell: (row) => (
+      <PayrollStep
+        id={row.id}
+        period={`${shortDate(row.periodStart)} to ${shortDate(row.periodEnd)}`}
+        status={row.status}
+        onChanged={reload}
+      />
+    ),
+  },
 ];
 
 export function PayBenefitsView() {
   const runs = useApi<PayrollRun[]>('/payroll/runs');
+  const [preparing, setPreparing] = useState(false);
   const benefits = useApi<unknown[]>('/benefits');
   return (
     <>
@@ -500,15 +516,34 @@ export function PayBenefitsView() {
         first
         id="runs-title"
         title="Payroll runs"
-        action={classicLink('HR', 'Payroll & Compensation', 'Prepare or approve in classic Payroll')}
+        action={
+          <Button
+            variant={preparing ? 'secondary' : 'primary'}
+            aria-expanded={preparing}
+            aria-controls="payroll-run-form"
+            onClick={() => setPreparing((open) => !open)}
+          >
+            {preparing ? 'Close form' : 'Prepare a run'}
+          </Button>
+        }
       >
+        {preparing ? (
+          <div id="payroll-run-form" className="cl-form-panel">
+            <PayrollRunForm
+              onCreated={() => {
+                setPreparing(false);
+                runs.reload();
+              }}
+            />
+          </div>
+        ) : null}
         <p className="cl-metric-note">Run totals only. The person who prepares a run cannot approve it.</p>
         <Resource state={runs} name="Payroll runs">
           {(rows) => (
             <DataTable
               caption="Payroll runs and their totals"
               rows={rows}
-              columns={runColumns}
+              columns={runColumns(runs.reload)}
               rowKey={(row) => row.id}
               emptyTitle="No payroll runs"
               emptyText="Runs appear here once payroll is prepared."

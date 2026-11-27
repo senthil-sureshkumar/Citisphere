@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet } from '../api';
-import { classicViewHref } from './nav';
+import { CancelLeaveButton, LeaveRequestForm } from './leave-request-form';
+import { Button } from './ui';
 import { EmptyPanel, ErrorPanel, LoadingPanel } from './states';
 
 type Balance = {
@@ -36,6 +37,7 @@ export function LeaveOverview() {
   const [balances, setBalances] = useState<Balance[] | null>(null);
   const [requests, setRequests] = useState<LeaveRequest[] | null>(null);
   const [error, setError] = useState('');
+  const [requesting, setRequesting] = useState(false);
 
   const load = useCallback(() => {
     setError('');
@@ -96,10 +98,25 @@ export function LeaveOverview() {
       <section className="cl-panel cl-section" aria-labelledby="requests-title">
         <div className="cl-section-head">
           <h2 id="requests-title">Your requests</h2>
-          <a className="cl-button" href={classicViewHref('Employee', 'Leave')}>
-            Request leave
-          </a>
+          <Button
+            variant={requesting ? 'secondary' : 'primary'}
+            aria-expanded={requesting}
+            aria-controls="leave-request-form"
+            onClick={() => setRequesting((open) => !open)}
+          >
+            {requesting ? 'Close form' : 'Request leave'}
+          </Button>
         </div>
+        {requesting ? (
+          <div id="leave-request-form" className="cl-form-panel">
+            <LeaveRequestForm
+              onRequested={() => {
+                setRequesting(false);
+                load();
+              }}
+            />
+          </div>
+        ) : null}
         {requests.length === 0 ? (
           <EmptyPanel title="No leave requests">Requests you make appear here with their decision.</EmptyPanel>
         ) : (
@@ -113,6 +130,9 @@ export function LeaveOverview() {
                   <th scope="col">Days</th>
                   <th scope="col">Status</th>
                   <th scope="col">Note</th>
+                  <th scope="col">
+                    <span className="cl-sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -127,6 +147,9 @@ export function LeaveOverview() {
                       <span className={`cl-badge ${tone(request.status)}`}>{label(request.status)}</span>
                     </td>
                     <td>{request.decisionNote || request.reason || 'No note'}</td>
+                    <td>
+                      {request.status === 'PENDING' ? <CancelLeaveButton id={request.id} onCancelled={load} /> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>

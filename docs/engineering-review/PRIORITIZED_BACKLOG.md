@@ -13,12 +13,13 @@ Date-range differencing and live polling are both fixed (`IMPLEMENTATION_LOG.md`
 - **Count scope:** `GET /engagement/pulses` shows Department Executives the whole-pulse count.
 - **Rule mismatch:** `DECLINING_ENGAGEMENT` counts only `status: 'CLOSED'`, so an `OPEN` pulse past its close date feeds the trend but not the rule. Nothing closes pulses automatically. Not a privacy issue.
 
-### 2. Workspace error handling hides everything
+### 2. Workspace error handling hides everything: code written and tested, one residual
 
 - **Evidence:** `workspace.tsx:1372,1525,1814`. One failed request such as branding or notifications blanks the shell and any unsaved form, and "Try again" refetches only the dashboard.
 - **Risk:** severe UX obstacle, lost work. **Complexity:** M.
 - **Change:** make branding, notifications and `/me` non-fatal, and keep the shell on refresh failure.
 - **Tests:** component or Playwright test with a failing endpoint.
+- **Status (2026-11-25):** the classic workspace now loads branding, notifications and `/me` independently (`Promise.allSettled`), names what is unavailable and offers Retry, and keeps already-loaded data when a refresh fails. The /app shell shows the same for branding and notifications. Specs `partial-failure.spec.ts` and `sidebar-widths.spec.ts` pass in the browser suite. Remaining: a dashboard that never loaded still shows the full-page message in the classic workspace.
 
 ### 3. Joins and exits do not reconcile with headcount
 

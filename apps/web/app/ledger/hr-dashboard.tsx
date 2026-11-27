@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { routeForView } from '../feature-registry';
 import { briefingSummary } from './briefing';
 import { DecisionQueue, type QueueItem } from './decision-queue';
+import { PlansWaiting } from './plans-waiting';
 import { loadHrOverview, type HrOverview, type Loaded, type PlanRow, type Responsibility } from './hr-overview-data';
 import { AttendanceToday, DecisionActivity, HiringPipeline } from './operations-panels';
 import { HeadcountCard, MetricStrip, OverviewBriefing } from './overview-hero';
@@ -68,6 +69,7 @@ export function HrDashboard() {
 
       <div className="cl-overview-main">
         <div>
+          <PlansWaiting plans={overview.plans} />
           <DecisionQueue items={queue} />
           {overview.plans.status === 'failed' ? (
             <p className="cl-metric-note">Workforce plans could not be loaded, so that item is not shown.</p>

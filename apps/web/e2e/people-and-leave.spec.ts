@@ -25,22 +25,31 @@ test.describe('People directory (HR)', () => {
     await page.goto('/app/people');
     await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
     const status = page.getByRole('status').filter({ hasText: /^Showing/ });
-    await expect(status).toHaveText('Showing 16 of 16 people');
+    // Other tests invite people into this shared database, so the total is read, not assumed.
+    await expect(status).toHaveText(/^Showing (\d+) of \1 people$/);
+    const total = Number(/of (\d+) people/.exec(await status.innerText())![1]);
+    expect(total).toBeGreaterThanOrEqual(16);
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'People' })).toHaveAttribute(
       'aria-current',
       'page',
     );
 
     await page.getByRole('searchbox', { name: 'Filter people' }).fill('olivia');
-    await expect(status).toHaveText('Showing 1 of 16 people');
+    await expect(status).toHaveText(`Showing 1 of ${total} people`);
     await expect(page.getByRole('rowheader', { name: /Olivia Carter/ })).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Filter people' }).fill('zzzz-nobody');
     await expect(page.getByText('No one matches')).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Filter people' }).fill('');
-    await page.getByLabel('Department').selectOption('Engineering');
-    await expect(status).toHaveText('Showing 7 of 16 people');
+    await page
+      .getByRole('search', { name: 'Filter the directory' })
+      .getByLabel('Department')
+      .selectOption('Engineering');
+    await expect(status).toHaveText(new RegExp(`^Showing (\\d+) of ${total} people$`));
+    const engineering = Number(/Showing (\d+)/.exec(await status.innerText())![1]);
+    expect(engineering).toBeGreaterThanOrEqual(7);
+    expect(engineering).toBeLessThan(total);
   });
 
   test('shows an Employee only their own record, because the API scopes the list', async ({ page }) => {
@@ -61,10 +70,11 @@ test.describe('Leave (Employee)', () => {
     const [entitled, used, pending, left] = (await annual.getByRole('cell').allInnerTexts()).map(Number);
     expect(left).toBe(entitled! - used! - pending!);
     await expect(page.getByRole('row', { name: /Family event|Pending/ }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Request leave' })).toHaveAttribute(
-      'href',
-      '/#workspace/employee/leave',
-    );
+    // Requesting leave happens on this page now; the form opens from the button.
+    const open = page.getByRole('button', { name: 'Request leave' });
+    await expect(open).toHaveAttribute('aria-expanded', 'false');
+    await open.click();
+    await expect(page.getByRole('form', { name: 'Request leave' })).toBeVisible();
   });
 });
 

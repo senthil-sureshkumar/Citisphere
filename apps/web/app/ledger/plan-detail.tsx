@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiRequestError, apiGet } from '../api';
 import { DecisionThread } from './decision-thread';
+import { PlanActions } from './plan-actions';
 import { deriveThreadStages, type PlanSummary, type PlanTrace } from './decision-thread-model';
 import { ErrorPanel, LoadingPanel } from './states';
 
@@ -60,9 +61,6 @@ export function PlanDetail({ planId }: { planId: string }) {
             {plan.department?.name ?? 'Organization'} · Owner {owner}
           </p>
         </div>
-        <Link className="cl-button is-secondary" href="/#workspace/hr/planning">
-          Manage in classic Planning
-        </Link>
       </header>
       <dl className="cl-plan-facts">
         <div>
@@ -86,6 +84,7 @@ export function PlanDetail({ planId }: { planId: string }) {
           </dd>
         </div>
       </dl>
+      <PlanActions planId={plan.id} status={plan.status} onChanged={load} />
       <div className="cl-section">
         <DecisionThread stages={deriveThreadStages(plan, trace)} />
       </div>

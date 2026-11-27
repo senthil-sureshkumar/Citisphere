@@ -160,6 +160,21 @@ Before the fix, 9 of 19 tests in `test/engagement-anonymity.e2e.ts` failed; the 
 | Durable email outbox                 | Unit with a mocked database; **no real-SMTP or worker test**      |
 | Audit-log generation                 | E2E for plan actions; other domains by unit test or static review |
 
+## Slice 1 (2026-11-25): what was and was not run
+
+| Check                                                                                         | Result                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm format:check`                                                                           | Passed                                                                                                                                                                                                                                        |
+| `pnpm lint` (`eslint . --max-warnings=0`, apps/web)                                           | Passed                                                                                                                                                                                                                                        |
+| `pnpm typecheck` (api, contracts, worker, web)                                                | Passed                                                                                                                                                                                                                                        |
+| `pnpm test` (API unit)                                                                        | Passed: 33 suites, 245 tests                                                                                                                                                                                                                  |
+| `pnpm build`                                                                                  | pass on the project machine (`next build`, api, worker)                                                                                                                                                                                       |
+| `pnpm audit --prod`                                                                           | **Failed: 1 high.** `effect` <=3.22.0 (ReDoS, GHSA-7589-6fvf-x4pw) via `@prisma/client > prisma > @prisma/config`. Not introduced by this slice: no dependency was changed. Needs an upgrade or override, which was not made without approval |
+| `pnpm test:e2e` (API, three times, disposable Postgres 16 in Docker)                          | Passed all three runs: 6 suites, 114 tests each (about 36 to 43 s)                                                                                                                                                                            |
+| Browser Playwright (`pnpm --filter @citisphere/web test:e2e`, Chrome, disposable Postgres 16) | **140 of 140 passed** on the clean full run. (An earlier run had 2 test-side failures, fixed: my new spec matched two `role=alert` elements, and the existing palette spec asserted the old colours.)                                         |
+| Real browser, by eye, at 390/700/1024/1440 as maya@ and elena@                                | **Not verified.** Automated axe runs at 1440, 820 and 390 passed for HR, Executive and Employee pages; sidebar spec passed at 700, 1024 and 1440                                                                                              |
+| Contrast of every mapped text pair (WCAG formula, script)                                     | Passed; lowest is success text on its fill at 4.59:1                                                                                                                                                                                          |
+
 ## Not verified
 
 - The web interface in a browser, including the decision trace panel, session-expiry redirect, and the upgraded Next.js at runtime. It was type-checked and built only.
@@ -168,3 +183,19 @@ Before the fix, 9 of 19 tests in `test/engagement-anonymity.e2e.ts` failed; the 
 - The new CI job, which has not run on GitHub.
 - Docker image builds, hosted deployment, backup and restore, and load.
 - Accessibility with assistive technology.
+
+## Slice 1 follow-up and write actions (2026-11-26)
+
+Run in a Linux copy of the repository with a real PostgreSQL (embedded, port 5433). The browser suite could not run there (no browser can be downloaded), so it is still to be run on the project machine.
+
+| Check                                                                   | Result                                                                                                                    |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install` (updated lockfile)                                       | pass; lockfile copied back to the repository                                                                              |
+| `pnpm audit --prod`                                                     | pass: no known vulnerabilities (`effect` override)                                                                        |
+| `pnpm format:check`                                                     | pass                                                                                                                      |
+| `pnpm lint`                                                             | pass, zero warnings                                                                                                       |
+| `pnpm typecheck` (api, worker, web, contracts)                          | pass                                                                                                                      |
+| `pnpm test` (API unit)                                                  | 245 of 245                                                                                                                |
+| `pnpm test:e2e` (API, real PostgreSQL)                                  | 114 of 114                                                                                                                |
+| `pnpm build`                                                            | pass on the project machine (`next build`, api, worker)                                                                   |
+| Browser e2e on the project machine (real Chrome, disposable PostgreSQL) | 171 of 171: `write-flows.spec.ts` (new, axe on every new form at 1440 and 390), `people-and-leave` and `hr-slice` updated |

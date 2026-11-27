@@ -1,6 +1,13 @@
 'use client';
 
-import { classicViewHref } from './nav';
+import { apiFileUrl } from '../api';
+import { ContactForm } from './contact-form';
+import { DocumentUploadForm } from './document-upload-form';
+import { EnrollButton } from './enroll-button';
+import { AttendanceActions } from './attendance-actions';
+import { GoalForm } from './goal-form';
+import { GoalProgress } from './goal-progress';
+import { ServiceRequestForm } from './service-request-form';
 import {
   clock,
   DataTable,
@@ -17,15 +24,11 @@ import {
 
 /**
  * The employee's own pages. Every request here returns only the signed-in person's records; the API enforces that.
- * These pages read; changes (editing a profile, checking in, raising a request) still happen in the classic views.
  */
-const classic = (view: string, label: string) => (
-  <a className="cl-button is-secondary" href={classicViewHref('Employee', view)}>
-    {label}
-  </a>
-);
 
 type Profile = {
+  id: string;
+  addressLine?: string | null;
   employeeNumber: string;
   firstName: string;
   lastName: string;
@@ -50,12 +53,7 @@ export function ProfileView() {
     <Resource state={profile} name="Your profile">
       {(me) => (
         <>
-          <Section
-            first
-            id="employment-title"
-            title="Employment"
-            action={classic('My Profile', 'Edit in classic profile')}
-          >
+          <Section first id="employment-title" title="Employment">
             <Facts
               items={[
                 ['Name', `${me.firstName} ${me.lastName}`],
@@ -81,6 +79,9 @@ export function ProfileView() {
                 ['Emergency phone', me.emergencyContactPhone],
               ]}
             />
+          </Section>
+          <Section id="edit-contact-title" title="Edit contact details">
+            <ContactForm details={me} onSaved={profile.reload} />
           </Section>
         </>
       )}
@@ -108,9 +109,11 @@ export function AttendanceView() {
   const records = useApi<AttendanceRecord[]>('/attendance');
   return (
     <>
-      <Section first id="today-title" title="Today" action={classic('Attendance', 'Check in or out in classic')}>
+      <Section first id="today-title" title="Today">
         {today.error ? (
           <p role="alert">Today’s attendance could not be loaded.</p>
+        ) : !today.loaded ? (
+          <p role="status">Loading today’s attendance…</p>
         ) : today.data ? (
           <Facts
             items={[
@@ -124,6 +127,15 @@ export function AttendanceView() {
             <strong>No record today.</strong> You have not checked in yet.
           </p>
         )}
+        {today.loaded && !today.error ? (
+          <AttendanceActions
+            phase={!today.data ? 'not-started' : today.data.checkOutAt ? 'done' : 'in-progress'}
+            onChanged={() => {
+              today.reload();
+              records.reload();
+            }}
+          />
+        ) : null}
       </Section>
       <Section id="records-title" title="Recent days">
         <Resource state={records} name="Your attendance">
@@ -153,10 +165,13 @@ type Review = {
   managerSummary: string | null;
 };
 
-const goalColumns: Column<Goal>[] = [
+const goalColumns = (reload: () => void): Column<Goal>[] => [
   { header: 'Goal', rowHeader: true, cell: (row) => row.title },
   { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
-  { header: 'Progress', cell: (row) => `${row.progress}%` },
+  {
+    header: 'Progress',
+    cell: (row) => <GoalProgress id={row.id} title={row.title} progress={row.progress} onSaved={reload} />,
+  },
   { header: 'Target date', cell: (row) => shortDate(row.targetDate) },
 ];
 const reviewColumns: Column<Review>[] = [
@@ -172,19 +187,22 @@ export function GoalsView() {
   const reviews = useApi<Review[]>('/talent/reviews?scope=mine');
   return (
     <>
-      <Section first id="goals-title" title="Goals" action={classic('Goals & Performance', 'Update in classic')}>
+      <Section first id="goals-title" title="Goals">
         <Resource state={goals} name="Your goals">
           {(rows) => (
             <DataTable
               caption="Your goals"
               rows={rows}
-              columns={goalColumns}
+              columns={goalColumns(goals.reload)}
               rowKey={(row) => row.id}
               emptyTitle="No goals yet"
               emptyText="Goals you or your manager set appear here."
             />
           )}
         </Resource>
+      </Section>
+      <Section id="add-goal-title" title="Add a goal">
+        <GoalForm onCreated={goals.reload} />
       </Section>
       <Section id="reviews-title" title="Reviews">
         <Resource state={reviews} name="Your reviews">
@@ -211,12 +229,17 @@ type Course = {
   enrollments: Array<{ status: string; progress: number }>;
 };
 
-const courseColumns: Column<Course>[] = [
+const courseColumns = (reload: () => void): Column<Course>[] => [
   { header: 'Course', rowHeader: true, cell: (row) => row.title },
   { header: 'Length', cell: (row) => `${row.durationMinutes} minutes` },
   {
     header: 'Your status',
-    cell: (row) => (row.enrollments[0] ? <StatusBadge status={row.enrollments[0].status} /> : 'Not enrolled'),
+    cell: (row) =>
+      row.enrollments[0] ? (
+        <StatusBadge status={row.enrollments[0].status} />
+      ) : (
+        <EnrollButton courseId={row.id} title={row.title} onEnrolled={reload} />
+      ),
   },
   { header: 'Progress', cell: (row) => (row.enrollments[0] ? `${row.enrollments[0].progress}%` : 'Not started') },
 ];
@@ -224,18 +247,13 @@ const courseColumns: Column<Course>[] = [
 export function LearningView() {
   const courses = useApi<Course[]>('/talent/courses?scope=mine');
   return (
-    <Section
-      first
-      id="courses-title"
-      title="Courses"
-      action={classic('Analytics & Learning', 'Enrol or continue in classic')}
-    >
+    <Section first id="courses-title" title="Courses">
       <Resource state={courses} name="Your courses">
         {(rows) => (
           <DataTable
             caption="Courses available to you"
             rows={rows}
-            columns={courseColumns}
+            columns={courseColumns(courses.reload)}
             rowKey={(row) => row.id}
             emptyTitle="No courses"
             emptyText="Published courses appear here."
@@ -270,7 +288,16 @@ const payslipColumns: Column<Payslip>[] = [
   { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
 ];
 const documentColumns: Column<DocumentRow>[] = [
-  { header: 'Document', rowHeader: true, cell: (row) => row.title },
+  {
+    header: 'Document',
+    rowHeader: true,
+    cell: (row) => (
+      <a href={apiFileUrl(`/documents/${row.id}/content`)}>
+        {row.title}
+        <span className="cl-sr-only"> (download)</span>
+      </a>
+    ),
+  },
   { header: 'Category', cell: (row) => humanize(row.category) },
   { header: 'Added', cell: (row) => shortDate(row.createdAt) },
 ];
@@ -294,11 +321,7 @@ export function PayView() {
           )}
         </Resource>
       </Section>
-      <Section
-        id="documents-title"
-        title="Documents"
-        action={classic('Payroll & Documents', 'Upload or download in classic')}
-      >
+      <Section id="documents-title" title="Documents">
         <Resource state={documents} name="Your documents">
           {(rows) => (
             <DataTable
@@ -311,6 +334,9 @@ export function PayView() {
             />
           )}
         </Resource>
+      </Section>
+      <Section id="upload-title" title="Upload a document">
+        <DocumentUploadForm onUploaded={documents.reload} />
       </Section>
     </>
   );
@@ -345,12 +371,7 @@ export function RequestsView() {
   const notifications = useApi<Notification[]>('/notifications');
   return (
     <>
-      <Section
-        first
-        id="requests-title"
-        title="Your requests"
-        action={classic('Requests & Activity', 'Raise a request in classic')}
-      >
+      <Section first id="requests-title" title="Your requests">
         <Resource state={requests} name="Your requests">
           {(rows) => (
             <DataTable
@@ -363,6 +384,9 @@ export function RequestsView() {
             />
           )}
         </Resource>
+      </Section>
+      <Section id="raise-title" title="Raise a request">
+        <ServiceRequestForm onRaised={requests.reload} />
       </Section>
       <Section id="notifications-title" title="Notifications">
         <Resource state={notifications} name="Your notifications">

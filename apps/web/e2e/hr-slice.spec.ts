@@ -37,9 +37,30 @@ test.describe('HR overview and navigation', () => {
     await expect(page).toHaveURL(/#workspace\/hr\//i);
   });
 
+  /** Serves the real dashboard summary with the attendance counts replaced, so the test does not depend on other tests' check-ins. */
+  async function withAttendance(page: Page, counts: { attendanceRecordedToday: number; onLeaveToday: number }) {
+    await page.route('**/api/citisphere/dashboard', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { responsibility?: Record<string, unknown> };
+      if (body.responsibility) Object.assign(body.responsibility, counts);
+      await route.fulfill({ response, json: body });
+    });
+    await page.reload();
+  }
+
   test('reports "No records" for attendance when none exist, never 0%', async ({ page }) => {
+    await withAttendance(page, { attendanceRecordedToday: 0, onLeaveToday: 0 });
     await expect(page.getByTestId('attendance-empty')).toContainText('No records today');
     await expect(page.getByRole('region', { name: 'Attendance today' })).not.toContainText('0%');
+  });
+
+  test('shows the recorded figures, not the empty message, once someone has a record today', async ({ page }) => {
+    await withAttendance(page, { attendanceRecordedToday: 3, onLeaveToday: 1 });
+    const region = page.getByRole('region', { name: 'Attendance today' });
+    await expect(region.getByText('Recorded')).toBeVisible();
+    await expect(region.locator('dd').nth(0)).toHaveText('3');
+    await expect(region.locator('dd').nth(1)).toHaveText('1');
+    await expect(page.getByTestId('attendance-empty')).toHaveCount(0);
   });
 
   test('shows the real headcount and a real queue', async ({ page }) => {
