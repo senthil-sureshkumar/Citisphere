@@ -1,0 +1,185 @@
+/* Workspace shell: the logo, the light sidebar and the inline retry chip.
+   Colours follow the project palette (Graphite & Indigo): surface #ffffff, inset #f1f5f9, border #e2e8f0,
+   text #111827, muted #5f6877, primary #4f46e5 (hover #4338ca, tint #eef2ff). */
+
+/* The official logo in place of the drawn mark. */
+.brand .brand-mark,
+.workspace-logo .brand-mark,
+.site-nav .brand-mark {
+  border: 0;
+  border-radius: 0;
+  background: url('/citisphere-logo.png') center / contain no-repeat;
+  box-shadow: none;
+  overflow: visible;
+}
+aside.workspace-nav .workspace-logo .brand-mark {
+  width: 44px;
+  height: 46px;
+}
+aside.workspace-nav .workspace-logo .brand b {
+  font-size: 1.3rem;
+}
+.brand .brand-mark::before,
+.brand .brand-mark::after,
+.workspace-logo .brand-mark::before,
+.workspace-logo .brand-mark::after,
+.site-nav .brand-mark::before,
+.site-nav .brand-mark::after {
+  content: none;
+}
+
+/* Light sidebar. The older sidebar rules sit in the citisphere-layout-overrides layer and use !important.
+   Important declarations in an earlier layer win, so this layer is declared before that one (first line of
+   globals.css). */
+@layer cl-sidebar {
+  aside.workspace-nav {
+    background: #ffffff !important;
+    border-color: #e2e8f0 !important;
+    color: #111827 !important;
+  }
+  aside.workspace-nav .brand,
+  aside.workspace-nav .brand b,
+  aside.workspace-nav .brand b > span,
+  aside.workspace-nav .workspace-logo > button {
+    color: #111827 !important;
+  }
+  aside.workspace-nav .role-identity {
+    background: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+    box-shadow: none !important;
+  }
+  aside.workspace-nav .role-identity small,
+  aside.workspace-nav .role-identity em,
+  aside.workspace-nav .workspace-switcher > small,
+  aside.workspace-nav .nav-kicker,
+  aside.workspace-nav .workspace-user small {
+    color: #5f6877 !important;
+  }
+  aside.workspace-nav .role-identity b,
+  aside.workspace-nav .workspace-user b {
+    color: #111827 !important;
+  }
+  aside.workspace-nav .role-identity > span,
+  aside.workspace-nav .workspace-user > span {
+    background: #eef2ff !important;
+    color: #4338ca !important;
+  }
+  aside.workspace-nav .workspace-switcher > div {
+    background: #f1f5f9 !important;
+    border-color: #e2e8f0 !important;
+  }
+  aside.workspace-nav .workspace-switcher button,
+  aside.workspace-nav .role-nav button,
+  aside.workspace-nav .workspace-user > button {
+    color: #111827 !important;
+  }
+  aside.workspace-nav .workspace-switcher button:hover,
+  aside.workspace-nav .role-nav button:hover,
+  aside.workspace-nav .workspace-user > button:hover {
+    background: #f1f5f9 !important;
+    color: #111827 !important;
+  }
+  aside.workspace-nav .workspace-switcher button.active,
+  aside.workspace-nav .role-nav button.active {
+    background: #eef2ff !important;
+    color: #4f46e5 !important;
+    box-shadow: none !important;
+  }
+  aside.workspace-nav .role-nav button > span {
+    color: #5f6877 !important;
+    background: transparent !important;
+  }
+  aside.workspace-nav .role-nav button.active span,
+  aside.workspace-nav .workspace-switcher button.active span {
+    color: #4f46e5 !important;
+  }
+  aside.workspace-nav .nav-count {
+    background: #b91c1c !important;
+    color: #ffffff !important;
+  }
+  aside.workspace-nav .workspace-user {
+    border-color: #e2e8f0 !important;
+  }
+  aside.workspace-nav :focus-visible {
+    outline-color: #4f46e5 !important;
+  }
+}
+
+/* Inline retry: shown beside a part of the shell that could not load. */
+.cl-retry-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cl-retry-chip:hover {
+  background: #b91c1c;
+  color: #ffffff;
+}
+
+/* Surfaces, spacing and the rail. One calm system for every page: solid white cards on the pale grey background with
+   a thin border, a 12px radius and a barely-there shadow, and a flat full-height sidebar instead of a floating one.
+   Same layer as the sidebar rules above, so these win over the older !important rules in later layers. */
+@layer cl-sidebar {
+  .app-panel,
+  .page-surface {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+  }
+  .page-surface {
+    padding: 28px !important;
+    min-height: 0 !important;
+  }
+  .app-panel {
+    padding: 20px !important;
+  }
+  .page-title {
+    margin-bottom: 24px !important;
+    padding-bottom: 20px !important;
+  }
+
+  @media (min-width: 821px) {
+    .workspace-shell {
+      padding: 0 !important;
+      gap: 0 !important;
+      background: #f8fafc !important;
+      grid-template-columns: 264px minmax(0, 1fr) !important;
+    }
+    aside.workspace-nav {
+      top: 0 !important;
+      height: 100vh !important;
+      padding: 20px 14px !important;
+      border-style: solid !important;
+      border-width: 0 1px 0 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+    }
+    aside.workspace-nav .role-nav button {
+      min-height: 42px !important;
+      padding: 9px 12px !important;
+      border-radius: 8px !important;
+      font-size: 14px !important;
+    }
+    aside.workspace-nav .nav-kicker {
+      margin: 18px 12px 8px !important;
+      font-size: 11px !important;
+      letter-spacing: 0.06em !important;
+    }
+    .workspace-main {
+      width: 100%;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 28px 36px 56px !important;
+    }
+  }
+}

@@ -114,9 +114,19 @@ export class PeopleService {
     });
   }
 
+  /**
+   * The directory is HR's. Executives work from aggregates, so like an Employee they see only their own record here
+   * (PRODUCT_ACCESS_MATRIX: People, no access to directory administration).
+   */
+  private directoryScope(auth: AuthContext) {
+    return hasOrganizationHrAccess(auth)
+      ? employeeScopeWhere(auth)
+      : { organizationId: auth.organizationId, id: auth.employeeId };
+  }
+
   list(auth: AuthContext) {
     return this.prisma.employee.findMany({
-      where: employeeScopeWhere(auth),
+      where: this.directoryScope(auth),
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
       select: {
         id: true,
@@ -137,7 +147,7 @@ export class PeopleService {
 
   async detail(auth: AuthContext, id: string) {
     const employee = await this.prisma.employee.findFirst({
-      where: { AND: [employeeScopeWhere(auth), { id }] },
+      where: { AND: [this.directoryScope(auth), { id }] },
       include: {
         organization: { select: { id: true, name: true } },
         department: true,

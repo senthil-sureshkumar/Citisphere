@@ -59,8 +59,8 @@
 }
 .talent-primary {
   border-color: transparent;
-  background: linear-gradient(135deg, #e9ecfd, var(--blue));
-  box-shadow: 0 9px 22px rgba(18, 21, 28, 0.2);
+  background: linear-gradient(135deg, #eef2ff, var(--blue));
+  box-shadow: 0 9px 22px rgba(17, 24, 39, 0.2);
   color: #fff;
 }
 .talent-primary:hover,
@@ -70,10 +70,10 @@
 .talent-feedback {
   min-height: 44px;
   padding: 11px 14px;
-  border: 1px solid rgba(63, 81, 217, 0.2);
+  border: 1px solid rgba(79, 70, 229, 0.2);
   border-radius: 13px;
-  background: #edeff3;
-  color: #5a6272;
+  background: #f1f5f9;
+  color: #5f6877;
   font-size: 11px;
   font-weight: 700;
   display: flex;
@@ -81,9 +81,9 @@
   gap: 8px;
 }
 .talent-feedback.error {
-  border-color: rgba(63, 81, 217, 0.24);
-  background: #e9ecfd;
-  color: #3f51d9;
+  border-color: rgba(79, 70, 229, 0.24);
+  background: #eef2ff;
+  color: #4f46e5;
 }
 .talent-empty {
   min-height: 150px;
@@ -125,18 +125,18 @@
   width: 39px;
   height: 39px;
   border-radius: 11px;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--blue);
   display: grid;
   place-items: center;
 }
 .talent-metrics .tone-1 {
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--green);
 }
 .talent-metrics .tone-2,
 .talent-metrics .tone-3 {
-  background: #e9ecfd;
+  background: #eef2ff;
   color: var(--orange);
 }
 .talent-metrics small {
@@ -162,7 +162,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: linear-gradient(135deg, #fff, #f6f7f9);
+  background: linear-gradient(135deg, #fff, #f8fafc);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 4px;
@@ -243,7 +243,7 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--blue);
   font-size: 8px;
   font-weight: 850;
@@ -289,8 +289,8 @@
   font-weight: 750;
 }
 .hire-action {
-  border-color: rgba(63, 81, 217, 0.2);
-  background: #edeff3;
+  border-color: rgba(79, 70, 229, 0.2);
+  background: #f1f5f9;
   color: var(--green);
   display: flex;
   align-items: center;
@@ -310,7 +310,7 @@
   z-index: 60;
   inset: 0;
   padding: 30px;
-  background: rgba(18, 21, 28, 0.28);
+  background: rgba(17, 24, 39, 0.28);
   backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
@@ -322,7 +322,7 @@
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 23px;
   background: #fff;
-  box-shadow: 0 28px 80px rgba(18, 21, 28, 0.22);
+  box-shadow: 0 28px 80px rgba(17, 24, 39, 0.22);
   overflow: auto;
 }
 .talent-modal form > header {
@@ -335,7 +335,7 @@
   width: 43px;
   height: 43px;
   border-radius: 12px;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--green);
   display: grid;
   place-items: center;
@@ -369,7 +369,7 @@
   margin: 18px 0;
   padding: 12px;
   border-radius: 13px;
-  background: linear-gradient(110deg, #f6f7f9, #edeff3);
+  background: linear-gradient(110deg, #f8fafc, #f1f5f9);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -429,7 +429,7 @@
 .talent-form-grid select:focus,
 .talent-form-grid textarea:focus {
   border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(18, 21, 28, 0.09);
+  box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.09);
 }
 .talent-modal form > footer {
   margin-top: 18px;
@@ -459,8 +459,8 @@
   cursor: pointer;
 }
 .lifecycle-tabs button.active {
-  border-color: rgba(18, 21, 28, 0.2);
-  background: #f6f7f9;
+  border-color: rgba(17, 24, 39, 0.2);
+  background: #f8fafc;
   color: var(--blue);
 }
 .lifecycle-tabs span {
@@ -483,7 +483,7 @@
   border: 1px solid var(--line);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 10px 28px rgba(18, 21, 28, 0.04);
+  box-shadow: 0 10px 28px rgba(17, 24, 39, 0.04);
 }
 .lifecycle-plan-grid article > header {
   display: grid;
@@ -495,7 +495,7 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--blue);
   display: grid;
   place-items: center;
@@ -525,7 +525,7 @@
   height: 5px;
   margin: 14px 0;
   border-radius: 99px;
-  background: #edeff3;
+  background: #f1f5f9;
   overflow: hidden;
 }
 .progress-track i {
@@ -560,7 +560,7 @@
 }
 .lifecycle-plan-grid article > section button > span.complete {
   border-color: transparent;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--green);
 }
 .lifecycle-plan-grid article > section button > div {
@@ -587,7 +587,7 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #e9ecfd;
+  background: #eef2ff;
   color: var(--orange);
   font-size: 13px;
   font-weight: 850;
@@ -597,14 +597,14 @@
 .template-grid article > header > em {
   padding: 6px 8px;
   border-radius: 8px;
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--muted);
   font-size: 7px;
   font-style: normal;
   font-weight: 850;
 }
 .template-grid article > header > em.active {
-  background: #edeff3;
+  background: #f1f5f9;
   color: var(--green);
 }
 .template-grid article > section {
@@ -615,7 +615,7 @@
 }
 .template-grid article > section > div {
   padding: 6px 2px;
-  border-bottom: 1px solid rgba(18, 21, 28, 0.07);
+  border-bottom: 1px solid rgba(17, 24, 39, 0.07);
   display: grid;
   grid-template-columns: 34px 1fr;
   gap: 8px;

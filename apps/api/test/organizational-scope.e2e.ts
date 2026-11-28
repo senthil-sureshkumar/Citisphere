@@ -1241,11 +1241,12 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     ).toBe(true);
   });
 
-  it('limits Executive + ORGANIZATION to its tenant while allowing its whole organization', async () => {
+  it('limits Executive + ORGANIZATION to its tenant; the employee directory stays with HR', async () => {
     const cookie = await login(organizationExecutive);
     const list = await request(server).get(`/api/v1/people?organizationId=${org2Id}`).set('Cookie', cookie).expect(200);
-    expect(list.body.some((entry: { id: string }) => entry.id === departmentBEmployeeId)).toBe(true);
-    expect(list.body.some((entry: { id: string }) => entry.id === foreignEmployeeId)).toBe(false);
+    // PRODUCT_ACCESS_MATRIX: an Executive has no access to directory administration, only to aggregates.
+    expect(list.body.map((entry: { id: string }) => entry.id)).toEqual([organizationExecutive.employeeId]);
+    await request(server).get(`/api/v1/people/${departmentBEmployeeId}`).set('Cookie', cookie).expect(404);
     await request(server).get(`/api/v1/people/${foreignEmployeeId}`).set('Cookie', cookie).expect(404);
     const departments = await request(server).get('/api/v1/organization/departments').set('Cookie', cookie).expect(200);
     expect(departments.body.map((entry: { id: string }) => entry.id).sort()).toEqual(

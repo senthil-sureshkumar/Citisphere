@@ -21,7 +21,7 @@ describe('PeopleService authorization', () => {
     );
   });
 
-  it('limits department executives to their assigned department in the database query', async () => {
+  it('limits department executives to their own record, because the directory belongs to HR', async () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const service = new PeopleService({ employee: { findFirst } } as never);
     const departmentExecutive = {
@@ -32,7 +32,7 @@ describe('PeopleService authorization', () => {
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          AND: [{ organizationId: 'org-a', departmentId: 'department-a' }, { id: 'department-b-employee' }],
+          AND: [{ organizationId: 'org-a', id: 'employee-a' }, { id: 'department-b-employee' }],
         },
       }),
     );

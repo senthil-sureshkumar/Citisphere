@@ -1,0 +1,345 @@
+import { ValidationPipe, VersioningType, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { hash } from 'argon2';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { PrismaClient } from '../src/generated/prisma/client';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { createE2eDatabase, type E2eDatabase } from './e2e-database';
+
+type Status = 'ACTIVE' | 'LEAVE_OF_ABSENCE' | 'PREBOARDING' | 'OFFBOARDED';
+type Roles = { role: 'HR' | 'EXECUTIVE'; scope: 'ORGANIZATION' }[];
+
+/** HR and Executive actions must reach the right Employee login, and only that one. */
+describe('role linkage inside one company (API + PostgreSQL)', () => {
+  const password = 'Consistency-E2E-Password-2026!';
+  let database: E2eDatabase;
+  let prisma: PrismaClient;
+  let app: INestApplication;
+  let server: Parameters<typeof request>[0];
+
+  beforeAll(async () => {
+    process.env.NODE_ENV = 'test';
+    process.env.SESSION_COOKIE_NAME = 'citisphere_consistency_session';
+    process.env.ENGAGEMENT_ANONYMITY_SECRET = 'e2e-only-engagement-secret-at-least-32-characters';
+    database = await createE2eDatabase();
+    process.env.DATABASE_URL = database.connectionString;
+    prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: database.connectionString }, { schema: database.schema }),
+    });
+    await prisma.$connect();
+
+    await company('alpha-co', 'Alpha Co', [
+      ['hr@alpha.test', 'ACTIVE', [{ role: 'HR', scope: 'ORGANIZATION' }]],
+      ['hr2@alpha.test', 'ACTIVE', [{ role: 'HR', scope: 'ORGANIZATION' }]],
+      ['ceo@alpha.test', 'ACTIVE', [{ role: 'EXECUTIVE', scope: 'ORGANIZATION' }]],
+      ['olivia@alpha.test', 'ACTIVE', []],
+      ['noah@alpha.test', 'ACTIVE', []],
+    ]);
+    await company('beta-co', 'Beta Co', [
+      ['hr@beta.test', 'ACTIVE', [{ role: 'HR', scope: 'ORGANIZATION' }]],
+      ['employee@beta.test', 'ACTIVE', []],
+    ]);
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(prisma)
+      .compile();
+    app = moduleRef.createNestApplication({ bodyParser: false });
+    app.use(express.json({ limit: '1mb' }));
+    app.use(cookieParser());
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await app.init();
+    server = app.getHttpServer() as Parameters<typeof request>[0];
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await prisma?.$disconnect();
+    await database?.dispose();
+  });
+
+  async function departmentOf(organizationId: string) {
+    return (await prisma.department.findFirstOrThrow({ where: { organizationId } })).id;
+  }
+
+  async function company(slug: string, name: string, people: [string, Status, Roles][]) {
+    const organization = await prisma.organization.create({ data: { name, slug } });
+    const organizationId = organization.id;
+    const department = await prisma.department.create({ data: { organizationId, code: 'ENG', name: 'Engineering' } });
+    for (const [email, status, roles] of people) {
+      const joinedAt = new Date(status === 'PREBOARDING' ? Date.now() + 90 * 86_400_000 : '2025-01-01T00:00:00.000Z');
+      const user = await prisma.user.create({
+        data: {
+          organizationId,
+          email,
+          passwordHash: await hash(password),
+          status: status === 'OFFBOARDED' ? 'SUSPENDED' : 'ACTIVE',
+          employee: {
+            create: {
+              organizationId,
+              employeeNumber: email,
+              firstName: 'Test',
+              lastName: email,
+              workEmail: email,
+              jobTitle: 'Tester',
+              departmentId: department.id,
+              joinedAt,
+              status,
+            },
+          },
+          assignments: {
+            create: [
+              { organizationId, role: 'EMPLOYEE', scope: 'SELF' },
+              ...roles.map((entry) => ({ organizationId, ...entry })),
+            ],
+          },
+        },
+        include: { employee: true },
+      });
+      const employeeId = user.employee!.id;
+      const fact = (
+        eventType: 'EMPLOYMENT_START' | 'EMPLOYMENT_END',
+        effectiveAt: string,
+        factStatus: Status,
+        active: boolean,
+      ) =>
+        prisma.employeeWorkforceFact.create({
+          data: {
+            organizationId,
+            employeeId,
+            eventType,
+            status: factStatus,
+            active,
+            departmentId: department.id,
+            effectiveAt: new Date(effectiveAt),
+            source: 'E2E',
+            sourceKey: `e2e:${eventType}:${email}`,
+          },
+        });
+      if (status === 'PREBOARDING') continue; // not yet part of the workforce, so no workforce fact exists
+      await fact('EMPLOYMENT_START', '2025-01-01T00:00:00.000Z', status === 'OFFBOARDED' ? 'ACTIVE' : status, true);
+      if (status === 'OFFBOARDED') await fact('EMPLOYMENT_END', '2025-06-01T00:00:00.000Z', 'OFFBOARDED', false);
+    }
+    return organizationId;
+  }
+
+  const cookies = new Map<string, string>();
+  async function cookieFor(slug: string, email: string) {
+    const key = `${slug}:${email}`;
+    const cached = cookies.get(key);
+    if (cached) return cached;
+    const response = await request(server)
+      .post('/api/v1/auth/login')
+      .send({ organizationSlug: slug, email, password })
+      .expect(201);
+    const cookie = (response.headers['set-cookie'] as unknown as string[])[0]!.split(';')[0]!;
+    cookies.set(key, cookie);
+    return cookie;
+  }
+
+  const api = (method: 'get' | 'post' | 'patch', path: string, cookie: string) =>
+    request(server)[method](`/api/v1${path}`).set('Cookie', cookie);
+  const alpha = (email: string) => cookieFor('alpha-co', `${email}@alpha.test`);
+  const idOf = async (email: string) =>
+    (await prisma.employee.findFirstOrThrow({ where: { workEmail: `${email}@alpha.test` } })).id;
+  const in30 = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const titles = (rows: { title?: string }[]) => rows.map((row) => row.title);
+
+  it('shows a goal HR assigns in the employee login, and nowhere else', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const created = await api('post', '/talent/goals', hr)
+      .send({ employeeId: await idOf('olivia'), title: 'Ship the Q1 report', description: 'Own it', targetDate: in30 })
+      .expect(201);
+    expect(
+      (await api('get', '/talent/goals?scope=mine', olivia).expect(200)).body.map((g: { id: string }) => g.id),
+    ).toContain(created.body.id);
+    expect((await api('get', '/talent/goals', olivia).expect(200)).body.map((g: { id: string }) => g.id)).toContain(
+      created.body.id,
+    );
+    expect(titles((await api('get', '/talent/goals?scope=mine', noah).expect(200)).body)).not.toContain(
+      'Ship the Q1 report',
+    );
+    expect(titles((await api('get', '/talent/goals', noah).expect(200)).body)).not.toContain('Ship the Q1 report');
+    expect(titles((await api('get', '/talent/goals', hr).expect(200)).body)).toContain('Ship the Q1 report');
+    // The employee records progress and HR sees it.
+    await api('patch', `/talent/goals/${created.body.id}`, olivia).send({ progress: 40 }).expect(200);
+    const seenByHr = (await api('get', '/talent/goals', hr).expect(200)).body.find(
+      (g: { id: string }) => g.id === created.body.id,
+    );
+    expect(seenByHr.progress).toBe(40);
+  });
+
+  it('shows a goal an employee sets for themselves to HR, and lets nobody else change it', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const mine = await api('post', '/talent/goals/mine', olivia)
+      .send({
+        title: 'Learn the payroll flow',
+        description: 'Self set',
+        successCriteria: 'Pass the quiz',
+        targetDate: in30,
+      })
+      .expect(201);
+    expect(titles((await api('get', '/talent/goals', hr).expect(200)).body)).toContain('Learn the payroll flow');
+    await api('patch', `/talent/goals/${mine.body.id}`, noah)
+      .send({ progress: 99 })
+      .expect((r) => expect([403, 404]).toContain(r.status));
+  });
+
+  it('keeps goal assignment to HR', async () => {
+    const olivia = await alpha('olivia');
+    const ceo = await alpha('ceo');
+    const body = { employeeId: await idOf('noah'), title: 'Not allowed', description: 'x', targetDate: in30 };
+    await api('post', '/talent/goals', olivia).send(body).expect(403);
+    await api('post', '/talent/goals', ceo).send(body).expect(403);
+  });
+
+  it('shows a review HR starts in the employee login only', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const review = await api('post', '/talent/reviews', hr)
+      .send({ employeeId: await idOf('olivia'), cycleName: '2026 annual', dueDate: in30 })
+      .expect(201);
+    const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+    expect(ids((await api('get', '/talent/reviews?scope=mine', olivia).expect(200)).body)).toContain(review.body.id);
+    expect(ids((await api('get', '/talent/reviews', noah).expect(200)).body)).not.toContain(review.body.id);
+    await api('post', '/talent/reviews', olivia)
+      .send({ employeeId: await idOf('noah'), cycleName: 'x', dueDate: in30 })
+      .expect(403);
+  });
+
+  it('shows published courses to employees, hides drafts, and shows HR enrolments in the employee login', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const published = await api('post', '/talent/courses', hr)
+      .send({ title: 'Data handling', description: 'Basics', durationMinutes: 30 })
+      .expect(201);
+    await api('post', '/talent/courses', hr)
+      .send({ title: 'Secret draft', description: 'Hidden', durationMinutes: 30, status: 'DRAFT' })
+      .expect(201);
+    expect(titles((await api('get', '/talent/courses', olivia).expect(200)).body)).toContain('Data handling');
+    expect(titles((await api('get', '/talent/courses', olivia).expect(200)).body)).not.toContain('Secret draft');
+    await api('post', '/talent/enrollments', hr)
+      .send({ courseId: published.body.id, employeeId: await idOf('olivia') })
+      .expect(201);
+    const seen = (await api('get', '/talent/courses?scope=mine', olivia).expect(200)).body.find(
+      (c: { id: string }) => c.id === published.body.id,
+    );
+    expect(seen.enrollments).toHaveLength(1);
+    const notSeen = (await api('get', '/talent/courses?scope=mine', noah).expect(200)).body.find(
+      (c: { id: string }) => c.id === published.body.id,
+    );
+    expect(notSeen.enrollments).toHaveLength(0);
+    await api('post', '/talent/enrollments', olivia)
+      .send({ courseId: published.body.id, employeeId: await idOf('noah') })
+      .expect(403);
+  });
+
+  it('carries a leave request from the employee to HR and the decision back to the employee', async () => {
+    const hr = await alpha('hr');
+    const hr2 = await alpha('hr2');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const ceo = await alpha('ceo');
+    const policy = await api('post', '/leave/policies', hr)
+      .send({ code: 'ANNUAL', name: 'Annual leave', annualDays: 20 })
+      .expect(201);
+    const start = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 15 * 86_400_000).toISOString().slice(0, 10);
+    const created = await api('post', '/leave/requests', olivia)
+      .send({ policyId: policy.body.id, startDate: start, endDate: end, reason: 'Family event' })
+      .expect(201);
+    const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+    expect(ids((await api('get', '/leave/requests', hr).expect(200)).body)).toContain(created.body.id);
+    expect(ids((await api('get', '/leave/requests', noah).expect(200)).body)).not.toContain(created.body.id);
+    // Only HR decides; an employee cannot decide their own or anyone else's.
+    await api('patch', `/leave/requests/${created.body.id}/decision`, olivia)
+      .send({ decision: 'APPROVED', note: '' })
+      .expect(403);
+    await api('patch', `/leave/requests/${created.body.id}/decision`, noah)
+      .send({ decision: 'APPROVED', note: '' })
+      .expect(403);
+    await api('patch', `/leave/requests/${created.body.id}/decision`, ceo)
+      .send({ decision: 'APPROVED', note: '' })
+      .expect(403);
+    await api('patch', `/leave/requests/${created.body.id}/decision`, hr)
+      .send({ decision: 'APPROVED', note: 'Enjoy' })
+      .expect(200);
+    const mine = (await api('get', '/leave/requests?scope=mine', olivia).expect(200)).body.find(
+      (r: { id: string }) => r.id === created.body.id,
+    );
+    expect(mine.status).toBe('APPROVED');
+    // HR cannot decide their own request; another HR colleague can.
+    const own = await api('post', '/leave/requests', hr)
+      .send({ policyId: policy.body.id, startDate: start, endDate: end, reason: 'HR own' })
+      .expect(201);
+    await api('patch', `/leave/requests/${own.body.id}/decision`, hr)
+      .send({ decision: 'APPROVED', note: '' })
+      .expect(403);
+    await api('patch', `/leave/requests/${own.body.id}/decision`, hr2)
+      .send({ decision: 'APPROVED', note: '' })
+      .expect(200);
+  });
+
+  it('carries a service request from the employee to HR and the answer back', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    const created = await api('post', '/service-requests', olivia)
+      .send({ category: 'Payroll', subject: 'Payslip query', description: 'Please check my allowance' })
+      .expect(201);
+    const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+    expect(ids((await api('get', '/service-requests', hr).expect(200)).body)).toContain(created.body.id);
+    expect(ids((await api('get', '/service-requests', noah).expect(200)).body)).not.toContain(created.body.id);
+    await api('patch', `/service-requests/${created.body.id}`, noah)
+      .send({ status: 'RESOLVED' })
+      .expect((r) => expect([403, 404]).toContain(r.status));
+    await api('patch', `/service-requests/${created.body.id}`, hr)
+      .send({ status: 'RESOLVED', resolutionNote: 'Fixed' })
+      .expect(200);
+    const mine = (await api('get', '/service-requests?scope=mine', olivia).expect(200)).body.find(
+      (r: { id: string }) => r.id === created.body.id,
+    );
+    expect(mine.status).toBe('RESOLVED');
+    expect(mine.resolutionNote).toBe('Fixed');
+  });
+
+  it('keeps the employee directory with HR: an Executive and an Employee see only their own record', async () => {
+    const hr = await alpha('hr');
+    const ceo = await alpha('ceo');
+    const olivia = await alpha('olivia');
+    const noahId = await idOf('noah');
+    expect((await api('get', '/people', hr).expect(200)).body.length).toBe(5);
+    for (const cookie of [ceo, olivia]) {
+      const rows = (await api('get', '/people', cookie).expect(200)).body as { workEmail: string }[];
+      expect(rows).toHaveLength(1);
+      await api('get', `/people/${noahId}`, cookie).expect(404);
+    }
+    expect((await api('get', '/people', ceo).expect(200)).body[0].workEmail).toBe('ceo@alpha.test');
+    // An Executive still sees aggregate workforce numbers.
+    await api('get', '/insights/summary', ceo).expect(200);
+  });
+
+  it('never lets another company see or change any of it', async () => {
+    const betaHr = await cookieFor('beta-co', 'hr@beta.test');
+    const betaEmployee = await cookieFor('beta-co', 'employee@beta.test');
+    for (const path of ['/talent/goals', '/talent/reviews', '/leave/requests', '/service-requests']) {
+      expect((await api('get', path, betaHr).expect(200)).body).toEqual([]);
+      expect((await api('get', path, betaEmployee).expect(200)).body).toEqual([]);
+    }
+    await api('post', '/talent/goals', betaHr)
+      .send({ employeeId: await idOf('olivia'), title: 'Cross tenant', description: 'x', targetDate: in30 })
+      .expect(404);
+  });
+});

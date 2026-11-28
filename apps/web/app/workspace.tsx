@@ -1311,7 +1311,7 @@ export default function AccessibleWorkspace({
     () => (role === 'Executive' ? executivePersonas[initialPersona] || executivePersonas.CEO : roleProfiles[role]),
     [role, initialPersona],
   );
-  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#3F51D9' });
+  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#4f46e5' });
   const [liveIdentity, setLiveIdentity] = useState<{ firstName: string; lastName: string; jobTitle: string } | null>(
     null,
   );

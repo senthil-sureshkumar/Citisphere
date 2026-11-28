@@ -35,7 +35,6 @@ import {
   restoreSession,
   storeSession,
 } from './api';
-import { takeReturnTo } from './ledger/return-to';
 import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
 import { PasswordResetFlow } from './password-reset-flow';
 import { tenantColor } from './brand-color';
@@ -1368,14 +1367,6 @@ export default function Home() {
     };
   }, []);
   function enterWorkspace(nextRole: string, nextPersona: string, nextSession: ApiSession) {
-    // Redesigned pages live under /app. A deep link the user was sent away from, or the HR landing page while the
-    // redesign is switched on, takes over here; everything else still opens the classic workspace.
-    const destination =
-      takeReturnTo() ?? (nextRole === 'HR' && process.env.NEXT_PUBLIC_UI_V2 === 'true' ? '/app' : null);
-    if (destination) {
-      window.location.assign(destination);
-      return;
-    }
     const defaultView = nextRole === 'Employee' ? 'Home' : nextRole === 'HR' ? 'HR Overview' : 'Executive Overview';
     const personaPath = nextRole === 'Executive' ? `/${encodeURIComponent(nextPersona)}` : '';
     window.history.pushState(

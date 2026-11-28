@@ -3,8 +3,7 @@ import { expect, test } from '@playwright/test';
 import { accounts, signInAs } from './support/accounts';
 
 /**
- * Automated WCAG 2.2 AA checks on the classic workspace and public page, which share the Navy, Cream and Coral palette
- * with the redesigned pages. Automated rules find a subset of problems; keyboard and screen reader review still apply.
+ * Automated WCAG 2.2 AA checks on the workspace and public page. Automated rules find a subset of problems; keyboard and screen reader review still apply.
  */
 const wcagTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

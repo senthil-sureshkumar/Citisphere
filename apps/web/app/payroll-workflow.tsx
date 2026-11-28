@@ -55,7 +55,11 @@ export function PayrollPage({ role }: { role: RoleName }) {
     try {
       if (role === 'Employee') setPayslips(await apiGet<Payslip[]>('/payroll/me'));
       else {
-        const [r, p] = await Promise.all([apiGet<PayrollRun[]>('/payroll/runs'), apiGet<Person[]>('/people')]);
+        // Only HR prepares runs and needs the directory; an Executive approves from the run totals.
+        const [r, p] = await Promise.all([
+          apiGet<PayrollRun[]>('/payroll/runs'),
+          role === 'HR' ? apiGet<Person[]>('/people') : Promise.resolve([] as Person[]),
+        ]);
         setRuns(r);
         setPeople(p);
       }

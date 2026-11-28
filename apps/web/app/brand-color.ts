@@ -1,6 +1,6 @@
 /** Organisations created before the Graphite & Indigo palette default to this green in the database. */
 const LEGACY_DEFAULT = '#568e68';
-export const PRODUCT_PRIMARY = '#3f51d9';
+export const PRODUCT_PRIMARY = '#4f46e5';
 
 /**
  * The accent colour to draw for an organisation. A company that picked its own colour keeps it; one still on the old

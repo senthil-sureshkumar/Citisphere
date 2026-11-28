@@ -4,10 +4,7 @@ import './globals.css';
 import './enterprise-polish.css';
 import './ux-cleanup.css';
 import './product-system.css';
-import './cl-tokens.css';
-import './calm-ledger.css';
-import './cl-overview.css';
-import './cl-decisions.css';
+import './workspace-shell.css';
 import { ThemedFormValidation } from './pearl-controls';
 
 // Variable names are kept from the earlier fonts so no stylesheet changes: --font-manrope and --font-plex now hold

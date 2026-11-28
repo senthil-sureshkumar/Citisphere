@@ -1,12 +1,12 @@
 :root {
-  --product-accent: #2f5d8a;
-  --product-accent-strong: #2f5d8a;
-  --product-accent-soft: #edeff3;
+  --product-accent: #3730a3;
+  --product-accent-strong: #3730a3;
+  --product-accent-soft: #f1f5f9;
   --product-surface: #ffffff;
-  --product-canvas: #f6f7f9;
-  --product-border: #dde1e8;
+  --product-canvas: #f8fafc;
+  --product-border: #e2e8f0;
   --product-radius: 11px;
-  --product-shadow: 0 8px 24px rgba(18, 21, 28, 0.06);
+  --product-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
 }
 
 html {
@@ -21,7 +21,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button) {
 
 .site-nav :is(button, .button, .ghost-button):focus-visible,
 main:not(.workspace-shell) :is(button, .button, .ghost-button):focus-visible {
-  outline: 3px solid rgba(18, 21, 28, 0.22);
+  outline: 3px solid rgba(17, 24, 39, 0.22);
   outline-offset: 2px;
 }
 
@@ -93,15 +93,15 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .accessible-workspace :is(input, select, textarea):disabled {
   cursor: not-allowed;
-  color: #5a6272;
-  background: #edeff3;
+  color: #5f6877;
+  background: #f1f5f9;
   opacity: 1;
 }
 
 .accessible-workspace :is(input, select, textarea, button):focus-visible,
 .site-nav :is(a, button):focus-visible,
 .public-pricing :is(button, a):focus-visible {
-  outline: 3px solid rgba(18, 21, 28, 0.22);
+  outline: 3px solid rgba(17, 24, 39, 0.22);
   outline-offset: 2px;
 }
 
@@ -168,7 +168,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav:hover {
-    scrollbar-color: rgba(63, 81, 217, 0.34) transparent;
+    scrollbar-color: rgba(79, 70, 229, 0.34) transparent;
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav::-webkit-scrollbar {
@@ -181,7 +181,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav:hover::-webkit-scrollbar-thumb {
-    background: rgba(63, 81, 217, 0.34);
+    background: rgba(79, 70, 229, 0.34);
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav nav {
@@ -218,7 +218,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  color: #5a6272;
+  color: #5f6877;
   background: transparent;
   font-size: 12px;
   font-weight: 750;
@@ -264,13 +264,13 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .leave-balance-grid :is(small, em) {
-  color: #5a6272;
+  color: #5f6877;
   font-size: 11px;
   font-style: normal;
 }
 
 .leave-balance-grid b {
-  color: #2f5d8a;
+  color: #3730a3;
   font-size: 16px;
 }
 
@@ -286,14 +286,14 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .leave-center .live-request-list footer .danger-action {
-  border-color: #dde1e8;
-  color: #b3261e;
+  border-color: #e2e8f0;
+  color: #b91c1c;
   background: #ffffff;
 }
 
 .leave-center .live-request-list footer .danger-action:hover {
   border-color: #c8ced9;
-  background: #e9ecfd;
+  background: #eef2ff;
 }
 
 .accessible-workspace .notification-filters button {
@@ -312,8 +312,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .workspace-tab-list > button:hover {
-  color: #2f5d8a;
-  background: #edeff3;
+  color: #3730a3;
+  background: #f1f5f9;
 }
 
 .workspace-tab-list > button.active {
@@ -349,7 +349,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .demand-summary small {
-  color: #5a6272;
+  color: #5f6877;
 }
 
 .recruitment-demand-list {
@@ -385,7 +385,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .recruitment-demand-list :is(small, time) {
-  color: #5a6272;
+  color: #5f6877;
   font-size: 11px;
 }
 
@@ -438,7 +438,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .demand-opening-form > header p:last-child {
   margin-top: 6px;
-  color: #5a6272;
+  color: #5f6877;
 }
 
 .demand-context {
@@ -456,7 +456,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .demand-context dt {
-  color: #5a6272;
+  color: #5f6877;
   font-size: 11px;
   font-weight: 750;
 }
@@ -504,8 +504,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .demand-form-grid input[readonly] {
-  color: #5a6272;
-  background: #f6f7f9;
+  color: #5f6877;
+  background: #f8fafc;
 }
 
 .demand-opening-form > footer {
@@ -514,7 +514,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .public-pricing {
-  background: #f6f7f9;
+  background: #f8fafc;
 }
 
 .public-pricing .billing-toggle {
@@ -623,16 +623,16 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   --ui-canvas: var(--product-canvas);
   --ui-border: var(--product-border);
   --ui-border-strong: #c8ced9;
-  --ui-text: #12151c;
-  --ui-muted: #5a6272;
-  --ui-success: #1e7a46;
-  --ui-success-soft: #e3f1e8;
-  --ui-warning: #8a5a00;
-  --ui-warning-soft: #fbefd3;
-  --ui-danger: #b3261e;
-  --ui-danger-soft: #fbe4e1;
-  --ui-info: #2f5d8a;
-  --ui-info-soft: #e3edf6;
+  --ui-text: #111827;
+  --ui-muted: #5f6877;
+  --ui-success: #15803d;
+  --ui-success-soft: #dcfce7;
+  --ui-warning: #b45309;
+  --ui-warning-soft: #fef3c7;
+  --ui-danger: #b91c1c;
+  --ui-danger-soft: #fee2e2;
+  --ui-info: #3730a3;
+  --ui-info-soft: #e0e7ff;
   --ui-radius: var(--product-radius);
   --ui-shadow: var(--product-shadow);
 }
@@ -667,7 +667,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-page-header h2,
 .ui-section-header h3 {
   margin: 0;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   letter-spacing: -0.025em;
 }
 
@@ -683,7 +683,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-section-header p {
   max-width: 760px;
   margin: 5px 0 0;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -702,7 +702,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 7px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 11px;
 }
 
@@ -810,9 +810,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-button-danger {
-  border-color: color-mix(in srgb, var(--ui-danger, #b3261e) 28%, transparent);
-  color: var(--ui-danger, #b3261e);
-  background: var(--ui-danger-soft, #e9ecfd);
+  border-color: color-mix(in srgb, var(--ui-danger, #b91c1c) 28%, transparent);
+  color: var(--ui-danger, #b91c1c);
+  background: var(--ui-danger-soft, #eef2ff);
 }
 
 .ui-button-icon {
@@ -820,7 +820,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   min-width: 38px;
   padding: 0;
   border-color: var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   background: #fff;
 }
 
@@ -880,12 +880,12 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-stat-card small,
 .ui-stat-card p {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
 .ui-stat-card strong {
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   font-size: 21px;
 }
 
@@ -894,18 +894,18 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-stat-card.is-success .ui-stat-icon {
-  color: var(--ui-success, #12151c);
-  background: var(--ui-success-soft, #edeff3);
+  color: var(--ui-success, #111827);
+  background: var(--ui-success-soft, #f1f5f9);
 }
 
 .ui-stat-card.is-warning .ui-stat-icon {
-  color: var(--ui-warning, #8a5a00);
-  background: var(--ui-warning-soft, #e9ecfd);
+  color: var(--ui-warning, #b45309);
+  background: var(--ui-warning-soft, #eef2ff);
 }
 
 .ui-stat-card.is-info .ui-stat-icon {
-  color: var(--ui-info, #2f5d8a);
-  background: var(--ui-info-soft, #edeff3);
+  color: var(--ui-info, #3730a3);
+  background: var(--ui-info-soft, #f1f5f9);
 }
 
 .ui-status-badge {
@@ -931,33 +931,33 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-status-badge.is-success {
-  border-color: #dde1e8;
-  color: var(--ui-success, #12151c);
-  background: var(--ui-success-soft, #edeff3);
+  border-color: #e2e8f0;
+  color: var(--ui-success, #111827);
+  background: var(--ui-success-soft, #f1f5f9);
 }
 
 .ui-status-badge.is-warning {
-  border-color: #dde1e8;
-  color: var(--ui-warning, #8a5a00);
-  background: var(--ui-warning-soft, #e9ecfd);
+  border-color: #e2e8f0;
+  color: var(--ui-warning, #b45309);
+  background: var(--ui-warning-soft, #eef2ff);
 }
 
 .ui-status-badge.is-danger {
-  border-color: #dde1e8;
-  color: var(--ui-danger, #b3261e);
-  background: var(--ui-danger-soft, #e9ecfd);
+  border-color: #e2e8f0;
+  color: var(--ui-danger, #b91c1c);
+  background: var(--ui-danger-soft, #eef2ff);
 }
 
 .ui-status-badge.is-info {
-  border-color: #dde1e8;
-  color: var(--ui-info, #2f5d8a);
-  background: var(--ui-info-soft, #edeff3);
+  border-color: #e2e8f0;
+  color: var(--ui-info, #3730a3);
+  background: var(--ui-info-soft, #f1f5f9);
 }
 
 .ui-status-badge.is-neutral {
   border-color: var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5a6272);
-  background: #f6f7f9;
+  color: var(--ui-muted, #5f6877);
+  background: #f8fafc;
 }
 
 .ui-status-pair {
@@ -970,9 +970,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-state {
   min-height: 132px;
   padding: 20px;
-  border: 1px dashed var(--ui-border-strong, #dde1e8);
+  border: 1px dashed var(--ui-border-strong, #e2e8f0);
   border-radius: var(--ui-radius, 11px);
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   background: #ffffff;
   text-align: center;
   display: flex;
@@ -995,7 +995,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state b {
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   font-size: 13px;
 }
 
@@ -1006,9 +1006,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state.is-error {
-  border-color: #dde1e8;
-  color: var(--ui-danger, #b3261e);
-  background: var(--ui-danger-soft, #e9ecfd);
+  border-color: #e2e8f0;
+  color: var(--ui-danger, #b91c1c);
+  background: var(--ui-danger-soft, #eef2ff);
 }
 
 .ui-feedback {
@@ -1017,25 +1017,25 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   gap: 9px;
   margin-bottom: 14px;
   padding: 11px 13px;
-  border: 1px solid #dde1e8;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  color: var(--ui-info, #2f5d8a);
-  background: var(--ui-info-soft, #edeff3);
+  color: var(--ui-info, #3730a3);
+  background: var(--ui-info-soft, #f1f5f9);
   font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
 }
 
 .ui-feedback.is-success {
-  border-color: #dde1e8;
-  color: var(--ui-success, #12151c);
-  background: var(--ui-success-soft, #edeff3);
+  border-color: #e2e8f0;
+  color: var(--ui-success, #111827);
+  background: var(--ui-success-soft, #f1f5f9);
 }
 
 .ui-feedback.is-error {
-  border-color: #dde1e8;
-  color: var(--ui-danger, #b3261e);
-  background: var(--ui-danger-soft, #e9ecfd);
+  border-color: #e2e8f0;
+  color: var(--ui-danger, #b91c1c);
+  background: var(--ui-danger-soft, #eef2ff);
 }
 
 .ui-tabs {
@@ -1055,7 +1055,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   background: transparent;
   font: inherit;
   font-size: 11px;
@@ -1085,25 +1085,25 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   display: grid;
   gap: 5px;
   min-width: 0;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   font-size: 11px;
   font-weight: 750;
 }
 
 .ui-form-field > span > em {
-  color: var(--ui-danger, #b3261e);
+  color: var(--ui-danger, #b91c1c);
   font-style: normal;
 }
 
 .ui-form-field > small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
   font-weight: 550;
   line-height: 1.45;
 }
 
 .ui-form-field.has-error > small {
-  color: var(--ui-danger, #b3261e);
+  color: var(--ui-danger, #b91c1c);
 }
 
 .ui-input,
@@ -1116,7 +1116,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 8px 11px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 10px;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   background: #fff;
   font: inherit;
   font-size: 12px;
@@ -1135,7 +1135,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 8px 10px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 10px;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   background: #fff;
   font: inherit;
   font-size: 12px;
@@ -1195,8 +1195,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-input:disabled,
 .ui-select:disabled,
 .ui-textarea:disabled {
-  color: #5a6272;
-  background: #edeff3;
+  color: #5f6877;
+  background: #f1f5f9;
 }
 
 .ui-form-grid {
@@ -1219,7 +1219,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   z-index: 1;
   top: 50%;
   left: 12px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -1260,7 +1260,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-filter-result {
   flex: 0 0 auto;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
@@ -1288,8 +1288,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-data-table th {
-  color: var(--ui-muted, #5a6272);
-  background: #f6f7f9;
+  color: var(--ui-muted, #5f6877);
+  background: #f8fafc;
   font-size: 9px;
   font-weight: 850;
   letter-spacing: 0.05em;
@@ -1379,7 +1379,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-overlay-panel > header p {
   margin-top: 5px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 11px;
 }
 
@@ -1435,7 +1435,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-timeline :is(p, time) {
   margin: 4px 0 0;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
@@ -1494,7 +1494,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-profile-summary p,
 .ui-profile-summary small {
   margin-top: 3px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
@@ -1556,7 +1556,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: #edeff3;
+  background: #f1f5f9;
 }
 
 .ui-progress > i > span {
@@ -1570,7 +1570,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-progress > small {
   display: block;
   margin-top: 6px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
@@ -1606,7 +1606,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-action-panel p {
   margin-top: 4px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
 }
 
@@ -1628,7 +1628,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   margin-top: 13px;
   padding-top: 11px;
   border-top: 1px solid var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1643,7 +1643,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 12px;
   overflow: hidden;
   border-radius: 7px;
-  background: linear-gradient(90deg, #edeff3 25%, #ffffff 50%, #edeff3 75%);
+  background: linear-gradient(90deg, #f1f5f9 25%, #ffffff 50%, #f1f5f9 75%);
   background-size: 200% 100%;
   animation: ui-skeleton 1.4s ease infinite;
 }
@@ -1894,7 +1894,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .employee-request-title small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.68rem;
   font-weight: 650;
 }
@@ -1908,7 +1908,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 15px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .employee-leave-disclosure .employee-leave-form,
@@ -1977,7 +1977,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .settings-read-summary dt {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.055em;
@@ -1986,7 +1986,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .settings-read-summary dd {
   margin-top: 4px;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   font-size: 0.8rem;
   font-weight: 700;
   overflow-wrap: break-word;
@@ -2059,7 +2059,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .explainable-register .explainable-card.is-resolved {
   opacity: 0.72;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .explainable-register .explainable-card.is-resolved .explainable-evidence-disclosure:not([open]) {
@@ -2067,7 +2067,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .explainable-detected {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.65rem;
 }
 
@@ -2225,8 +2225,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   --ui-brand-border: var(--product-accent);
   --ui-surface: var(--product-surface);
   --ui-surface-subtle: var(--product-canvas);
-  --ui-text: #12151c;
-  --ui-muted: #5a6272;
+  --ui-text: #111827;
+  --ui-muted: #5f6877;
   display: grid;
   gap: 24px;
 }
@@ -2617,10 +2617,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   gap: 8px;
   margin: 0 0 14px;
   padding: 11px 14px;
-  border: 1px solid #dde1e8;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-  background: #f6f7f9;
-  color: #5a6272;
+  background: #f8fafc;
+  color: #5f6877;
   font-size: 12px;
   font-weight: 700;
 }
@@ -2634,16 +2634,16 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .employee-notifications-page,
 .personal-activity-page,
 .employee-engagement-page {
-  --ui-brand: var(--tenant-color, #2f5d8a);
-  --ui-brand-strong: #2f5d8a;
-  --ui-brand-soft: #edeff3;
-  --ui-brand-border: #dde1e8;
+  --ui-brand: var(--tenant-color, #3730a3);
+  --ui-brand-strong: #3730a3;
+  --ui-brand-soft: #f1f5f9;
+  --ui-brand-border: #e2e8f0;
   --ui-surface: #fff;
   --ui-surface-subtle: #ffffff;
-  --ui-border: #dde1e8;
-  --ui-border-soft: #dde1e8;
-  --ui-text: #12151c;
-  --ui-muted: #5a6272;
+  --ui-border: #e2e8f0;
+  --ui-border-soft: #e2e8f0;
+  --ui-text: #111827;
+  --ui-muted: #5f6877;
 }
 
 .employee-growth-stats,
@@ -2810,7 +2810,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   min-height: 8px;
   justify-self: center;
   border-radius: 8px 8px 3px 3px;
-  background: linear-gradient(180deg, var(--ui-brand), #2f5d8a);
+  background: linear-gradient(180deg, var(--ui-brand), #3730a3);
 }
 
 .employee-bar-chart b,
@@ -2989,8 +2989,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   align-items: center;
   padding: 12px;
   border-radius: 10px;
-  background: #edeff3;
-  color: #1e7a46;
+  background: #f1f5f9;
+  color: #15803d;
   font-weight: 700;
 }
 .employee-pulse-list footer {
@@ -3066,9 +3066,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .people-detail-facts > div {
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--ui-border, #dde1e8);
+  border: 1px solid var(--ui-border, #e2e8f0);
   border-radius: 11px;
-  background: var(--ui-soft, #f6f7f9);
+  background: var(--ui-soft, #f8fafc);
 }
 
 .people-detail-facts dt,
@@ -3077,7 +3077,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .people-detail-facts dt {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3086,7 +3086,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .people-detail-facts dd {
   margin-top: 4px;
-  color: var(--ui-text, #1e7a46);
+  color: var(--ui-text, #15803d);
   font-weight: 650;
 }
 
@@ -3103,7 +3103,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .role-attention-copy small {
   overflow: hidden;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3112,7 +3112,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .hr-employee-records {
   margin: 16px 0 20px;
   padding: 16px;
-  border: 1px solid var(--ui-border, #dde1e8);
+  border: 1px solid var(--ui-border, #e2e8f0);
   border-radius: 12px;
   background: #fff;
 }
@@ -3129,10 +3129,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .hr-recent-activity .ui-section-header > button {
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--ui-border, #dde1e8);
+  border: 1px solid var(--ui-border, #e2e8f0);
   border-radius: 10px;
   background: #fff;
-  color: var(--tenant-color, #1e7a46);
+  color: var(--tenant-color, #15803d);
   font-weight: 700;
 }
 
@@ -3147,7 +3147,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .hr-audit-page .ui-data-table td small {
   margin-top: 3px;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
 }
 
 @media (max-width: 760px) {
@@ -3168,10 +3168,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 /* Executive department comparison */
 .executive-departments-page {
-  --ui-brand: var(--tenant-color, #2f5d8a);
-  --ui-brand-soft: #edeff3;
-  --ui-border: #dde1e8;
-  --ui-muted: #5a6272;
+  --ui-brand: var(--tenant-color, #3730a3);
+  --ui-brand-soft: #f1f5f9;
+  --ui-border: #e2e8f0;
+  --ui-muted: #5f6877;
 }
 
 .executive-department-summary,
@@ -3230,7 +3230,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: #edeff3;
+  background: #f1f5f9;
 }
 
 .executive-department-list i span {
@@ -3270,7 +3270,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .executive-context-list p {
   margin: 0;
-  color: #12151c;
+  color: #111827;
 }
 
 @media (max-width: 720px) {
@@ -3460,7 +3460,7 @@ body
   margin: 0;
   padding: 14px;
   border: 1px solid var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
   box-shadow: none;
 }
 
@@ -3615,7 +3615,7 @@ body
   gap: 8px 12px;
   padding: 10px;
   border-radius: 10px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .explainable-card-meta small {
@@ -3959,17 +3959,17 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: var(--ui-brand-soft, #edeff3);
+  background: var(--ui-brand-soft, #f1f5f9);
 }
 
 .role-attention-card button > svg {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
 }
 
 .role-attention-card .ui-status-badge {
-  border: 1px solid var(--ui-border, #dde1e8);
+  border: 1px solid var(--ui-border, #e2e8f0);
   border-radius: 8px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .role-attention-card .ui-status-badge i {
@@ -4070,7 +4070,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   min-height: 286px;
   padding: 10px;
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .talent-pipeline > section > header {
@@ -4236,7 +4236,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 11px;
   padding: 12px;
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .plan-recruitment-link > span {
@@ -4263,7 +4263,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 .demand-context > div {
   min-width: 0;
   padding: 11px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .demand-context :is(dt, dd) {
@@ -4462,7 +4462,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .attendance-calendar-grid .attendance-calendar-mobile-status {
   display: block;
-  color: var(--ui-brand-strong, #2f5d8a);
+  color: var(--ui-brand-strong, #3730a3);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.2;
@@ -4771,7 +4771,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   min-width: 0;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .scenario-create-disclosure > summary {
@@ -4780,7 +4780,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 10px;
   min-height: 48px;
   padding: 10px 14px;
-  color: var(--ui-text, #12151c);
+  color: var(--ui-text, #111827);
   cursor: pointer;
   list-style: none;
 }
@@ -4806,7 +4806,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .scenario-create-disclosure > summary small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.7rem;
 }
 
@@ -4825,14 +4825,14 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .scenario-version-disclosure .scenario-version-form {
   padding: 14px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .scenario-create-form {
   gap: 11px 12px;
   padding: 14px;
   border-color: var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .scenario-create-form label {
@@ -4878,7 +4878,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .plan-governance-summary > div > small,
 .demand-context dt {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.66rem;
   font-weight: 750;
   letter-spacing: 0.04em;
@@ -4890,7 +4890,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.7rem;
   font-weight: 750;
   letter-spacing: 0.03em;
@@ -4907,22 +4907,22 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .planning-metric.is-positive {
-  border-color: color-mix(in srgb, #8a5a00 38%, var(--ui-border, var(--product-border)));
-  background: color-mix(in srgb, #fbefd3 64%, var(--ui-surface, #fff));
+  border-color: color-mix(in srgb, #b45309 38%, var(--ui-border, var(--product-border)));
+  background: color-mix(in srgb, #fef3c7 64%, var(--ui-surface, #fff));
 }
 
 .planning-metric.is-negative {
-  border-color: color-mix(in srgb, var(--ui-blue, #3f51d9) 32%, var(--ui-border, var(--product-border)));
-  background: color-mix(in srgb, #e9ecfd 62%, var(--ui-surface, #fff));
+  border-color: color-mix(in srgb, var(--ui-blue, #4f46e5) 32%, var(--ui-border, var(--product-border)));
+  background: color-mix(in srgb, #eef2ff 62%, var(--ui-surface, #fff));
 }
 
 .planning-metric.is-neutral {
   border-color: color-mix(in srgb, var(--ui-accent, var(--product-accent)) 32%, var(--ui-border));
-  background: color-mix(in srgb, #edeff3 62%, var(--ui-surface, #fff));
+  background: color-mix(in srgb, #f1f5f9 62%, var(--ui-surface, #fff));
 }
 
 .scenario-list > button.is-pending-decision {
-  border-color: color-mix(in srgb, #8a5a00 34%, var(--ui-border, var(--product-border)));
+  border-color: color-mix(in srgb, #b45309 34%, var(--ui-border, var(--product-border)));
 }
 
 .planning-permission-note {
@@ -4931,10 +4931,10 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 9px;
   min-width: min(100%, 330px);
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, #8a5a00 30%, var(--ui-border, var(--product-border)));
+  border: 1px solid color-mix(in srgb, #b45309 30%, var(--ui-border, var(--product-border)));
   border-radius: 10px;
-  background: #f6f7f9;
-  color: #8a5a00;
+  background: #f8fafc;
+  color: #b45309;
 }
 
 .planning-permission-note > span {
@@ -4944,7 +4944,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .planning-permission-note small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.7rem;
   font-weight: 500;
 }
@@ -4975,7 +4975,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .employee-leave-layout > section:last-child {
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .employee-leave-form {
@@ -5101,7 +5101,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   place-items: center;
   border-radius: 9px;
   color: var(--ui-accent, var(--product-accent));
-  background: var(--ui-accent-soft, #edeff3);
+  background: var(--ui-accent-soft, #f1f5f9);
 }
 
 .ui-disclosure > summary > span:last-child {
@@ -5121,13 +5121,13 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .ui-disclosure > summary small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.7rem;
 }
 
 .ui-disclosure[open] > summary {
   border-bottom: 1px solid var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .employee-profile-edit-disclosure .employee-profile-form,
@@ -5152,7 +5152,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   padding: 13px 15px;
   border: 1px solid color-mix(in srgb, var(--ui-accent, var(--product-accent)) 24%, var(--ui-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f6f7f9);
+  background: var(--ui-surface-soft, #f8fafc);
 }
 
 .workforce-top-condition > div {
@@ -5162,7 +5162,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .workforce-top-condition small {
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.66rem;
   font-weight: 750;
   letter-spacing: 0.055em;
@@ -5175,7 +5175,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .workforce-top-condition p {
   margin: 0;
-  color: var(--ui-muted, #5a6272);
+  color: var(--ui-muted, #5f6877);
   font-size: 0.76rem;
   overflow-wrap: break-word;
 }

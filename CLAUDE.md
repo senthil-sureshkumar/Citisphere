@@ -61,7 +61,7 @@ Without `TEST_DATABASE_URL`, E2E falls back to `DATABASE_URL` in `.env` (the loc
 
 ## Token rules (large files)
 
-Never open these whole; grep for the selector or symbol and read a range: `apps/web/app/globals.css` (15k lines), `enterprise-polish.css` (7.8k), `product-system.css` (5.3k), `workspace.tsx` (2k), `page.tsx` (1.4k). Do not read `tatus`, `PROJECT_REVIEW_2026-11-09.md` (36 KB) or `PROJECT_HANDOFF.md` (26 KB) unless the task needs them. Start from `docs/REPO_MAP.md`. Summarise long command output instead of pasting it.
+Never open these whole; grep for the selector or symbol and read a range: `apps/web/app/globals.css` (15k lines), `enterprise-polish.css` (7.8k), `product-system.css` (5.3k), `workspace.tsx` (2k), `page.tsx` (1.4k). Do not read `PROJECT_REVIEW_2026-11-09.md` (36 KB) or `PROJECT_HANDOFF.md` (26 KB) unless the task needs them. Start from `docs/REPO_MAP.md`. Summarise long command output instead of pasting it.
 
 ## Database and migrations
 
@@ -76,7 +76,7 @@ Never open these whole; grep for the selector or symbol and read a range: `apps/
 
 ## UI direction
 
-"Soft Editorial" layout in the **Graphite & Indigo** palette (locked 2026-11-25): `#F6F7F9` background, white surfaces, `#3F51D9` primary, `#12151C` sidebar, Inter with Space Grotesk headings. Tokens live only in `apps/web/app/cl-tokens.css`; token names date from earlier palettes (see its NAMING NOTE). Shared pieces are in `apps/web/app/ledger/ui.tsx` (Button, StatusChip, Card, Panel, EmptyState, Skeleton, CoverageBadge), `states.tsx` (ErrorPanel with Retry) and `lineage-info.tsx`. Design skills refine craft inside the tokens; ask before changing the palette. Use tokens, not hex, and add no new `!important`. State is always text plus icon, never colour alone. Motion is minimal and honours reduced-motion. Not yet applied: dark mode.
+Single workspace (the classic one, upgraded in place) in the **light Graphite & Indigo** palette (refined 2026-11-27): primary `#4F46E5` (hover `#4338CA`, tint `#EEF2FF`, text on tint `#3730A3`), ink `#111827`, muted `#5F6877` (darkened from `#6B7280` so it passes 4.5:1 on the tint and inset backgrounds), canvas `#F8FAFC`, white surfaces, border `#E2E8F0`, inset `#F1F5F9`; status pairs: success `#15803D/#DCFCE7`, warning `#B45309/#FEF3C7`, danger `#B91C1C/#FEE2E2`, info `#3730A3/#E0E7FF`. Indigo only on actions and the current location; amber, green and red only as status, always with an icon and text. Light sidebar, solid white cards, Inter with Space Grotesk headings. Shell styles are in `apps/web/app/workspace-shell.css`; the rest is in `globals.css`, `enterprise-polish.css`, `product-system.css`, `ux-cleanup.css` and `talent-lifecycle.css`. The separate `/app` interface was removed on 2026-11-27. Ask before changing the palette. Add no new `!important`. Not yet applied: dark mode.
 
 ## Hard restrictions
 

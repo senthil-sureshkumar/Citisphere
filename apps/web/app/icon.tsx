@@ -14,7 +14,7 @@ export default function Icon() {
         justifyContent: 'center',
         borderRadius: '16px',
         background: '#ffffff',
-        border: '1px solid #dde1e8',
+        border: '1px solid #e2e8f0',
       }}
     >
       <div
@@ -33,7 +33,7 @@ export default function Icon() {
             width: '22px',
             height: '22px',
             borderRadius: '50%',
-            background: '#3f51d9',
+            background: '#4f46e5',
             left: '2px',
             top: '3px',
           }}
@@ -44,7 +44,7 @@ export default function Icon() {
             width: '22px',
             height: '22px',
             borderRadius: '50%',
-            background: '#9aa6ff',
+            background: '#818cf8',
             right: '1px',
             top: '7px',
           }}
@@ -55,7 +55,7 @@ export default function Icon() {
             width: '22px',
             height: '22px',
             borderRadius: '50%',
-            background: '#12151c',
+            background: '#111827',
             left: '8px',
             bottom: '1px',
           }}

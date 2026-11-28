@@ -9,7 +9,7 @@ section[id] {
 .product-preview.product-story {
   grid-template-columns: 1fr;
   min-height: 430px;
-  background: #f6f7f9;
+  background: #f8fafc;
 }
 
 .product-story .preview-canvas {
@@ -31,7 +31,7 @@ section[id] {
 }
 
 .public-pricing {
-  background: #f6f7f9;
+  background: #f8fafc;
 }
 
 .public-pricing-card {
@@ -429,7 +429,7 @@ section[id] {
 .decision-trace-outcome th,
 .decision-trace-outcome td {
   padding: 6px 8px;
-  border: 1px solid var(--line, #dde1e8);
+  border: 1px solid var(--line, #e2e8f0);
   text-align: left;
 }
 .decision-trace-note {

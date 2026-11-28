@@ -26,6 +26,12 @@ export async function signIn(page: Page, email: string, password = SEED_PASSWORD
     .click();
 }
 
+const landing: Record<string, string> = {
+  [accounts.hr]: 'hr/hr-overview',
+  [accounts.organizationExecutive]: 'executive/CEO/executive-overview',
+  [accounts.employee]: 'employee/home',
+};
+
 const SESSION_KEY = 'citisphere-api-session';
 type SavedSignIn = { cookies: Cookie[]; session: string };
 
@@ -39,7 +45,7 @@ const savedSignIns = new Map<string, SavedSignIn>();
 const signedInPages = new WeakSet<Page>();
 
 /**
- * Opens the app signed in as the given account, on the new /app overview. A page can hold only one account: the
+ * Opens the app signed in as the given account, in the workspace. A page can hold only one account: the
  * saved session is re-applied on every navigation, so a second account needs its own context (`browser.newContext()`).
  */
 export async function signInAs(page: Page, email: string) {
@@ -61,7 +67,8 @@ export async function signInAs(page: Page, email: string) {
     }).toPass();
     savedSignIns.set(email, { cookies: await page.context().cookies(), session });
   }
-  await page.goto('/app');
-  // The shell renders once it has read the saved session; wait for it so tests start on a settled page.
-  await page.locator('#cl-main').waitFor();
+  // The workspace opens from the address hash, so go straight to the person's own overview.
+  await page.goto(`/#workspace/${landing[email] ?? 'employee/home'}`);
+  // The workspace renders once it has read the saved session; wait for its navigation so tests start on a settled page.
+  await page.locator('aside.workspace-nav').waitFor({ state: 'attached' });
 }

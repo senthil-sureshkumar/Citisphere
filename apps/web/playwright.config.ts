@@ -50,7 +50,6 @@ export default defineConfig({
         API_PROXY_TARGET: `http://127.0.0.1:${apiPort}/api/v1`,
         NEXT_PUBLIC_API_URL: '/api/citisphere',
         NEXT_PUBLIC_SITE_URL: webOrigin,
-        NEXT_PUBLIC_UI_V2: 'true',
       },
     },
   ],
