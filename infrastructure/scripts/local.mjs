@@ -1,5 +1,5 @@
 import { loadEnvFile } from 'node:process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -48,10 +48,18 @@ try {
   await pool.query('SELECT 1');
   const result = await pool.query(`SELECT to_regclass('public."Organization"') AS table_name`);
   if (!result.rows[0].table_name) throw new Error('Database tables are missing. Run pnpm db:deploy.');
+  const applied = await pool.query('SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL');
+  const done = new Set(applied.rows.map((row) => row.migration_name));
+  const pending = readdirSync(path.join(root, 'apps/api/prisma/migrations'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !done.has(entry.name))
+    .map((entry) => entry.name);
+  if (pending.length) throw new Error(`Database migrations are pending (${pending.join(', ')}). Run pnpm db:deploy.`);
   console.log('PASS PostgreSQL authentication and application schema');
 } catch (error) {
   console.error(
-    `Database check failed (${error.code ?? 'schema'}). Check apps/api/.env credentials and run pnpm db:deploy. No data was changed.`,
+    error.message?.includes('migrations are pending')
+      ? `${error.message} No data was changed.`
+      : `Database check failed (${error.code ?? 'schema'}). Check apps/api/.env credentials and run pnpm db:deploy. No data was changed.`,
   );
   process.exitCode = 1;
 } finally {

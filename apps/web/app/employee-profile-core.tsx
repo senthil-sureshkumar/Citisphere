@@ -83,17 +83,23 @@ export function EmployeeCoreProfilePage({
     setFailed(false);
     try {
       const employee = await apiGet<ProfilePerson>('/profile/me');
-      const [documentRows, securityStatus] = await Promise.all([
-        apiGet<ProfileDocument[]>('/documents'),
+      const [documentResult, securityResult] = await Promise.allSettled([
+        apiGet<ProfileDocument[]>('/documents?scope=mine'),
         apiAccountSecurityStatus(),
       ]);
       setPerson(employee);
-      setDocuments(
-        documentRows
-          .filter((document) => document.employeeId === employee.id || document.employee?.id === employee.id)
-          .slice(0, 4),
-      );
-      setSecurity(securityStatus);
+      if (documentResult.status === 'fulfilled') {
+        setDocuments(
+          documentResult.value
+            .filter((document) => document.employeeId === employee.id || document.employee?.id === employee.id)
+            .slice(0, 4),
+        );
+      } else {
+        setDocuments([]);
+        setMessage('Your profile loaded, but your documents could not be retrieved. Refresh to try again.');
+        setFeedbackTone('info');
+      }
+      if (securityResult.status === 'fulfilled') setSecurity(securityResult.value);
     } catch (error) {
       setFailed(true);
       setMessage(error instanceof Error ? error.message : 'Unable to load profile');
