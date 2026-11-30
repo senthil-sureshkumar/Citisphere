@@ -28,3 +28,11 @@ export class UpdatePayrollStatusDto {
   @IsIn(['DRAFT', 'VALIDATING', 'READY', 'APPROVED', 'PAID']) status!:
     'DRAFT' | 'VALIDATING' | 'READY' | 'APPROVED' | 'PAID';
 }
+
+export class EstimatePayrollDto {
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) basePay!: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) hra?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) specialAllowance?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) bonus?: number;
+  @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) lossOfPay?: number;
+}

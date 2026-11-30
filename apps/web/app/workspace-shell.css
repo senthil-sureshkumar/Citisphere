@@ -203,3 +203,36 @@ aside.workspace-nav .workspace-logo .brand b {
     }
   }
 }
+
+.payroll-preview {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 10px;
+  color: #3730a3;
+  font-size: 14px;
+}
+.payroll-preview small {
+  color: #5f6877;
+}
+
+.attendance-shift-note {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 14px;
+}
+.attendance-location-optin {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+  color: #5f6877;
+  font-size: 14px;
+}

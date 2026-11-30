@@ -6,6 +6,7 @@ import { apiGet, apiRequest } from './api';
 import type { Settings } from './admin-types';
 import { Feedback, Loading, PageHeading } from './admin-workflow-ui';
 import type { RoleName } from './workspace-role';
+import { WebhooksPanel } from './webhooks-panel';
 
 export function CompanySettingsPage({ role }: { role: RoleName }) {
   const canEdit = role === 'HR';
@@ -218,6 +219,7 @@ export function CompanySettingsPage({ role }: { role: RoleName }) {
           </footer>
         )}
       </form>
+      {canEdit && <WebhooksPanel />}
     </section>
   );
 }

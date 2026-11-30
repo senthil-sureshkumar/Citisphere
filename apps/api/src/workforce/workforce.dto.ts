@@ -8,6 +8,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNumber,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -69,6 +70,9 @@ export class UpdateLifecycleTaskDto {
 
 export class AttendanceNoteDto {
   @IsOptional() @IsString() @MaxLength(300) note?: string;
+  /** Optional and employee-initiated: both coordinates or neither. Stored rounded to about 100 m. */
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(-90) @Max(90) latitude?: number;
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(-180) @Max(180) longitude?: number;
 }
 
 export class AdjustAttendanceDto {

@@ -4,6 +4,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from 'argon2';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { verifyWebhook } from '../src/webhooks/webhook-signing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaClient } from '../src/generated/prisma/client';
@@ -23,6 +26,7 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
+    process.env.WEBHOOKS_ALLOW_LOCAL = 'true';
     process.env.SESSION_COOKIE_NAME = 'citisphere_consistency_session';
     process.env.ENGAGEMENT_ANONYMITY_SECRET = 'e2e-only-engagement-secret-at-least-32-characters';
     database = await createE2eDatabase();
@@ -143,7 +147,7 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
     return cookie;
   }
 
-  const api = (method: 'get' | 'post' | 'patch', path: string, cookie: string) =>
+  const api = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, cookie: string) =>
     request(server)[method](`/api/v1${path}`).set('Cookie', cookie);
   const alpha = (email: string) => cookieFor('alpha-co', `${email}@alpha.test`);
   const idOf = async (email: string) =>
@@ -255,8 +259,11 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
     const policy = await api('post', '/leave/policies', hr)
       .send({ code: 'ANNUAL', name: 'Annual leave', annualDays: 20 })
       .expect(201);
-    const start = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
-    const end = new Date(Date.now() + 15 * 86_400_000).toISOString().slice(0, 10);
+    // Leave counts working days, so ask for a Monday and the Tuesday after it, at least two weeks out.
+    const monday = new Date(Date.now() + 14 * 86_400_000);
+    while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() + 1);
+    const start = monday.toISOString().slice(0, 10);
+    const end = new Date(monday.getTime() + 86_400_000).toISOString().slice(0, 10);
     const created = await api('post', '/leave/requests', olivia)
       .send({ policyId: policy.body.id, startDate: start, endDate: end, reason: 'Family event' })
       .expect(201);
@@ -329,6 +336,122 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
     expect((await api('get', '/people', ceo).expect(200)).body[0].workEmail).toBe('ceo@alpha.test');
     // An Executive still sees aggregate workforce numbers.
     await api('get', '/insights/summary', ceo).expect(200);
+  });
+
+  it('lets HR define shifts and assign them, shows the shift to the employee, and keeps location optional', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    const noah = await alpha('noah');
+    await api('post', '/attendance/shifts', olivia).send({ name: 'Day', start: '09:00', end: '18:00' }).expect(403);
+    await api('post', '/attendance/shifts', hr).send({ name: 'Bad', start: '18:00', end: '09:00' }).expect(400);
+    const shift = (
+      await api('post', '/attendance/shifts', hr)
+        .send({ name: 'Day', start: '00:00', end: '23:59', graceMinutes: 0 })
+        .expect(201)
+    ).body;
+    await api('post', '/attendance/shifts', hr).send({ name: 'day', start: '09:00', end: '18:00' }).expect(409);
+    await api('put', '/attendance/shift-assignments', olivia)
+      .send({ shiftId: shift.id, employeeIds: [await idOf('olivia')] })
+      .expect(403);
+    await api('put', '/attendance/shift-assignments', hr)
+      .send({ shiftId: shift.id, employeeIds: [await idOf('olivia')] })
+      .expect(200);
+
+    expect((await api('get', '/attendance/my-shift', olivia).expect(200)).body.name).toBe('Day');
+    expect((await api('get', '/attendance/my-shift', noah).expect(200)).body).toEqual({});
+
+    await api('post', '/attendance/check-in', olivia).send({ latitude: 13.0827 }).expect(400);
+    await api('post', '/attendance/check-in', olivia).send({ latitude: 13.08268, longitude: 80.27071 }).expect(201);
+    const today = (await api('get', '/attendance/today', olivia).expect(200)).body;
+    expect(Number(today.checkInLatitude)).toBeCloseTo(13.083, 3);
+    expect(today.metrics).toMatchObject({ earlyLeaveMinutes: 0, overtimeMinutes: 0, workedMinutes: null });
+    await api('post', '/attendance/check-in', noah).send({}).expect(201);
+    expect((await api('get', '/attendance/today', noah).expect(200)).body.checkInLatitude).toBeNull();
+
+    expect((await api('get', '/attendance/shifts', hr).expect(200)).body[0].employeeCount).toBe(1);
+    await api('delete', `/attendance/shifts/${shift.id}`, hr).expect(200);
+    expect((await prisma.employee.findFirstOrThrow({ where: { workEmail: 'olivia@alpha.test' } })).shiftId).toBeNull();
+  });
+
+  it('lets only HR manage webhooks, refuses unsafe URLs, and signs what it sends', async () => {
+    const hr = await alpha('hr');
+    const olivia = await alpha('olivia');
+    await api('get', '/webhooks', olivia).expect(403);
+    await api('post', '/webhooks', olivia)
+      .send({ url: 'https://example.com/h', events: ['leave.approved'] })
+      .expect(403);
+
+    const received: { headers: Record<string, string | string[] | undefined>; body: string }[] = [];
+    const receiver = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      req.on('end', () => {
+        received.push({ headers: req.headers, body });
+        res.writeHead(204).end();
+      });
+    });
+    await new Promise<void>((resolve) => receiver.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${(receiver.address() as AddressInfo).port}/hook`;
+    try {
+      const created = (
+        await api('post', '/webhooks', hr)
+          .send({ url, events: ['leave.approved', 'webhook.test'] })
+          .expect(201)
+      ).body;
+      expect(created.secret).toMatch(/^whsec_/);
+      expect(JSON.stringify((await api('get', '/webhooks', hr).expect(200)).body)).not.toContain(created.secret);
+
+      const test = (await api('post', `/webhooks/${created.id}/test`, hr).expect(201)).body;
+      expect(test).toMatchObject({ success: true, responseStatus: 204 });
+      const delivery = received[0]!;
+      expect(
+        verifyWebhook(
+          created.secret,
+          String(delivery.headers['x-citisphere-timestamp']),
+          delivery.body,
+          String(delivery.headers['x-citisphere-signature']),
+        ),
+      ).toBe(true);
+      expect(JSON.parse(delivery.body).event).toBe('webhook.test');
+
+      // A real event: approving a leave request reaches the receiver without delaying the approval.
+      const monday = new Date(Date.now() + 28 * 86_400_000);
+      while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() + 1);
+      const day = monday.toISOString().slice(0, 10);
+      const policy = (
+        await api('post', '/leave/policies', hr)
+          .send({ code: 'HOOK', name: 'Webhook leave', annualDays: 5 })
+          .expect(201)
+      ).body;
+      const leave = await api('post', '/leave/requests', await alpha('noah'))
+        .send({ policyId: policy.id, startDate: day, endDate: day, reason: 'Webhook check' })
+        .expect(201);
+      await api('patch', `/leave/requests/${leave.body.id}/decision`, hr)
+        .send({ decision: 'APPROVED', note: 'ok' })
+        .expect(200);
+      for (let i = 0; i < 30 && received.length < 2; i++) await new Promise((r) => setTimeout(r, 100));
+      expect(JSON.parse(received[1]!.body).event).toBe('leave.approved');
+    } finally {
+      await new Promise((resolve) => receiver.close(resolve));
+    }
+  });
+
+  it('refuses webhook URLs that point inside the network', async () => {
+    process.env.WEBHOOKS_ALLOW_LOCAL = 'false';
+    try {
+      const hr = await alpha('hr');
+      await api('post', '/webhooks', hr)
+        .send({ url: 'https://169.254.169.254/latest', events: ['leave.approved'] })
+        .expect(400);
+      await api('post', '/webhooks', hr)
+        .send({ url: 'http://example.com/h', events: ['leave.approved'] })
+        .expect(400);
+      await api('post', '/webhooks', hr)
+        .send({ url: 'https://8.8.8.8/h', events: ['payroll.paid'] })
+        .expect(400);
+    } finally {
+      process.env.WEBHOOKS_ALLOW_LOCAL = 'true';
+    }
   });
 
   it('never lets another company see or change any of it', async () => {

@@ -20,6 +20,7 @@ export const SERVICE_SCOPED_ROUTES: readonly string[] = [
   'GET /attendance',
   'GET /attendance/team',
   'GET /attendance/today',
+  'GET /attendance/my-shift',
   'GET /auth/me',
   'GET /auth/mfa',
   'GET /auth/sessions',

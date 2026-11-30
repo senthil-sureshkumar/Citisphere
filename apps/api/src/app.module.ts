@@ -9,6 +9,7 @@ import { RoleGuard } from './auth/role.guard';
 import { SessionGuard } from './auth/session.guard';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { LeaveModule } from './leave/leave.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PeopleModule } from './people/people.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -44,6 +45,7 @@ import { WorkforcePlansModule } from './workforce-plans/workforce-plans.module';
     DashboardModule,
     PeopleModule,
     LeaveModule,
+    WebhooksModule,
     NotificationsModule,
     AuditModule,
     WorkforceModule,

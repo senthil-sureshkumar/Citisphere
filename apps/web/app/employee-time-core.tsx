@@ -23,7 +23,31 @@ import {
   Textarea,
 } from './ui-foundation';
 
-type Attendance = { id: string; workDate: string; checkInAt: string; checkOutAt?: string | null; status: string };
+type Metrics = {
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  workedMinutes: number | null;
+};
+type Shift = { id: string; name: string; start: string; end: string; graceMinutes: number };
+type Attendance = {
+  id: string;
+  workDate: string;
+  checkInAt: string;
+  checkOutAt?: string | null;
+  status: string;
+  metrics?: Metrics | null;
+};
+
+function shiftNote(metrics?: Metrics | null) {
+  if (!metrics) return '—';
+  const parts = [
+    metrics.lateMinutes ? `${metrics.lateMinutes} min late` : '',
+    metrics.earlyLeaveMinutes ? `${metrics.earlyLeaveMinutes} min early` : '',
+    metrics.overtimeMinutes ? `${metrics.overtimeMinutes} min overtime` : '',
+  ].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'On time';
+}
 type Balance = {
   id: string;
   entitled: string;
@@ -88,16 +112,20 @@ export function EmployeeAttendancePage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [shift, setShift] = useState<Shift | null>(null);
+  const [shareLocation, setShareLocation] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadFailed(false);
     try {
       const range = monthRange(month);
-      const [todayEntry, entries] = await Promise.all([
+      const [todayEntry, entries, myShift] = await Promise.all([
         attendanceRead<Attendance | null>('/attendance/today'),
         attendanceRead<Attendance[]>(`/attendance?from=${range.from}&to=${range.to}`),
+        attendanceRead<Shift | null>('/attendance/my-shift').catch(() => null),
       ]);
+      setShift(myShift && myShift.id ? myShift : null);
       setToday(todayEntry);
       setHistory(entries);
     } catch (error) {
@@ -119,7 +147,15 @@ export function EmployeeAttendancePage() {
   async function act(kind: 'check-in' | 'check-out') {
     setUpdating(true);
     try {
-      await apiRequest(`/attendance/${kind}`, { method: 'POST', body: '{}' });
+      let body: Record<string, number> = {};
+      if (kind === 'check-in' && shareLocation) {
+        // Only when the employee ticks the box; the browser asks for permission and the API stores ~100 m precision.
+        const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10_000 }),
+        ).catch(() => null);
+        if (position) body = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      }
+      await apiRequest(`/attendance/${kind}`, { method: 'POST', body: JSON.stringify(body) });
       await load();
       setMessage(kind === 'check-in' ? 'Checked in successfully.' : 'Checked out successfully.');
       setTone('success');
@@ -168,6 +204,19 @@ export function EmployeeAttendancePage() {
         }
       />
       <FeedbackSurface message={message} tone={tone} />
+      {shift && (
+        <p className="attendance-shift-note">
+          Your shift: <strong>{shift.name}</strong> {shift.start}–{shift.end}. Late is counted after a{' '}
+          {shift.graceMinutes}
+          -minute grace period.
+        </p>
+      )}
+      {!today && (
+        <label className="attendance-location-optin">
+          <input type="checkbox" checked={shareLocation} onChange={(event) => setShareLocation(event.target.checked)} />
+          Share my approximate location when I check in (optional, about 100 m precision, visible to HR)
+        </label>
+      )}
       <section className="attendance-today-card">
         <div>
           <small>Today’s status</small>
@@ -257,6 +306,7 @@ export function EmployeeAttendancePage() {
                     <th>Check in</th>
                     <th>Check out</th>
                     <th>Worked</th>
+                    <th>Shift</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -273,6 +323,7 @@ export function EmployeeAttendancePage() {
                           : 'Active'}
                       </td>
                       <td>{entry.checkOutAt ? `${hoursBetween(entry).toFixed(1)}h` : 'In progress'}</td>
+                      <td>{shiftNote(entry.metrics)}</td>
                       <td>
                         <StatusBadge status={entry.status} />
                       </td>

@@ -42,6 +42,16 @@ type PayrollRun = {
 };
 type Payslip = PayrollLine & { status: string; run: PayrollRun };
 
+type DeductionPreview = {
+  grossPay: number;
+  providentFund: number;
+  esic: number;
+  tds: number;
+  estimatedNetPay: number;
+  incomeTax: { annualGross: number; taxableIncome: number; annualTax: number };
+  notes: string[];
+};
+
 export function PayrollPage({ role }: { role: RoleName }) {
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [payslips, setPayslips] = useState<Payslip[]>([]);
@@ -50,6 +60,7 @@ export function PayrollPage({ role }: { role: RoleName }) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [preview, setPreview] = useState<DeductionPreview | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -105,6 +116,36 @@ export function PayrollPage({ role }: { role: RoleName }) {
     link.click();
     URL.revokeObjectURL(url);
   }
+  async function previewDeductions(form: HTMLFormElement | null) {
+    if (!form) return;
+    const data = Object.fromEntries(new FormData(form));
+    const amount = (key: string) => Number(data[key] || 0);
+    if (!amount('basePay')) {
+      setMessage('Enter basic pay to preview deductions.');
+      return;
+    }
+    setPending('preview');
+    try {
+      setPreview(
+        await apiRequest<DeductionPreview>('/payroll/estimate', {
+          method: 'POST',
+          body: JSON.stringify({
+            basePay: amount('basePay'),
+            hra: amount('hra'),
+            specialAllowance: amount('specialAllowance'),
+            bonus: amount('bonus'),
+            lossOfPay: amount('lossOfPay'),
+          }),
+        }),
+      );
+      setMessage('');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to preview deductions');
+    } finally {
+      setPending(null);
+    }
+  }
+
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -128,12 +169,14 @@ export function PayrollPage({ role }: { role: RoleName }) {
               bonus: amount('bonus'),
               lossOfPay: amount('lossOfPay'),
               professionalTax: amount('professionalTax'),
-              tds: amount('tds'),
+              tds: data.tds === '' || data.tds === undefined ? undefined : amount('tds'),
             },
           ],
         }),
       });
-      setMessage('Indian payroll preview created. PF and eligible ESIC were calculated by the server.');
+      setMessage(
+        'Indian payroll preview created. PF, eligible ESIC and an income-tax estimate were calculated by the server; review them before approval.',
+      );
       form.reset();
       await load();
     } catch (error) {
@@ -324,13 +367,39 @@ export function PayrollPage({ role }: { role: RoleName }) {
               <input name="lossOfPay" type="number" min="0" step="0.01" defaultValue="0" required />
             </label>
             <label>
-              Professional tax
+              Professional tax (enter what your state requires)
               <input name="professionalTax" type="number" min="0" step="0.01" defaultValue="0" required />
             </label>
             <label>
-              Estimated TDS
-              <input name="tds" type="number" min="0" step="0.01" defaultValue="0" required />
+              Income tax (TDS), leave blank to estimate
+              <input name="tds" type="number" min="0" step="0.01" placeholder="Estimated automatically" />
             </label>
+            <button
+              type="button"
+              className="button small secondary"
+              disabled={pending !== null}
+              onClick={(event) => void previewDeductions(event.currentTarget.form)}
+            >
+              {pending === 'preview' ? 'Calculating…' : 'Preview deductions'}
+            </button>
+            {preview && (
+              <div className="payroll-preview" role="status">
+                <strong>Estimated deductions for this line</strong>
+                <span>Provident fund ₹{preview.providentFund.toLocaleString('en-IN')}</span>
+                <span>ESIC ₹{preview.esic.toLocaleString('en-IN')}</span>
+                <span>
+                  Income tax ₹{preview.tds.toLocaleString('en-IN')} a month (₹
+                  {preview.incomeTax.annualTax.toLocaleString('en-IN')} a year on ₹
+                  {preview.incomeTax.taxableIncome.toLocaleString('en-IN')} taxable)
+                </span>
+                <span>
+                  Estimated net pay before professional tax ₹{preview.estimatedNetPay.toLocaleString('en-IN')}
+                </span>
+                {preview.notes.map((note) => (
+                  <small key={note}>{note}</small>
+                ))}
+              </div>
+            )}
             <button className="button small" disabled={pending !== null}>
               {pending === 'create' ? 'Creating preview…' : 'Create payroll preview'}
             </button>

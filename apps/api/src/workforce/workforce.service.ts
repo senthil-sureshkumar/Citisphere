@@ -20,6 +20,7 @@ import { workforceFactData } from '../insights/workforce-history.fact';
 import { allowedDocumentTypes, MAX_DOCUMENT_BYTES } from '../storage/file-signatures';
 import { StorageService } from '../storage/storage.service';
 import { tooLarge } from '../storage/upload-guard';
+import { attendanceMetrics, roundCoordinate } from './shifts';
 import {
   AdjustAttendanceDto,
   AttendanceNoteDto,
@@ -67,6 +68,28 @@ export class WorkforceService {
     const part = (type: Intl.DateTimeFormatPartTypes) =>
       Number(dateParts.find((datePart) => datePart.type === type)?.value);
     return new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
+  }
+
+  /** Adds late / early-leave / overtime, derived from the employee's shift in the organization time zone. */
+  private async withMetrics<T extends { employeeId: string; checkInAt: Date; checkOutAt: Date | null }>(
+    organizationId: string,
+    entries: T[],
+  ) {
+    if (!entries.length)
+      return entries.map((entry) => ({ ...entry, metrics: null as ReturnType<typeof attendanceMetrics> }));
+    const [organization, employees] = await Promise.all([
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } }),
+      this.prisma.employee.findMany({
+        where: { organizationId, id: { in: [...new Set(entries.map((entry) => entry.employeeId))] } },
+        select: { id: true, shift: { select: { startMinute: true, endMinute: true, graceMinutes: true } } },
+      }),
+    ]);
+    const timeZone = organization?.timezone ?? 'Asia/Kolkata';
+    const shifts = new Map(employees.map((employee) => [employee.id, employee.shift]));
+    return entries.map((entry) => ({
+      ...entry,
+      metrics: attendanceMetrics(entry, shifts.get(entry.employeeId) ?? null, timeZone),
+    }));
   }
 
   private attendanceForWorkDate(auth: AuthContext, workDate: Date) {
@@ -376,19 +399,22 @@ export class WorkforceService {
     if (from && to && to < from) throw new BadRequestException('The attendance end date must follow the start date');
     if (from && to && Math.floor((to.getTime() - from.getTime()) / 86_400_000) + 1 > 366)
       throw new BadRequestException('Attendance history supports a maximum range of 366 days');
-    return this.prisma.attendanceEntry.findMany({
-      where: {
-        organizationId: auth.organizationId,
-        employeeId: auth.employeeId,
-        ...(from || to ? { workDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
-      },
-      orderBy: { workDate: 'desc' },
-      ...(from || to ? {} : { take: 31 }),
-    });
+    return this.prisma.attendanceEntry
+      .findMany({
+        where: {
+          organizationId: auth.organizationId,
+          employeeId: auth.employeeId,
+          ...(from || to ? { workDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+        },
+        orderBy: { workDate: 'desc' },
+        ...(from || to ? {} : { take: 31 }),
+      })
+      .then((entries) => this.withMetrics(auth.organizationId, entries));
   }
   async attendanceToday(auth: AuthContext) {
     const workDate = await this.organizationWorkDate(auth.organizationId);
-    return this.attendanceForWorkDate(auth, workDate);
+    const entry = await this.attendanceForWorkDate(auth, workDate);
+    return entry ? (await this.withMetrics(auth.organizationId, [entry]))[0] : null;
   }
   async teamAttendance(auth: AuthContext, range: AttendanceRangeDto) {
     // Named daily attendance is HR-only; Executives receive scoped aggregates from Workforce Intelligence.
@@ -399,7 +425,7 @@ export class WorkforceService {
     const from = range.from ? new Date(`${range.from.slice(0, 10)}T00:00:00.000Z`) : defaultFrom;
     const to = range.to ? new Date(`${range.to.slice(0, 10)}T23:59:59.999Z`) : new Date(today.getTime() + 86_399_999);
     if (to < from) throw new BadRequestException('The attendance end date must follow the start date');
-    return this.prisma.attendanceEntry.findMany({
+    const entries = await this.prisma.attendanceEntry.findMany({
       where: {
         organizationId: auth.organizationId,
         workDate: { gte: from, lte: to },
@@ -419,12 +445,17 @@ export class WorkforceService {
       },
       orderBy: [{ workDate: 'desc' }, { checkInAt: 'asc' }],
     });
+    return this.withMetrics(auth.organizationId, entries);
   }
   async checkIn(auth: AuthContext, input: AttendanceNoteDto) {
     const now = new Date();
     const workDate = await this.organizationWorkDate(auth.organizationId, now);
     if (await this.attendanceForWorkDate(auth, workDate))
       throw new BadRequestException('Attendance has already been started today');
+    // Location is optional and employee-initiated: both coordinates or neither, rounded to about 100 m.
+    const shared = input.latitude !== undefined && input.longitude !== undefined;
+    if ((input.latitude === undefined) !== (input.longitude === undefined))
+      throw new BadRequestException('Share both latitude and longitude, or neither');
     let entry;
     try {
       entry = await this.prisma.attendanceEntry.create({
@@ -434,6 +465,9 @@ export class WorkforceService {
           workDate,
           checkInAt: now,
           note: input.note?.trim() || null,
+          ...(shared
+            ? { checkInLatitude: roundCoordinate(input.latitude!), checkInLongitude: roundCoordinate(input.longitude!) }
+            : {}),
         },
       });
     } catch (error) {

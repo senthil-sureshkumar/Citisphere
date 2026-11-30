@@ -315,6 +315,8 @@ model Organization {
   notifications           Notification[]
   auditLogs               AuditLog[]
   attendanceEntries       AttendanceEntry[]
+  workShifts              WorkShift[]
+  webhookEndpoints        WebhookEndpoint[]
   documents               EmployeeDocument[]
   profilePhotos           EmployeeProfilePhoto[]
   lifecyclePlans          LifecyclePlan[]
@@ -426,6 +428,7 @@ model Employee {
   managerId             String?
   locationId            String?
   teamId                String?
+  shiftId               String?
   status                EmployeeStatus          @default(ACTIVE)
   joinedAt              DateTime
   dateOfBirth           DateTime?               @db.Date
@@ -456,6 +459,7 @@ model Employee {
   leaveBalances         LeaveBalance[]
   leaveRequests         LeaveRequest[]
   attendanceEntries     AttendanceEntry[]
+  shift                 WorkShift?              @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   documents             EmployeeDocument[]
   profilePhoto          EmployeeProfilePhoto?
   lifecyclePlans        LifecyclePlan[]
@@ -823,6 +827,54 @@ model AuditLog {
   @@index([organizationId, resourceType, resourceId])
 }
 
+model WebhookEndpoint {
+  id             String            @id @default(cuid())
+  organizationId String
+  url            String
+  // Shared secret used to sign each delivery with HMAC-SHA256. Shown to HR once, when the endpoint is created.
+  secret         String
+  events         String[]
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  deliveries     WebhookDelivery[]
+
+  @@index([organizationId, active])
+}
+
+model WebhookDelivery {
+  id             String          @id @default(cuid())
+  organizationId String
+  endpointId     String
+  event          String
+  success        Boolean
+  responseStatus Int?
+  error          String?
+  durationMs     Int
+  createdAt      DateTime        @default(now())
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([endpointId, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+model WorkShift {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  // Minutes after local midnight in the organization time zone. A shift does not cross midnight.
+  startMinute    Int
+  endMinute      Int
+  graceMinutes   Int          @default(10)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees      Employee[]
+
+  @@unique([organizationId, name])
+}
+
 model AttendanceEntry {
   id             String           @id @default(cuid())
   organizationId String
@@ -832,6 +884,9 @@ model AttendanceEntry {
   checkOutAt     DateTime?
   status         AttendanceStatus @default(CHECKED_IN)
   note           String?
+  // Optional, employee-initiated and rounded to about 100 m; never required to check in.
+  checkInLatitude  Decimal?       @db.Decimal(8, 3)
+  checkInLongitude Decimal?       @db.Decimal(9, 3)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)

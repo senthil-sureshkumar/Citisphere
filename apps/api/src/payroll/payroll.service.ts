@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreatePayrollRunDto, UpdatePayrollStatusDto } from './payroll.dto';
+import { CreatePayrollRunDto, EstimatePayrollDto, UpdatePayrollStatusDto } from './payroll.dto';
+import { estimateIncomeTax, estimateMonthlyTds } from './statutory';
 
 @Injectable()
 export class PayrollService {
@@ -87,6 +88,35 @@ export class PayrollService {
     if (!row) throw new NotFoundException('Payroll run not found');
     return row;
   }
+  /**
+   * Shows HR what the server would fill in for one line before a run is created: provident fund, ESIC and the
+   * income-tax (TDS) estimate with its working. Nothing is stored. Professional tax is not estimated because it is
+   * set by each state or local body, so HR enters it.
+   */
+  estimate(auth: AuthContext, input: EstimatePayrollDto) {
+    if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required to prepare payroll');
+    const hra = input.hra ?? 0;
+    const specialAllowance = input.specialAllowance ?? 0;
+    const bonus = input.bonus ?? 0;
+    const lossOfPay = input.lossOfPay ?? 0;
+    const grossPay = input.basePay + hra + specialAllowance + bonus;
+    const providentFund = Math.round(Math.min(input.basePay, 15_000) * 0.12 * 100) / 100;
+    const esic = grossPay <= 21_000 ? Math.round(grossPay * 0.0075 * 100) / 100 : 0;
+    const incomeTax = estimateMonthlyTds({ basePay: input.basePay, hra, specialAllowance, bonus, lossOfPay });
+    const monthlyDeductions = lossOfPay + providentFund + esic + incomeTax.monthlyTds;
+    return {
+      grossPay,
+      providentFund,
+      esic,
+      tds: incomeTax.monthlyTds,
+      incomeTax,
+      estimatedNetPay: Math.max(0, Math.round((grossPay - monthlyDeductions) * 100) / 100),
+      notes: [
+        'Income tax uses the new regime and assumes this month repeats for twelve months; override it if declarations or earlier months differ.',
+        'Professional tax is not estimated: enter the amount your state or local body requires.',
+      ],
+    };
+  }
   async create(auth: AuthContext, input: CreatePayrollRunDto) {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required to prepare payroll');
     if (!input.items.length) throw new BadRequestException('Add at least one employee to the payroll run');
@@ -114,7 +144,9 @@ export class PayrollService {
             const providentFund = item.providentFund ?? Math.round(Math.min(item.basePay, 15_000) * 0.12 * 100) / 100;
             const esic = item.esic ?? (grossPay <= 21_000 ? Math.round(grossPay * 0.0075 * 100) / 100 : 0);
             const professionalTax = item.professionalTax ?? 0;
-            const tds = item.tds ?? 0;
+            const tds =
+              item.tds ??
+              estimateMonthlyTds({ basePay: item.basePay, hra, specialAllowance, bonus, lossOfPay }).monthlyTds;
             const deductions = item.deductions ?? lossOfPay + providentFund + esic + professionalTax + tds;
             return {
               organizationId: auth.organizationId,

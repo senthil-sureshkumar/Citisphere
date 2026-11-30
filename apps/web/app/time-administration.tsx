@@ -14,6 +14,8 @@ type Policy = {
   active: boolean;
   _count: { balances: number; requests: number };
 };
+type Shift = { id: string; name: string; start: string; end: string; graceMinutes: number; employeeCount: number };
+type PersonOption = { id: string; firstName: string; lastName: string };
 type Holiday = { id: string; name: string; holidayDate: string };
 type RequestRow = {
   id: string;
@@ -31,6 +33,9 @@ type AttendanceRow = {
   checkInAt: string;
   checkOutAt?: string | null;
   status: string;
+  metrics?: { lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number } | null;
+  checkInLatitude?: string | null;
+  checkInLongitude?: string | null;
   employee: {
     employeeNumber: string;
     firstName: string;
@@ -69,6 +74,8 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [requests, setRequests] = useState<RequestRow[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
+  const [shifts, setShifts] = useState<Shift[]>([]);
+  const [people, setPeople] = useState<PersonOption[]>([]);
   const [holidayDate, setHolidayDate] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState(false);
@@ -86,13 +93,18 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       setHolidays(h);
       setRequests(r);
       setAttendance(a);
+      if (canEdit) {
+        const [sh, pe] = await Promise.all([apiGet<Shift[]>('/attendance/shifts'), apiGet<PersonOption[]>('/people')]);
+        setShifts(sh);
+        setPeople(pe);
+      }
     } catch (value) {
       setError(true);
       setMessage(value instanceof Error ? value.message : 'Unable to load time administration');
     } finally {
       setLoading(false);
     }
-  }, [year]);
+  }, [year, canEdit]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -106,6 +118,38 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       setError(true);
       setMessage(value instanceof Error ? value.message : 'Unable to save change');
     }
+  }
+  async function createShift(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    await mutate(
+      '/attendance/shifts',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: String(data.get('name') ?? ''),
+          start: String(data.get('start') ?? ''),
+          end: String(data.get('end') ?? ''),
+          graceMinutes: Number(data.get('graceMinutes') ?? 10),
+        }),
+      },
+      'Shift created.',
+    );
+    form.reset();
+  }
+  async function assignShift(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const shiftId = String(data.get('shiftId') ?? '');
+    await mutate(
+      '/attendance/shift-assignments',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ shiftId: shiftId || null, employeeIds: [String(data.get('employeeId') ?? '')] }),
+      },
+      shiftId ? 'Shift assigned.' : 'Shift removed from the employee.',
+    );
   }
   async function createPolicy(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -297,7 +341,13 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
                         ? new Date(item.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         : 'Active'}
                     </span>
-                    <strong>{item.status.replace('_', ' ')}</strong>
+                    <strong>
+                      {item.status.replace('_', ' ')}
+                      {item.metrics?.lateMinutes ? ` · ${item.metrics.lateMinutes}m late` : ''}
+                      {item.metrics?.overtimeMinutes ? ` · ${item.metrics.overtimeMinutes}m overtime` : ''}
+                      {item.metrics?.earlyLeaveMinutes ? ` · left ${item.metrics.earlyLeaveMinutes}m early` : ''}
+                      {item.checkInLatitude ? ' · location shared' : ''}
+                    </strong>
                   </article>
                 ))}
                 {!attendance.length && <p className="time-empty">No attendance records in this period.</p>}
@@ -404,6 +454,80 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
                 ))}
               </div>
             </section>
+            {canEdit && (
+              <section className="time-card">
+                <header>
+                  <div>
+                    <p>WORKING HOURS</p>
+                    <h3>Shifts</h3>
+                  </div>
+                  <strong>{shifts.length}</strong>
+                </header>
+                <form className="time-form" onSubmit={createShift}>
+                  <input
+                    name="name"
+                    placeholder="Shift name, e.g. Day"
+                    required
+                    maxLength={60}
+                    aria-label="Shift name"
+                  />
+                  <input name="start" type="time" required defaultValue="09:30" aria-label="Shift start" />
+                  <input name="end" type="time" required defaultValue="18:00" aria-label="Shift end" />
+                  <input
+                    name="graceMinutes"
+                    type="number"
+                    min={0}
+                    max={120}
+                    defaultValue={10}
+                    aria-label="Grace minutes"
+                  />
+                  <button type="submit">
+                    <Plus size={16} /> Add shift
+                  </button>
+                </form>
+                {shifts.map((shift) => (
+                  <article key={shift.id}>
+                    <div>
+                      <b>{shift.name}</b>
+                      <small>
+                        {shift.start}–{shift.end} · {shift.graceMinutes} min grace · {shift.employeeCount} assigned
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void mutate(`/attendance/shifts/${shift.id}`, { method: 'DELETE' }, 'Shift removed.')
+                      }
+                      aria-label={`Delete ${shift.name}`}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </article>
+                ))}
+                {shifts.length > 0 && (
+                  <form className="time-form" onSubmit={assignShift}>
+                    <select name="employeeId" required aria-label="Employee">
+                      {people.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.firstName} {person.lastName}
+                        </option>
+                      ))}
+                    </select>
+                    <select name="shiftId" aria-label="Shift">
+                      <option value="">No shift</option>
+                      {shifts.map((shift) => (
+                        <option key={shift.id} value={shift.id}>
+                          {shift.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit">
+                      <Save size={16} /> Assign
+                    </button>
+                  </form>
+                )}
+              </section>
+            )}
           </aside>
         </div>
       )}

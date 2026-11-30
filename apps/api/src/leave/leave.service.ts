@@ -4,10 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { assertIndependentDecision } from '../auth/independent-decision';
 import { PrismaService } from '../prisma/prisma.service';
+import { WebhooksService } from '../webhooks/webhooks.service';
 import {
   CreateHolidayDto,
   CreateLeavePolicyDto,
@@ -38,7 +40,10 @@ export function weekdaysByYear(start: Date, end: Date, holidays = new Set<string
 
 @Injectable()
 export class LeaveService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly webhooks?: WebhooksService,
+  ) {}
   private isHr(auth: AuthContext) {
     return auth.roles.some((entry) => entry.role === 'HR' && entry.scope === 'ORGANIZATION');
   }
@@ -345,6 +350,18 @@ export class LeaveService {
   }
 
   async decide(auth: AuthContext, id: string, input: DecideLeaveRequestDto) {
+    const decided = await this.decideInTransaction(auth, id, input);
+    // Only IDs and the outcome leave the system; no reason text or personal details.
+    this.webhooks?.emit(auth.organizationId, input.decision === 'APPROVED' ? 'leave.approved' : 'leave.rejected', {
+      leaveRequestId: id,
+      employeeId: decided.employeeId,
+      startDate: decided.startDate,
+      endDate: decided.endDate,
+    });
+    return decided;
+  }
+
+  private async decideInTransaction(auth: AuthContext, id: string, input: DecideLeaveRequestDto) {
     return this.prisma.$transaction(
       async (tx) => {
         const request = await tx.leaveRequest.findFirst({
