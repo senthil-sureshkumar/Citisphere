@@ -94,7 +94,7 @@ export function GoalsPanel({
   const open = goals.find((goal) => goal.id === openId) ?? null;
   return (
     <>
-      <div className="performance-filter">
+      <div className="table-filter">
         <select aria-label="Filter goals by status" value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="">All statuses</option>
           {statuses.map((value) => (

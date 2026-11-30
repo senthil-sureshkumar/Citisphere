@@ -1,6 +1,8 @@
 'use client';
 
-import { formatStatus } from './ui-foundation';
+import { AppButton, DataTable, EmptyState, StatusBadge, formatStatus } from './ui-foundation';
+import { Pager } from './features/shared/pager';
+import './features/shared/record-form.css';
 import { useCallback, useEffect, useState } from 'react';
 import { Mail, RotateCcw } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -10,6 +12,8 @@ import {
   WorkflowLoading as Loading,
   WorkflowNotice as Notice,
 } from './workflow-ui';
+
+const PAGE_SIZE = 15;
 
 type EmailDeliverySummary = {
   counts: Record<string, number>;
@@ -31,6 +35,7 @@ export function EmailOperationsPage() {
   const [data, setData] = useState<EmailDeliverySummary | null>(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [{ status, page }, setFilter] = useState({ status: '', page: 1 });
   const [pendingId, setPendingId] = useState<string | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,6 +62,7 @@ export function EmailOperationsPage() {
       setPendingId(null);
     }
   }
+  const rows = (data?.recent ?? []).filter((item) => !status || item.status === status);
   return (
     <section className="page-surface connected-page">
       <Heading
@@ -87,31 +93,77 @@ export function EmailOperationsPage() {
       ) : !data ? (
         <Empty label="Email delivery is unavailable" />
       ) : (
-        <div className="email-delivery-list">
-          {data.recent.map((item) => (
-            <article key={item.id}>
-              <span>
-                <Mail size={18} />
-              </span>
-              <div>
-                <b>{item.subject}</b>
-                <small>
-                  {item.recipient} · {item.template.replaceAll('_', ' ')}
-                </small>
-                <em>{item.lastError || `Queued ${new Date(item.createdAt).toLocaleString()}`}</em>
-              </div>
-              <strong className={item.status === 'SENT' ? 'healthy' : item.status === 'FAILED' ? 'attention' : ''}>
-                {formatStatus(item.status)}
-              </strong>
-              {item.status === 'FAILED' && (
-                <button disabled={pendingId !== null} onClick={() => void retry(item.id)}>
-                  <RotateCcw size={14} /> {pendingId === item.id ? 'Retrying…' : 'Retry'}
-                </button>
-              )}
-            </article>
-          ))}
-          {!data.recent.length && <Empty label="No email delivery records yet" />}
-        </div>
+        <>
+          <div className="table-filter">
+            <select
+              aria-label="Filter by delivery status"
+              value={status}
+              onChange={(event) => setFilter({ status: event.target.value, page: 1 })}
+            >
+              <option value="">All statuses</option>
+              {['SENT', 'PENDING', 'PROCESSING', 'FAILED'].map((value) => (
+                <option key={value} value={value}>
+                  {formatStatus(value)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <DataTable
+            label="Email delivery"
+            empty={
+              rows.length ? undefined : (
+                <EmptyState title="No email delivery records" description="Nothing matches this view." compact />
+              )
+            }
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Message</th>
+                  <th>Recipient</th>
+                  <th>Created</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong>{item.subject}</strong>
+                      <small>{formatStatus(item.template)}</small>
+                      {item.lastError && <small>{item.lastError}</small>}
+                    </td>
+                    <td>{item.recipient}</td>
+                    <td>{new Date(item.createdAt).toLocaleString()}</td>
+                    <td>
+                      <StatusBadge status={item.status} />
+                    </td>
+                    <td>
+                      {item.status === 'FAILED' && (
+                        <AppButton
+                          variant="secondary"
+                          loading={pendingId === item.id}
+                          loadingLabel="Retrying…"
+                          disabled={pendingId !== null}
+                          onClick={() => void retry(item.id)}
+                        >
+                          <RotateCcw size={14} /> Retry
+                        </AppButton>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </DataTable>
+          <Pager
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={rows.length}
+            onChange={(next) => setFilter({ status, page: next })}
+          />
+        </>
       )}
     </section>
   );

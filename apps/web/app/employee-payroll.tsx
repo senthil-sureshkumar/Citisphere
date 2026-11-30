@@ -1,5 +1,6 @@
 'use client';
 
+import { money, shortDate } from './features/payroll/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Download, ReceiptText, WalletCards } from 'lucide-react';
 import { apiGet } from './api';
@@ -40,12 +41,6 @@ type Payslip = {
   status: string;
   run: PayrollRun;
 };
-
-function money(value: string | number, currency = 'INR') {
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 }).format(
-    Number(value),
-  );
-}
 
 export function EmployeePayrollPage() {
   const [rows, setRows] = useState<Payslip[]>([]);
@@ -124,8 +119,7 @@ export function EmployeePayrollPage() {
                 <small>Latest net pay</small>
                 <strong>{money(latest.netPay, latest.run.currency)}</strong>
                 <p>
-                  {new Date(latest.run.periodStart).toLocaleDateString()} –{' '}
-                  {new Date(latest.run.periodEnd).toLocaleDateString()}
+                  {shortDate(latest.run.periodStart)} – {shortDate(latest.run.periodEnd)}
                 </p>
               </div>
             </div>
@@ -143,7 +137,7 @@ export function EmployeePayrollPage() {
             <StatCard
               label="Net"
               value={money(latest.netPay, latest.run.currency)}
-              note={`Pay date ${new Date(latest.run.payDate).toLocaleDateString()}`}
+              note={`Pay date ${shortDate(latest.run.payDate)}`}
               tone="success"
             />
           </div>
@@ -173,8 +167,7 @@ export function EmployeePayrollPage() {
               {rows.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    {new Date(item.run.periodStart).toLocaleDateString()} –{' '}
-                    {new Date(item.run.periodEnd).toLocaleDateString()}
+                    {shortDate(item.run.periodStart)} – {shortDate(item.run.periodEnd)}
                   </td>
                   <td>
                     <StatusBadge status={item.run.status} />
@@ -199,9 +192,7 @@ export function EmployeePayrollPage() {
         open={Boolean(selected)}
         title="Payroll breakdown"
         description={
-          selected
-            ? `${new Date(selected.run.periodStart).toLocaleDateString()} – ${new Date(selected.run.periodEnd).toLocaleDateString()}`
-            : undefined
+          selected ? `${shortDate(selected.run.periodStart)} – ${shortDate(selected.run.periodEnd)}` : undefined
         }
         onClose={() => setSelected(null)}
         footer={

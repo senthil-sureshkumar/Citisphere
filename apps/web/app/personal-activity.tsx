@@ -19,6 +19,7 @@ export function PersonalActivityPage({ onOpen }: { onOpen?: (route: string) => v
   const [rows, setRows] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [visible, setVisible] = useState(15);
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -57,7 +58,7 @@ export function PersonalActivityPage({ onOpen }: { onOpen?: (route: string) => v
       {rows.length ? (
         <div className="personal-activity-layout">
           <Timeline
-            items={rows.map((item) => ({
+            items={rows.slice(0, visible).map((item) => ({
               id: item.id,
               title: item.title,
               description: `${item.type.toLowerCase().replaceAll('_', ' ')} · ${item.description}`,
@@ -65,6 +66,11 @@ export function PersonalActivityPage({ onOpen }: { onOpen?: (route: string) => v
               status: item.status,
             }))}
           />
+          {rows.length > visible && (
+            <AppButton variant="secondary" onClick={() => setVisible((count) => count + 15)}>
+              Show more ({rows.length - visible} older)
+            </AppButton>
+          )}
           <div className="personal-activity-links">
             {rows
               .filter((item) => item.href)

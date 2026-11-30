@@ -238,7 +238,7 @@ aside.workspace-nav .workspace-logo .brand b {
 }
 
 /* Short screens: tighten the fixed blocks so the navigation list keeps most of the height. */
-@media (max-height: 900px) and (min-width: 1025px) {
+@media (max-height: 900px) {
   aside.workspace-nav .role-identity,
   aside.workspace-nav .workspace-switcher,
   aside.workspace-nav .workspace-user {
@@ -246,7 +246,10 @@ aside.workspace-nav .workspace-logo .brand b {
     margin-block: 0 !important;
   }
   aside.workspace-nav .workspace-logo {
-    padding-block: 4px !important;
+    padding-block: 0 8px !important;
+  }
+  aside.workspace-nav .role-identity em {
+    display: none !important;
   }
   aside.workspace-nav .role-nav {
     flex: 1 1 auto !important;
@@ -255,5 +258,8 @@ aside.workspace-nav .workspace-logo .brand b {
   }
   aside.workspace-nav .nav-kicker {
     margin-top: 6px !important;
+  }
+  aside.workspace-nav .workspace-switcher > small {
+    display: none !important;
   }
 }

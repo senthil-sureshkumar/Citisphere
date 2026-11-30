@@ -521,17 +521,30 @@ export function WorkforceIntelligencePage({
                 }
               />
             )}
-            <div className="audit-brief">
-              {history.headcount.points.slice(-12).map((item) => (
-                <article key={item.date}>
-                  <span>{item.date}</span>
-                  <small>
-                    {item.headcount} active · {item.inactive} inactive
-                  </small>
-                </article>
-              ))}
-              {!history.headcount.points.length && <Empty label="No workforce history in this range" />}
-            </div>
+            {history.headcount.points.length ? (
+              <DataTable label="Headcount by date">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Active</th>
+                      <th>Inactive</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.headcount.points.slice(-12).map((item) => (
+                      <tr key={item.date}>
+                        <td>{item.date}</td>
+                        <td>{item.headcount}</td>
+                        <td>{item.inactive}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DataTable>
+            ) : (
+              <Empty label="No workforce history in this range" />
+            )}
           </section>
           <section className="security-card">
             <header>
@@ -543,28 +556,68 @@ export function WorkforceIntelligencePage({
                 <p>Only recorded effective-dated workforce events are counted.</p>
               </div>
             </header>
-            <div className="audit-brief">
-              {history.joinsExits.points.map((item) => (
-                <article key={`join-exit-${item.date}`}>
-                  <span>{item.date}</span>
-                  <small>
-                    {item.joins} joins · {item.exits} exits
-                  </small>
-                </article>
-              ))}
-              {history.movements.points.map((item) => (
-                <article key={`movement-${item.date}`}>
-                  <span>{item.date} movement</span>
-                  <small>
-                    {item.departmentMoves} department · {item.teamMoves} team
-                    {history.movements.scope === 'DEPARTMENT' ? ` · ${item.inbound} in · ${item.outbound} out` : ''}
-                  </small>
-                </article>
-              ))}
-              {!history.joinsExits.points.length && !history.movements.points.length && (
-                <Empty label="No recorded joins, exits or movements in range" />
-              )}
-            </div>
+            {history.joinsExits.points.length || history.movements.points.length ? (
+              <>
+                {history.joinsExits.points.length > 0 && (
+                  <DataTable label="Joins and exits">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Joins</th>
+                          <th>Exits</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {history.joinsExits.points.map((item) => (
+                          <tr key={`join-exit-${item.date}`}>
+                            <td>{item.date}</td>
+                            <td>{item.joins}</td>
+                            <td>{item.exits}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </DataTable>
+                )}
+                {history.movements.points.length > 0 && (
+                  <DataTable label="Department and team movement">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Department moves</th>
+                          <th>Team moves</th>
+                          {history.movements.scope === 'DEPARTMENT' && (
+                            <>
+                              <th>In</th>
+                              <th>Out</th>
+                            </>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {history.movements.points.map((item) => (
+                          <tr key={`movement-${item.date}`}>
+                            <td>{item.date}</td>
+                            <td>{item.departmentMoves}</td>
+                            <td>{item.teamMoves}</td>
+                            {history.movements.scope === 'DEPARTMENT' && (
+                              <>
+                                <td>{item.inbound}</td>
+                                <td>{item.outbound}</td>
+                              </>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </DataTable>
+                )}
+              </>
+            ) : (
+              <Empty label="No recorded joins, exits or movements in range" />
+            )}
           </section>
         </div>
       )}
@@ -789,17 +842,30 @@ export function WorkforceIntelligencePage({
                 <p>Traceable changes from the audit ledger</p>
               </div>
             </header>
-            <div className="audit-brief">
-              {data.audit.map((item) => (
-                <article key={item.id}>
-                  <span>{item.action.replaceAll('_', ' ')}</span>
-                  <small>
-                    {formatStatus(item.resourceType)} · {new Date(item.createdAt).toLocaleString()}
-                  </small>
-                </article>
-              ))}
-              {!data.audit.length && <Empty label="No governed activity in this scope" />}
-            </div>
+            {data.audit.length ? (
+              <DataTable label="Governed activity">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>Resource</th>
+                      <th>When</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.audit.map((item) => (
+                      <tr key={item.id}>
+                        <td>{formatStatus(item.action)}</td>
+                        <td>{formatStatus(item.resourceType)}</td>
+                        <td>{new Date(item.createdAt).toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DataTable>
+            ) : (
+              <Empty label="No governed activity in this scope" />
+            )}
           </section>
         </div>
       )}

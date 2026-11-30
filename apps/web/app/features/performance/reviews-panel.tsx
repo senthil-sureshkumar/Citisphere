@@ -115,7 +115,7 @@ export function ReviewsPanel({
   const open = reviews.find((review) => review.id === openId) ?? null;
   return (
     <>
-      <div className="performance-filter">
+      <div className="table-filter">
         <select
           aria-label="Filter reviews by status"
           value={status}
