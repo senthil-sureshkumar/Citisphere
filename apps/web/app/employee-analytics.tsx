@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, CalendarDays, ChevronRight, Clock3, GraduationCap, Target, type LucideIcon } from 'lucide-react';
 import { apiGet } from './api';
@@ -258,7 +259,7 @@ export function EmployeeAnalyticsPage({
           <div className="audit-brief">
             {employeeAnalytics.attendance.slice(0, 8).map((record) => (
               <article key={record.id}>
-                <span>{new Date(record.workDate).toLocaleDateString()}</span>
+                <span>{formatDate(record.workDate)}</span>
                 <small>
                   {hoursBetween(record).toFixed(1)} hours · {displayStatus(record.status)}
                 </small>
@@ -296,8 +297,7 @@ export function EmployeeAnalyticsPage({
                   {request.policy.name} · {displayStatus(request.status)}
                 </span>
                 <small>
-                  {new Date(request.startDate).toLocaleDateString()}–{new Date(request.endDate).toLocaleDateString()} ·{' '}
-                  {request.days} days
+                  {formatDate(request.startDate)}–{formatDate(request.endDate)} · {request.days} days
                 </small>
               </article>
             ))}
@@ -326,7 +326,7 @@ export function EmployeeAnalyticsPage({
                 <div>
                   <b>{goal.title}</b>
                   <small>
-                    {displayStatus(goal.status)} · due {new Date(goal.targetDate).toLocaleDateString()}
+                    {displayStatus(goal.status)} · due {formatDate(goal.targetDate)}
                   </small>
                 </div>
                 <strong>{goal.progress}%</strong>
@@ -359,8 +359,8 @@ export function EmployeeAnalyticsPage({
                 <small>
                   {displayStatus(review.status)} · {review.rating ? `${review.rating}/5` : 'not rated'} ·{' '}
                   {review.completedAt
-                    ? `completed ${new Date(review.completedAt).toLocaleDateString()}`
-                    : `due ${new Date(review.dueDate).toLocaleDateString()}`}
+                    ? `completed ${formatDate(review.completedAt)}`
+                    : `due ${formatDate(review.dueDate)}`}
                 </small>
               </article>
             ))}

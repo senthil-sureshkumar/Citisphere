@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFileUrl, apiGet } from './api';
 import {
@@ -58,7 +59,7 @@ type Document = {
 };
 
 function date(value: string) {
-  return new Date(value).toLocaleDateString();
+  return formatDate(value);
 }
 
 function duration(checkInAt: string, checkOutAt?: string | null) {

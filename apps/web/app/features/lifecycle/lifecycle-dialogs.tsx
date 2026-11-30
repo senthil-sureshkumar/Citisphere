@@ -1,5 +1,6 @@
 'use client';
 
+import { EmployeePicker } from '../shared/employee-picker';
 import { useState } from 'react';
 import { PearlDateInput } from '../../pearl-controls';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
@@ -28,19 +29,7 @@ export function CreatePlanDialog({
       onClose={onClose}
       onSubmit={onCreate}
     >
-      <label className="full">
-        Employee
-        <select name="employeeId" required defaultValue="">
-          <option value="" disabled>
-            Select employee
-          </option>
-          {people.map((person) => (
-            <option value={person.id} key={person.id}>
-              {person.firstName} {person.lastName} · {person.jobTitle}
-            </option>
-          ))}
-        </select>
-      </label>
+      <EmployeePicker people={people} className="full" />
       <label>
         Target date
         <PearlDateInput name="targetDate" defaultValue={inTwoWeeks()} ariaLabel="Choose plan target date" required />

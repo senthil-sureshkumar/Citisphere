@@ -1,27 +1,12 @@
 'use client';
 
+import { EmployeePicker } from '../shared/employee-picker';
 import { PearlDateInput } from '../../pearl-controls';
 import { DialogForm, type Fields } from '../shared/dialog-form';
 import type { Person } from './types';
 
 function EmployeeSelect({ people }: { people: Person[] }) {
-  return (
-    <label className="full">
-      Employee
-      <select name="employeeId" required defaultValue="">
-        <option value="" disabled>
-          Select employee
-        </option>
-        {people
-          .filter((person) => person.status === 'ACTIVE')
-          .map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.firstName} {person.lastName} · {person.jobTitle}
-            </option>
-          ))}
-      </select>
-    </label>
-  );
+  return <EmployeePicker people={people} className="full" />;
 }
 
 export function InitiateReviewDialog({

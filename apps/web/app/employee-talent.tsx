@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, ChevronRight, GraduationCap, Target } from 'lucide-react';
@@ -165,7 +166,7 @@ export function EmployeeTalentPage({ view }: { view: string }) {
               <p>
                 {r.employee.firstName} {r.employee.lastName}
               </p>
-              <b>{r.rating ? `Rating ${r.rating}/5` : `Due ${new Date(r.dueDate).toLocaleDateString()}`}</b>
+              <b>{r.rating ? `Rating ${r.rating}/5` : `Due ${formatDate(r.dueDate)}`}</b>
               {r.selfSummary && (
                 <p>
                   <strong>Employee feedback:</strong> {r.selfSummary}
@@ -176,7 +177,7 @@ export function EmployeeTalentPage({ view }: { view: string }) {
                   <strong>Manager feedback:</strong> {r.managerSummary}
                 </p>
               )}
-              {r.completedAt && <small>Completed {new Date(r.completedAt).toLocaleDateString()}</small>}
+              {r.completedAt && <small>Completed {formatDate(r.completedAt)}</small>}
             </article>
           ))}
           {!reviews.length && <Empty label="No performance reviews available" />}
@@ -191,7 +192,7 @@ export function EmployeeTalentPage({ view }: { view: string }) {
               <small>{g.status}</small>
               <h3>{g.title}</h3>
               <p>{g.description}</p>
-              <small>Due {new Date(g.targetDate).toLocaleDateString()}</small>
+              <small>Due {formatDate(g.targetDate)}</small>
               <div className="live-progress">
                 <i style={{ width: `${g.progress}%` }} />
               </div>

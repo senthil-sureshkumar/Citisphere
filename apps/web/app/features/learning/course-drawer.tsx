@@ -1,5 +1,6 @@
 'use client';
 
+import { EmployeePicker } from '../shared/employee-picker';
 import { useState } from 'react';
 import { UsersRound } from 'lucide-react';
 import { AppButton, Drawer, FeedbackSurface } from '../../ui-foundation';
@@ -90,21 +91,7 @@ export function CourseDrawer({
             <header>
               <h3>Enroll an employee</h3>
             </header>
-            <label>
-              Employee
-              <select name="employeeId" required defaultValue="">
-                <option value="" disabled>
-                  Select employee
-                </option>
-                {people
-                  .filter((person) => person.status === 'ACTIVE')
-                  .map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.firstName} {person.lastName} · {person.jobTitle}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <EmployeePicker people={people} />
             <footer>
               <AppButton type="submit" variant="secondary" loading={pending === 'enroll'} loadingLabel="Enrolling…">
                 <UsersRound size={15} /> Enroll employee

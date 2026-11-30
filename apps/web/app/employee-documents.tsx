@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Download, Eye, FileImage, FileText, Trash2, Upload } from 'lucide-react';
 import { apiFileUrl, apiGet, apiRequest, apiUploadDocument } from './api';
@@ -179,7 +180,7 @@ export function EmployeeDocumentsPage() {
                     </td>
                     <td>{document.contentType}</td>
                     <td>{fileSize(document.sizeBytes)}</td>
-                    <td>{new Date(document.createdAt).toLocaleDateString()}</td>
+                    <td>{formatDate(document.createdAt)}</td>
                     <td>
                       <div className="employee-document-actions">
                         {previewable ? (

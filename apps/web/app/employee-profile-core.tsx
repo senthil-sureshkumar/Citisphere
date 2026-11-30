@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Camera, FileText, Save, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { apiAccountSecurityStatus, apiFileUrl, apiGet, apiRequest, type AccountSecurityStatus } from './api';
@@ -241,7 +242,7 @@ export function EmployeeCoreProfilePage({
           description="Private identity and contact information."
           facts={[
             ['Full name', fullName],
-            ['Date of birth', person.dateOfBirth ? new Date(person.dateOfBirth).toLocaleDateString() : 'Not provided'],
+            ['Date of birth', person.dateOfBirth ? formatDate(person.dateOfBirth) : 'Not provided'],
             ['Age', age === null ? 'Not available' : `${age} years`],
             ['Work email', person.workEmail],
             ['Personal email', person.personalEmail ?? 'Not provided'],
@@ -256,7 +257,7 @@ export function EmployeeCoreProfilePage({
             ['Employee ID', person.employeeNumber],
             ['Designation', person.jobTitle],
             ['Employment type', person.employmentType ?? 'PERMANENT'],
-            ['Joining date', new Date(person.joinedAt).toLocaleDateString()],
+            ['Joining date', formatDate(person.joinedAt)],
             [
               'Reporting manager',
               person.manager ? `${person.manager.firstName} ${person.manager.lastName}` : 'Unassigned',
@@ -381,7 +382,7 @@ export function EmployeeCoreProfilePage({
                       <td>
                         <StatusBadge status={document.category} />
                       </td>
-                      <td>{new Date(document.createdAt).toLocaleDateString()}</td>
+                      <td>{formatDate(document.createdAt)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -396,7 +397,7 @@ export function EmployeeCoreProfilePage({
               title="Email verification"
               description={
                 security?.emailVerifiedAt
-                  ? `Verified ${new Date(security.emailVerifiedAt).toLocaleDateString()}`
+                  ? `Verified ${formatDate(security.emailVerifiedAt)}`
                   : 'Email verification is still required.'
               }
               icon={<ShieldCheck size={18} />}

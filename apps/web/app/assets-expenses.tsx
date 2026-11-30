@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ChevronRight, FileCheck2, Laptop, RotateCcw, ShieldCheck } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -375,8 +376,7 @@ export function AssetsExpensesPage({
                       {claim.employee.firstName} {claim.employee.lastName} · {claim.category}
                     </b>
                     <small>
-                      {new Date(claim.incurredOn).toLocaleDateString()} · {claim.currency}{' '}
-                      {Number(claim.amount).toLocaleString()}
+                      {formatDate(claim.incurredOn)} · {claim.currency} {Number(claim.amount).toLocaleString()}
                     </small>
                     <em>
                       {claim.description}

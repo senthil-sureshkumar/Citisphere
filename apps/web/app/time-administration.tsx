@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock3, Plus, Save, Trash2, UsersRound } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -287,8 +288,7 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
                         {item.policy.name} · {item.days} working days
                       </small>
                       <em>
-                        {new Date(item.startDate).toLocaleDateString()} – {new Date(item.endDate).toLocaleDateString()}{' '}
-                        · {item.reason}
+                        {formatDate(item.startDate)} – {formatDate(item.endDate)} · {item.reason}
                       </em>
                     </div>
                     <strong className={item.status.toLowerCase()}>{item.status}</strong>
@@ -332,7 +332,7 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
                         {item.employee.location?.name ?? 'No location'}
                       </small>
                     </div>
-                    <span>{new Date(item.workDate).toLocaleDateString()}</span>
+                    <span>{formatDate(item.workDate)}</span>
                     <span>
                       {new Date(item.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>

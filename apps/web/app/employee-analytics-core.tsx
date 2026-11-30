@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, CalendarDays, Clock3, GraduationCap, Target } from 'lucide-react';
 import { apiGet } from './api';
@@ -135,9 +136,7 @@ export function EmployeeAnalyticsCorePage({ onOpen }: { onOpen?: (route: string)
       id: review.id,
       title: review.cycleName,
       description: review.rating ? `Rating ${review.rating}/5` : 'No final rating recorded',
-      time: review.completedAt
-        ? `Completed ${new Date(review.completedAt).toLocaleDateString()}`
-        : `Due ${new Date(review.dueDate).toLocaleDateString()}`,
+      time: review.completedAt ? `Completed ${formatDate(review.completedAt)}` : `Due ${formatDate(review.dueDate)}`,
       status: review.status,
     }));
 

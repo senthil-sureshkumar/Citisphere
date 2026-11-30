@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Skeleton } from './ui-foundation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Bell, Menu, RefreshCw, Search, ShieldAlert } from 'lucide-react';
 import { ApiDashboard, ApiSession, apiGet, apiRequest, clearStoredSession } from './api';
@@ -17,12 +18,7 @@ import { SupportPage } from './features/support/support-page';
 import { CompanyAccessPage } from './features/company-access/company-access-page';
 import { SearchDialog } from './features/search/search-dialog';
 
-const workflowLoading = () => (
-  <div className="connected-empty">
-    <span className="live-spinner" />
-    <b>Loading workspace module</b>
-  </div>
-);
+const workflowLoading = () => <Skeleton lines={6} />;
 const LiveWorkflowPage = dynamic(() => import('./live-workflows').then((module) => module.LiveWorkflowPage), {
   loading: workflowLoading,
 });
@@ -45,6 +41,7 @@ import {
 } from './workspace-catalog';
 import type { RoleName } from './workspace-role';
 import { tenantColor } from './brand-color';
+import { useWorkspaceData } from './features/workspace/use-workspace-data';
 
 const personalSecondaryRoutes: Record<RoleName, string[]> = {
   Employee: [
@@ -157,11 +154,21 @@ export default function AccessibleWorkspace({
   const menuButton = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const mainScroll = useRef<HTMLElement>(null);
-  const [apiDashboard, setApiDashboard] = useState<ApiDashboard | null>(null);
-  const [apiUnread, setApiUnread] = useState<number | null>(null);
-  const [apiState, setApiState] = useState<'loading' | 'connected' | 'failed'>('loading');
+  const { apiDashboard, setApiDashboard, apiUnread, apiState, setApiState, unavailable, loadSecondary } =
+    useWorkspaceData({
+      apiSession,
+      role,
+      setLiveIdentity,
+      setBranding,
+    });
   const apiConnected = apiState === 'connected';
   const unreadCount = apiUnread ?? 0;
+  useEffect(() => {
+    // Warm the lazily loaded modules so the first click on a page does not wait for its chunk.
+    void import('./live-workflows');
+    void import('./scenario-planning');
+    void import('./workforce-planning');
+  }, []);
   useEffect(() => {
     // Must match the stylesheet: the sidebar only becomes an off-canvas drawer at 820px and below. A wider JS
     // breakpoint marks a visible sidebar `inert`, which silently swallows every click on it.
@@ -173,52 +180,6 @@ export default function AccessibleWorkspace({
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, []);
-  // Notifications, the signed-in person and the branding only decorate the workspace. When one of them cannot be
-  // loaded the workspace still opens, says which part is unavailable and offers a retry. A 401 still ends the
-  // session in the API client, so an expired sign-in returns to sign-in as before.
-  const [unavailable, setUnavailable] = useState<string[]>([]);
-  const loadSecondary = useCallback(
-    async (isCurrent: () => boolean) => {
-      const [notifications, me, brand] = await Promise.allSettled([
-        apiGet<Array<{ readAt: string | null }>>('/notifications', apiSession.accessToken),
-        apiGet<{ employee: { firstName: string; lastName: string; jobTitle: string } | null }>(
-          '/me',
-          apiSession.accessToken,
-        ),
-        apiGet<{ name: string; primaryColor: string }>('/organization/branding', apiSession.accessToken),
-      ]);
-      if (!isCurrent()) return;
-      const missing: string[] = [];
-      if (notifications.status === 'fulfilled') setApiUnread(notifications.value.filter((item) => !item.readAt).length);
-      else {
-        setApiUnread(null);
-        missing.push('Notifications');
-      }
-      if (me.status === 'fulfilled') setLiveIdentity(me.value.employee);
-      else missing.push('Your profile');
-      if (brand.status === 'fulfilled') setBranding(brand.value);
-      else missing.push('Company branding');
-      setUnavailable(missing);
-    },
-    [apiSession.accessToken],
-  );
-  useEffect(() => {
-    let active = true;
-    setApiState('loading');
-    void loadSecondary(() => active);
-    apiGet<ApiDashboard>(`/dashboard?workspace=${role.toUpperCase()}`, apiSession.accessToken)
-      .then((dashboard) => {
-        if (!active) return;
-        setApiDashboard(dashboard);
-        setApiState('connected');
-      })
-      .catch(() => {
-        if (active) setApiState('failed');
-      });
-    return () => {
-      active = false;
-    };
-  }, [apiSession, role, loadSecondary]);
   useEffect(() => {
     if (menu && isMobile) (navigation.current?.querySelector('button') as HTMLButtonElement | null)?.focus();
   }, [menu, isMobile]);
@@ -734,16 +695,10 @@ export default function AccessibleWorkspace({
                 {branding.name} <span>/</span> {role} <span>/</span> {active}
               </p>
               <h1>{isOverview ? profile.title : active}</h1>
-              <p>
-                {isOverview
-                  ? profile.subtitle
-                  : workspaceLens === 'personal'
-                    ? 'Everything about your own workday, growth and employment.'
-                    : scopeLabel}
-              </p>
+              {isOverview && <p>{profile.subtitle}</p>}
               <div className="workspace-context">
                 <i className={apiConnected ? 'connected' : ''} />
-                <b>{branding.name}</b>
+                {isOverview && <b>{branding.name}</b>}
                 <span>{workspaceLens === 'personal' ? 'Personal records' : scopeLabel}</span>
                 {unavailable.length > 0 ? (
                   <button type="button" className="cl-retry-chip" onClick={() => void loadSecondary(() => true)}>

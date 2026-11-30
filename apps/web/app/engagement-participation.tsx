@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, HeartPulse, ShieldCheck } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -93,7 +94,7 @@ export function EngagementParticipationPage() {
                 <small>OPEN FOR RESPONSE</small>
                 <h3>{pulse.title}</h3>
               </div>
-              <strong>Closes {new Date(pulse.closesAt).toLocaleDateString()}</strong>
+              <strong>Closes {formatDate(pulse.closesAt)}</strong>
             </header>
             <p>{pulse.question}</p>
             {pulse.responded ? (

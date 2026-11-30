@@ -6,6 +6,7 @@ import { Building2, MapPin, Plus, UsersRound } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
 import type { Department, Location, Team } from './admin-types';
 import { Feedback, Loading, PageHeading, StructureRow } from './admin-workflow-ui';
+import { Tabs } from './ui-foundation';
 import type { RoleName } from './workspace-role';
 
 export function OrganizationStructurePage({
@@ -19,6 +20,7 @@ export function OrganizationStructurePage({
   const [departments, setDepartments] = useState<Department[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [tab, setTab] = useState<'departments' | 'teams' | 'locations'>('departments');
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -115,8 +117,20 @@ export function OrganizationStructurePage({
           ))}
         </div>
       )}
-      <div className="structure-grid">
-        <section>
+      {mode === 'structure' && (
+        <Tabs
+          label="Organization structure"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'departments', label: 'Departments', count: departments.length },
+            { value: 'teams', label: 'Teams', count: teams.length },
+            { value: 'locations', label: 'Locations', count: locations.length },
+          ]}
+        />
+      )}
+      <div className={`structure-grid ${mode === 'structure' ? 'structure-tabbed' : ''}`}>
+        <section hidden={mode === 'structure' && tab !== 'departments'}>
           <header>
             <span>
               <Building2 size={19} />
@@ -154,7 +168,7 @@ export function OrganizationStructurePage({
             ))}
           </div>
         </section>
-        <section>
+        <section hidden={mode === 'structure' && tab !== 'teams'}>
           <header>
             <span>
               <UsersRound size={19} />
@@ -202,7 +216,7 @@ export function OrganizationStructurePage({
             ))}
           </div>
         </section>
-        <section>
+        <section hidden={mode === 'structure' && tab !== 'locations'}>
           <header>
             <span>
               <MapPin size={19} />

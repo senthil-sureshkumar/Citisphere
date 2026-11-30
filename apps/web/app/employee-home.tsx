@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Clock3, FileText, MessageSquare, Plane, Target, WalletCards } from 'lucide-react';
 import { type ApiDashboard, apiFileUrl, apiGet, apiRequest } from './api';
@@ -118,7 +119,7 @@ export function EmployeeHomePage({
           .map((item) => ({
             id: `leave-${item.id}`,
             title: `${item.policy.name} leave`,
-            description: `Through ${new Date(item.endDate).toLocaleDateString()}`,
+            description: `Through ${formatDate(item.endDate)}`,
             date: item.startDate,
             route: 'Leave',
             status: item.status,
@@ -296,7 +297,7 @@ export function EmployeeHomePage({
                   id: item.id,
                   title: item.title,
                   description: item.description,
-                  time: new Date(item.date).toLocaleDateString(),
+                  time: formatDate(item.date),
                   status: item.status,
                 }))}
               />

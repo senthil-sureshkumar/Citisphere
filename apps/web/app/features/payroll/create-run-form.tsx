@@ -1,5 +1,6 @@
 'use client';
 
+import { EmployeePicker } from '../shared/employee-picker';
 import { useState } from 'react';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
 import { PearlDateInput } from '../../pearl-controls';
@@ -85,21 +86,7 @@ export function CreateRunForm({
         }}
       >
         <FeedbackSurface message={error} tone="error" />
-        <label>
-          Employee
-          <select name="employeeId" required defaultValue="">
-            <option value="" disabled>
-              Select employee
-            </option>
-            {people
-              .filter((person) => person.status === 'ACTIVE')
-              .map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.firstName} {person.lastName} · {person.employeeNumber}
-                </option>
-              ))}
-          </select>
-        </label>
+        <EmployeePicker people={people} />
         <div className="payroll-form-grid">
           <label>
             Period start

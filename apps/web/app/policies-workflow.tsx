@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, FileCheck2, ShieldCheck } from 'lucide-react';
@@ -143,7 +144,7 @@ export function PoliciesPage({ role }: { role: RoleName }) {
               <footer>
                 <span>
                   {policy._count.acknowledgements} acknowledgement{policy._count.acknowledgements === 1 ? '' : 's'}
-                  {policy.publishedAt ? ` · Published ${new Date(policy.publishedAt).toLocaleDateString()}` : ''}
+                  {policy.publishedAt ? ` · Published ${formatDate(policy.publishedAt)}` : ''}
                 </span>
                 {role === 'HR' && policy.status === 'DRAFT' ? (
                   <button disabled={pending !== null} onClick={() => void action(policy.id, 'publish')}>

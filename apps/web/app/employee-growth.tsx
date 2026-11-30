@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, CalendarDays, GraduationCap, Plus, Target } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -21,44 +22,7 @@ import {
   Textarea,
   Timeline,
 } from './ui-foundation';
-
-type Goal = {
-  id: string;
-  title: string;
-  description: string;
-  successCriteria?: string | null;
-  source: 'PERSONAL' | 'ASSIGNED';
-  progress: number;
-  status: string;
-  targetDate: string;
-};
-type Review = {
-  id: string;
-  cycleName: string;
-  status: string;
-  dueDate: string;
-  selfSummary?: string | null;
-  managerSummary?: string | null;
-  rating?: number | null;
-  completedAt?: string | null;
-};
-type Enrollment = { id: string; progress: number; status: string };
-type Course = {
-  id: string;
-  title: string;
-  description: string;
-  durationMinutes: number;
-  status: string;
-  enrollments: Enrollment[];
-};
-
-function dueStatus(value: string, completed: boolean) {
-  if (completed) return { label: 'Completed', tone: 'success' as const };
-  const days = Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000);
-  if (days < 0) return { label: `${Math.abs(days)}d overdue`, tone: 'danger' as const };
-  if (days <= 7) return { label: `Due in ${days}d`, tone: 'warning' as const };
-  return { label: `Due ${new Date(value).toLocaleDateString()}`, tone: 'info' as const };
-}
+import { type Goal, type Review, type Course, dueStatus } from './features/growth/model';
 
 export function EmployeeGrowthPage({ view }: { view: string }) {
   const mode = view.includes('Learning') ? 'learning' : view.includes('Performance') ? 'performance' : 'goals';
@@ -246,8 +210,8 @@ export function EmployeeGrowthPage({ view }: { view: string }) {
               title: review.cycleName,
               description: review.rating ? `Recorded rating ${review.rating}/5` : 'No final rating recorded',
               time: review.completedAt
-                ? `Completed ${new Date(review.completedAt).toLocaleDateString()}`
-                : `Due ${new Date(review.dueDate).toLocaleDateString()}`,
+                ? `Completed ${formatDate(review.completedAt)}`
+                : `Due ${formatDate(review.dueDate)}`,
               status: review.status,
             }))}
           />
@@ -267,7 +231,7 @@ export function EmployeeGrowthPage({ view }: { view: string }) {
               </span>
               <div className="employee-review-summary">
                 <b>{review.cycleName}</b>
-                <small>Due {new Date(review.dueDate).toLocaleDateString()}</small>
+                <small>Due {formatDate(review.dueDate)}</small>
               </div>
               <span className="employee-review-state">
                 <StatusBadge status={review.status} />
@@ -301,7 +265,7 @@ export function EmployeeGrowthPage({ view }: { view: string }) {
               <dl className="employee-detail-list">
                 <div>
                   <dt>Due date</dt>
-                  <dd>{new Date(selectedReview.dueDate).toLocaleDateString()}</dd>
+                  <dd>{formatDate(selectedReview.dueDate)}</dd>
                 </div>
                 <div>
                   <dt>Rating</dt>
@@ -610,7 +574,7 @@ export function EmployeeGrowthPage({ view }: { view: string }) {
               </div>
             ) : null}
             <p>
-              <CalendarDays size={16} /> Due {new Date(selectedGoal.targetDate).toLocaleDateString()}
+              <CalendarDays size={16} /> Due {formatDate(selectedGoal.targetDate)}
             </p>
             <FormField label="Progress" helper="Choose the completed percentage, then save deliberately.">
               <Input

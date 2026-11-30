@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Save, UserRound } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -90,8 +91,8 @@ export function LegacyMyProfilePage({
       facts: [
         ['Job title', person.jobTitle],
         ['Employment', formatStatus(person.employmentType ?? 'PERMANENT')],
-        ['Joined', new Date(person.joinedAt).toLocaleDateString()],
-        ['Probation end', person.probationEndDate ? new Date(person.probationEndDate).toLocaleDateString() : 'Not set'],
+        ['Joined', formatDate(person.joinedAt)],
+        ['Probation end', person.probationEndDate ? formatDate(person.probationEndDate) : 'Not set'],
       ],
     },
     {

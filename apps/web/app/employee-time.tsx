@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, Clock3 } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -12,7 +13,8 @@ import {
 } from './workflow-ui';
 
 import type { RoleName } from './workspace-role';
-import { EmployeeAttendancePage, EmployeeLeavePage } from './employee-time-core';
+import { EmployeeAttendancePage } from './employee-time-core';
+import { EmployeeLeavePage } from './features/time/leave-page';
 type Balance = { id: string; entitled: string; used: string; pending: string; policy: { id: string; name: string } };
 type LeaveRequest = {
   id: string;
@@ -211,8 +213,7 @@ function LegacyLeavePage({ role, personal = false }: { role: RoleName; personal?
                   {r.employee.firstName} {r.employee.lastName} · {r.policy.name}
                 </b>
                 <small>
-                  {new Date(r.startDate).toLocaleDateString()} – {new Date(r.endDate).toLocaleDateString()} · {r.days}{' '}
-                  days
+                  {formatDate(r.startDate)} – {formatDate(r.endDate)} · {r.days} days
                 </small>
                 <em>{r.reason}</em>
               </div>
@@ -369,7 +370,7 @@ export function LegacyAttendancePage() {
                 <Clock3 size={17} />
               </span>
               <div>
-                <b>{new Date(h.workDate).toLocaleDateString()}</b>
+                <b>{formatDate(h.workDate)}</b>
                 <small>
                   {new Date(h.checkInAt).toLocaleTimeString()}{' '}
                   {h.checkOutAt ? `– ${new Date(h.checkOutAt).toLocaleTimeString()}` : '– Active'}

@@ -9,3 +9,9 @@ export function shortDate(value?: string | null, empty = '—') {
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+/** One date format for timestamps and dates across the product: "30 Nov 2026" (viewer's local time). */
+export function formatDate(value?: string | number | Date | null, empty = '—') {
+  if (value === null || value === undefined || value === '') return empty;
+  return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}

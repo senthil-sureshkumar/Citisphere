@@ -263,3 +263,22 @@ aside.workspace-nav .workspace-logo .brand b {
     display: none !important;
   }
 }
+
+.attendance-location-optin input[type='checkbox'] {
+  flex: none;
+  width: 18px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  margin: 0;
+  padding: 0 !important;
+  accent-color: var(--brand-primary);
+}
+
+.structure-grid.structure-tabbed {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 880px;
+}
+.structure-grid > section[hidden] {
+  display: none;
+}
