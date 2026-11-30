@@ -24,6 +24,32 @@ export class PayrollService {
       throw new ForbiddenException('Payroll access requires organization HR or executive permission');
   }
 
+  /** Display names for the people who prepared and approved runs. Names only; never pay or contact details. */
+  private async actorNames(organizationId: string, userIds: Array<string | null>) {
+    const ids = [...new Set(userIds.filter((id): id is string => Boolean(id)))];
+    if (!ids.length) return new Map<string, string>();
+    const users = await this.prisma.user.findMany({
+      where: { organizationId, id: { in: ids } },
+      select: { id: true, email: true, employee: { select: { firstName: true, lastName: true } } },
+    });
+    return new Map(
+      users.map((user) => [
+        user.id,
+        user.employee ? `${user.employee.firstName} ${user.employee.lastName}`.trim() : user.email,
+      ]),
+    );
+  }
+  private withActors<T extends { createdByUserId: string; approvedByUserId: string | null }>(
+    run: T,
+    names: Map<string, string>,
+  ) {
+    return {
+      ...run,
+      preparedBy: { name: names.get(run.createdByUserId) ?? 'Unknown user' },
+      approvedBy: run.approvedByUserId ? { name: names.get(run.approvedByUserId) ?? 'Unknown user' } : null,
+    };
+  }
+
   me(auth: AuthContext) {
     return this.prisma.payrollItem.findMany({
       where: {
@@ -64,7 +90,12 @@ export class PayrollService {
       },
       orderBy: { payDate: 'desc' },
     });
-    return runs.map((run) => {
+    const names = await this.actorNames(
+      auth.organizationId,
+      runs.flatMap((run) => [run.createdByUserId, run.approvedByUserId]),
+    );
+    return runs.map((raw) => {
+      const run = this.withActors(raw, names);
       const totals = {
         gross: run.items.reduce((sum, item) => sum + Number(item.basePay) + Number(item.allowances), 0),
         deductions: run.items.reduce((sum, item) => sum + Number(item.deductions), 0),
@@ -86,7 +117,8 @@ export class PayrollService {
       },
     });
     if (!row) throw new NotFoundException('Payroll run not found');
-    return row;
+    const names = await this.actorNames(auth.organizationId, [row.createdByUserId, row.approvedByUserId]);
+    return this.withActors(row, names);
   }
   /**
    * Shows HR what the server would fill in for one line before a run is created: provident fund, ESIC and the

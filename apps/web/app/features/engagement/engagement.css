@@ -1,0 +1,41 @@
+.engagement-page {
+  display: grid;
+  gap: 16px;
+}
+.engagement-page td small {
+  display: block;
+  color: var(--text-muted);
+  max-width: 48ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engagement-page tr.is-clickable {
+  cursor: pointer;
+}
+.engagement-page tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
+.pulse-drawer {
+  display: grid;
+  gap: 16px;
+}
+.pulse-drawer p {
+  margin: 0;
+}
+.pulse-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pulse-scale-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.pulse-complete {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-success);
+}

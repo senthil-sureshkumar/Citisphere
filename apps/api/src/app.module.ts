@@ -18,6 +18,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
 import { CsrfGuard } from './auth/csrf.guard';
 import { SearchModule } from './search/search.module';
 import { TalentModule } from './talent/talent.module';
+import { AccessRequestsModule } from './access-requests/access-requests.module';
 import { PlatformModule } from './platform/platform.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
@@ -53,6 +54,7 @@ import { WorkforcePlansModule } from './workforce-plans/workforce-plans.module';
     SearchModule,
     TalentModule,
     PlatformModule,
+    AccessRequestsModule,
     PayrollModule,
     SubscriptionsModule,
     StorageModule,

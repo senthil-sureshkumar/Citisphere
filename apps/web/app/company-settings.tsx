@@ -7,6 +7,7 @@ import type { Settings } from './admin-types';
 import { Feedback, Loading, PageHeading } from './admin-workflow-ui';
 import type { RoleName } from './workspace-role';
 import { WebhooksPanel } from './webhooks-panel';
+import { AppButton } from './ui-foundation';
 
 export function CompanySettingsPage({ role }: { role: RoleName }) {
   const canEdit = role === 'HR';
@@ -203,9 +204,9 @@ export function CompanySettingsPage({ role }: { role: RoleName }) {
             <span>Sensitive registration identifiers are masked outside People Operations.</span>
             {editing ? (
               <>
-                <button type="button" className="talent-secondary" onClick={() => setEditing(false)}>
+                <AppButton type="button" variant="secondary" onClick={() => setEditing(false)}>
                   Cancel
-                </button>
+                </AppButton>
                 <button className="admin-primary">
                   <Save size={16} />
                   Save company settings

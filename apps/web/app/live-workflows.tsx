@@ -13,12 +13,13 @@ import {
   type AccountSecurityStatus,
   type OtpChallengeResponse,
 } from './api';
-import { PeopleRecordsPage } from './admin-workflows';
+import { PeopleRecordsPage } from './features/people/people-page';
 import { CompanySettingsPage } from './company-settings';
 import { MyProfilePage } from './employee-profile';
 import { OrganizationStructurePage } from './organization-structure';
 import { TimeAdministrationPage } from './time-administration';
-import { ConnectedRecruitmentPage, LifecycleOperationsPage } from './talent-lifecycle';
+import { LifecyclePage } from './features/lifecycle/lifecycle-page';
+import { RecruitmentPage } from './features/recruitment/recruitment-page';
 import { EmployeeAnalyticsPage } from './employee-analytics';
 import { EmployeeAnalyticsCorePage } from './employee-analytics-core';
 import { ActivityCenterPage } from './activity-center';
@@ -28,15 +29,16 @@ import { EmployeeRequestsCorePage } from './employee-requests-core';
 import { AttendancePage, LeavePage } from './employee-time';
 import { EmployeeTalentPage } from './employee-talent';
 import { EmployeeGrowthPage } from './employee-growth';
-import { TalentAdministrationPage } from './talent-administration';
+import { LearningPage } from './features/learning/learning-page';
+import { PerformancePage } from './features/performance/performance-page';
 import { DocumentsPage } from './documents-workflow';
 import { EmployeeDocumentsPage } from './employee-documents';
 import { EmployeePayrollPage } from './employee-payroll';
 import { HrDocumentsPage } from './hr-documents';
-import { PayrollPage } from './payroll-workflow';
+import { PayrollPage } from './features/payroll/payroll-page';
 import { RequestsPage } from './employee-requests';
 import { PoliciesPage } from './policies-workflow';
-import { EngagementPage } from './engagement-workflow';
+import { EngagementPage } from './features/engagement/engagement-page';
 import { EngagementParticipationPage } from './engagement-participation';
 import { PersonalActivityPage } from './personal-activity';
 import { BenefitsPage } from './benefits-workflow';
@@ -591,11 +593,11 @@ export function LiveWorkflowPage({
       </div>
     );
   if (normalized === 'Settings') return <CompanySettingsPage role={role} />;
-  if (normalized === 'Recruitment') return <ConnectedRecruitmentPage />;
-  if (normalized === 'Onboarding') return <LifecycleOperationsPage initialType="ONBOARDING" />;
-  if (normalized === 'Offboarding') return <LifecycleOperationsPage initialType="OFFBOARDING" />;
+  if (normalized === 'Recruitment') return <RecruitmentPage />;
+  if (normalized === 'Onboarding') return <LifecyclePage type="ONBOARDING" />;
+  if (normalized === 'Offboarding') return <LifecyclePage type="OFFBOARDING" />;
   if (role === 'HR' && !personal && (normalized === 'Performance' || normalized === 'Learning'))
-    return <TalentAdministrationPage view={normalized} />;
+    return normalized === 'Performance' ? <PerformancePage /> : <LearningPage />;
   if ((role === 'Employee' || personal) && ['Goals', 'Performance', 'Learning'].includes(normalized))
     return <EmployeeGrowthPage view={normalized} />;
   if (['Goals', 'Performance', 'Learning', 'Talent'].includes(normalized))

@@ -780,6 +780,33 @@ describe('decision chain governance (API + PostgreSQL)', () => {
       expect(asHr.body.items).toHaveLength(1);
     });
 
+    it('names who prepared and approved a run for HR and Executives, without exposing pay', async () => {
+      const hrCookie = await cookieFor(hr);
+      const run = await request(server)
+        .post('/api/v1/payroll/runs')
+        .set('Cookie', hrCookie)
+        .send({
+          periodStart: '2027-01-01',
+          periodEnd: '2027-01-31',
+          payDate: '2027-02-01',
+          currency: 'INR',
+          items: [{ employeeId: employee.employeeId, basePay: 40000 }],
+        })
+        .expect(201);
+      const executiveCookie = await cookieFor(organizationExecutive);
+      const find = async (cookie: string) =>
+        (await request(server).get('/api/v1/payroll/runs').set('Cookie', cookie).expect(200)).body.find(
+          (entry: { id: string }) => entry.id === run.body.id,
+        );
+      const asExecutive = await find(executiveCookie);
+      expect(typeof asExecutive.preparedBy?.name).toBe('string');
+      expect(asExecutive.preparedBy.name.length).toBeGreaterThan(0);
+      expect(asExecutive.approvedBy).toBeNull();
+      expect(asExecutive.items).toEqual([]);
+      expect(JSON.stringify(asExecutive)).not.toContain('"basePay"');
+      expect((await find(hrCookie)).preparedBy.name).toBe(asExecutive.preparedBy.name);
+    });
+
     it('stops the person who prepared a payroll run approving it', async () => {
       const cookie = await cookieFor(dualRoleHrExecutive);
       const run = await request(server)

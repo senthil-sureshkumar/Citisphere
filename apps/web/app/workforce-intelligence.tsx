@@ -17,6 +17,8 @@ import {
   StatCard,
   StatusBadge,
   Tabs,
+  formatStatus,
+  DataTable,
 } from './ui-foundation';
 
 type IntelligenceSection = 'overview' | 'workforce' | 'time' | 'performance' | 'insights' | 'history';
@@ -685,27 +687,55 @@ export function WorkforceIntelligencePage({
                   </p>
                 </div>
               </header>
-              <div className="audit-brief">
-                {data.trends.attendance.map((item) => (
-                  <article key={`attendance-${item.date}`}>
-                    <span>{item.date}</span>
-                    <small>
-                      {item.records} records · {item.completed} completed
-                    </small>
-                  </article>
-                ))}
-                {data.trends.leave.map((item) => (
-                  <article key={`leave-${item.date}`}>
-                    <span>{item.date} leave</span>
-                    <small>
-                      {item.requests} requests · {item.approvedDays} approved days · {item.pendingDays} pending days
-                    </small>
-                  </article>
-                ))}
-                {!data.trends.attendance.length && !data.trends.leave.length && (
-                  <Empty label="No time records in range" />
-                )}
-              </div>
+              {data.trends.attendance.length > 0 && (
+                <DataTable label="Attendance by day">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Records</th>
+                        <th>Completed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.trends.attendance.map((item) => (
+                        <tr key={`attendance-${item.date}`}>
+                          <td>{item.date}</td>
+                          <td>{item.records}</td>
+                          <td>{item.completed}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </DataTable>
+              )}
+              {data.trends.leave.length > 0 && (
+                <DataTable label="Leave by day">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Requests</th>
+                        <th>Approved days</th>
+                        <th>Pending days</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.trends.leave.map((item) => (
+                        <tr key={`leave-${item.date}`}>
+                          <td>{item.date}</td>
+                          <td>{item.requests}</td>
+                          <td>{item.approvedDays}</td>
+                          <td>{item.pendingDays}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </DataTable>
+              )}
+              {!data.trends.attendance.length && !data.trends.leave.length && (
+                <Empty label="No time records in range" />
+              )}
             </section>
           )}
           {section === 'performance' && (
@@ -764,7 +794,7 @@ export function WorkforceIntelligencePage({
                 <article key={item.id}>
                   <span>{item.action.replaceAll('_', ' ')}</span>
                   <small>
-                    {item.resourceType} · {new Date(item.createdAt).toLocaleString()}
+                    {formatStatus(item.resourceType)} · {new Date(item.createdAt).toLocaleString()}
                   </small>
                 </article>
               ))}

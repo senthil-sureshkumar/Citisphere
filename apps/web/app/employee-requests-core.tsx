@@ -18,6 +18,7 @@ import {
   StatusBadge,
   Tabs,
   Textarea,
+  formatStatus,
 } from './ui-foundation';
 
 type RequestRow = {
@@ -199,7 +200,7 @@ export function EmployeeRequestsCorePage() {
                   <td>
                     <span className="employee-request-title">
                       <b>{item.subject}</b>
-                      <small>{item.category}</small>
+                      <small>{formatStatus(item.category)}</small>
                     </span>
                   </td>
                   <td>
@@ -223,7 +224,7 @@ export function EmployeeRequestsCorePage() {
       <Drawer
         open={Boolean(selected)}
         title={selected?.subject ?? 'Request details'}
-        description={selected?.category}
+        description={selected ? formatStatus(selected.category) : undefined}
         onClose={() => setSelected(null)}
         footer={
           selected?.status === 'RESOLVED' ? (

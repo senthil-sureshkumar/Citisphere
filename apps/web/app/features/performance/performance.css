@@ -1,0 +1,41 @@
+.performance-page {
+  display: grid;
+  gap: 16px;
+}
+.performance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.performance-filter {
+  display: flex;
+  justify-content: flex-end;
+}
+.performance-filter select {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font: inherit;
+}
+.performance-page td small {
+  display: block;
+  color: var(--text-muted);
+}
+.performance-page tr.is-clickable {
+  cursor: pointer;
+}
+.performance-page tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
+.performance-progress {
+  min-width: 160px;
+}
+.review-drawer {
+  display: grid;
+  gap: 14px;
+}
+.review-drawer p {
+  margin: 0;
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { plural } from './features/shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, MapPin, Plus, UsersRound } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -145,7 +146,7 @@ export function OrganizationStructurePage({
               <StructureRow
                 key={item.id}
                 title={item.name}
-                meta={`${item.code} · ${item._count?.employees ?? 0} people · ${item._count?.teams ?? 0} teams`}
+                meta={`${item.code} · ${plural(item._count?.employees ?? 0, 'person', 'people')} · ${plural(item._count?.teams ?? 0, 'team')}`}
                 canEdit={canEdit}
                 onRename={(name) => update(`/organization/departments/${item.id}`, { name })}
                 onDelete={() => remove(`/organization/departments/${item.id}`, item.name)}
@@ -191,7 +192,7 @@ export function OrganizationStructurePage({
               <StructureRow
                 key={item.id}
                 title={item.name}
-                meta={`${item.code} · ${item.department?.name} · ${item._count?.employees ?? 0} people`}
+                meta={`${item.code} · ${item.department?.name} · ${plural(item._count?.employees ?? 0, 'person', 'people')}`}
                 canEdit={canEdit}
                 active={item.active}
                 onRename={(name) => update(`/organization/teams/${item.id}`, { name })}
@@ -233,7 +234,7 @@ export function OrganizationStructurePage({
               <StructureRow
                 key={item.id}
                 title={item.name}
-                meta={`${item.city}, ${item.country} · ${item._count?.employees ?? 0} people`}
+                meta={`${item.city}, ${item.country} · ${plural(item._count?.employees ?? 0, 'person', 'people')}`}
                 canEdit={canEdit}
                 active={item.active}
                 onRename={(name) => update(`/organization/locations/${item.id}`, { name })}

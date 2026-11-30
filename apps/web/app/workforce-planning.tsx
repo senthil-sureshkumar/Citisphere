@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
-import { StatusBadge } from './ui-foundation';
+import { StatusBadge, formatStatus } from './ui-foundation';
 
 type PlanStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'ARCHIVED';
 type Plan = {
@@ -546,14 +546,15 @@ export function WorkforcePlanningPage({
                     {selected.recruitmentDemand ? (
                       <>
                         <b>
-                          {selected.recruitmentDemand.status} · {selected.recruitmentDemand.requiredHeadcount} required
+                          {formatStatus(selected.recruitmentDemand.status)} ·{' '}
+                          {selected.recruitmentDemand.requiredHeadcount} required
                         </b>
                         <p>Linked {new Date(selected.recruitmentDemand.createdAt).toLocaleString()}</p>
                         {selected.recruitmentDemand.jobOpening && (
                           <p>
                             Job opening: {selected.recruitmentDemand.jobOpening.title} ·{' '}
                             {selected.recruitmentDemand.jobOpening.headcount} positions ·{' '}
-                            {selected.recruitmentDemand.jobOpening.status}
+                            {formatStatus(selected.recruitmentDemand.jobOpening.status)}
                           </p>
                         )}
                       </>
@@ -730,7 +731,10 @@ export function WorkforcePlanningPage({
                             Baseline {trace.evidence.baselineHeadcount} on {trace.evidence.baselineDate.slice(0, 10)}.{' '}
                             {trace.evidence.insights.length
                               ? trace.evidence.insights
-                                  .map((insight) => `${insight.type.replaceAll('_', ' ')} (${insight.status})`)
+                                  .map(
+                                    (insight) =>
+                                      `${insight.type.replaceAll('_', ' ')} (${formatStatus(insight.status)})`,
+                                  )
                                   .join(', ')
                               : trace.evidence.unlinkedReason}
                           </span>

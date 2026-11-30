@@ -1,0 +1,87 @@
+/* Shared by every record form: people, hiring, drawers and dialogs. */
+.person-form {
+  display: grid;
+  gap: 14px;
+}
+.person-form header h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.person-form header p {
+  margin: 0;
+  color: var(--text-muted);
+}
+.person-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.person-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.person-form-grid .full {
+  grid-column: 1 / -1;
+}
+.person-form footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.person-form textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+.person-form input:disabled,
+.person-form select:disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+.person-form input:focus-visible,
+.person-form select:focus-visible,
+.person-form textarea:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 1px;
+}
+
+/* One look for every field inside record forms. */
+.person-form input:not([type='checkbox']),
+.person-form select,
+.person-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.shared-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  color: var(--text-muted);
+}
+.shared-pager span {
+  margin-right: auto;
+}
+
+.document-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+.document-details dt {
+  color: var(--text-muted);
+}
+.document-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

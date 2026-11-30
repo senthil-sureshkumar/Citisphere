@@ -1,0 +1,18 @@
+.learning-page {
+  display: grid;
+  gap: 16px;
+}
+.learning-page td small {
+  display: block;
+  color: var(--text-muted);
+}
+.learning-page tr.is-clickable {
+  cursor: pointer;
+}
+.learning-page tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
+.learning-drawer {
+  display: grid;
+  gap: 20px;
+}

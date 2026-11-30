@@ -1,26 +1,8 @@
 'use client';
+import { plural } from './features/shared/format';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import {
-  Award,
-  Building2,
-  Check,
-  CheckCircle2,
-  Clock3,
-  Eye,
-  EyeOff,
-  HeartPulse,
-  History,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  UserPlus,
-  UserSearch,
-  UsersRound,
-  WalletCards,
-} from 'lucide-react';
+import { Building2, CheckCircle2, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   ApiRequestError,
   ApiSession,
@@ -35,9 +17,12 @@ import {
   restoreSession,
   storeSession,
 } from './api';
+import { AccessRequestsPanel } from './features/platform/access-requests-panel';
 import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
 import { PasswordResetFlow } from './password-reset-flow';
 import { tenantColor } from './brand-color';
+import { LandingPage } from './features/public/landing-page';
+import { Logo } from './features/public/logo';
 
 const AccessibleWorkspace = dynamic(() => import('./workspace'), {
   loading: () => (
@@ -46,472 +31,6 @@ const AccessibleWorkspace = dynamic(() => import('./workspace'), {
     </main>
   ),
 });
-const modules = [
-  {
-    name: 'People',
-    copy: 'Maintain one governed record for every employee and employment change.',
-    features: ['Profiles and job history', 'Teams, roles and documents', 'Scoped employee directory'],
-    tone: 'blue',
-    icon: UsersRound,
-  },
-  {
-    name: 'Recruitment',
-    copy: 'Move approved positions and applicants through a consistent hiring process.',
-    features: ['Job openings and applicants', 'Interview-stage tracking', 'Offer-to-hire conversion'],
-    tone: 'orange',
-    icon: UserSearch,
-  },
-  {
-    name: 'Onboarding',
-    copy: 'Coordinate a new hire’s tasks, access and first-day milestones.',
-    features: ['Reusable task templates', 'Owners and due dates', 'Progress and exceptions'],
-    tone: 'green',
-    icon: UserPlus,
-  },
-  {
-    name: 'Attendance & Leave',
-    copy: 'Keep working time, leave balances and approval decisions connected.',
-    features: ['Check-in and attendance history', 'Leave requests and balances', 'Manager and HR approvals'],
-    tone: 'blue',
-    icon: Clock3,
-  },
-  {
-    name: 'Payroll',
-    copy: 'Prepare accurate pay inputs while separating preparation and approval duties.',
-    features: ['Readiness and exception checks', 'Compensation records', 'Private employee payslips'],
-    tone: 'orange',
-    icon: WalletCards,
-  },
-  {
-    name: 'Performance',
-    copy: 'Turn goals, feedback and review cycles into an ongoing development record.',
-    features: ['Goals and progress', 'Review cycles and feedback', 'Learning connections'],
-    tone: 'green',
-    icon: Award,
-  },
-  {
-    name: 'Engagement',
-    copy: 'Collect responsible employee feedback and act on meaningful team signals.',
-    features: ['Pulse surveys', 'Privacy thresholds', 'Scoped engagement trends'],
-    tone: 'blue',
-    icon: HeartPulse,
-  },
-  {
-    name: 'Workforce Intelligence',
-    copy: 'Give leaders timely reporting that respects organization and department scope.',
-    features: ['Workforce summaries', 'Role-aware reporting', 'Auditable exports'],
-    tone: 'orange',
-    icon: Sparkles,
-  },
-];
-function Logo() {
-  return (
-    <span className="brand">
-      <i className="brand-mark" aria-hidden="true" />
-      <b>
-        Citi<span>Sphere</span>
-      </b>
-    </span>
-  );
-}
-function ProductPreview({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className="product-preview product-story" aria-label="CitiSphere product workflow">
-      <div className="preview-canvas">
-        <header>
-          <div>
-            <small>One governed workforce record</small>
-            <b>From daily HR work to human decisions</b>
-          </div>
-          <span>
-            <ShieldCheck size={15} /> Scope-aware by design
-          </span>
-        </header>
-        <section className="preview-activity">
-          {[
-            ['Manage', 'Employee records and operational workflows'],
-            ['Understand', 'Real workforce metrics and explainable evidence'],
-            ['Plan', 'Scenarios, workforce plans and controlled recruitment demand'],
-          ].map(([title, description], index) => (
-            <span key={title}>
-              <i className={['blue', 'green', 'orange'][index]} />
-              <b>{title}</b>
-              <small>{description}</small>
-            </span>
-          ))}
-        </section>
-        <section className="preview-insight">
-          <div>
-            <small>Designed for accountable decisions</small>
-            <b>Evidence stays attached to the workflow</b>
-            <p>CitiSphere presents persisted records and scoped calculations without automated employment decisions.</p>
-            <button type="button" onClick={onOpen}>
-              Sign in to your workspace →
-            </button>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-function Marketing({ onLogin }: { onLogin: () => void }) {
-  const [billingPeriod, setBillingPeriod] = useState<'Monthly' | '6 Months' | 'Yearly'>('Monthly');
-  const accessRequestEmail = process.env.NEXT_PUBLIC_ACCESS_REQUEST_EMAIL || 'contact@citisphere.local';
-  const plans = [
-    {
-      name: 'Team',
-      people: 'Up to 25',
-      prices: { Monthly: '₹499', '6 Months': '₹2,699', Yearly: '₹4,999' },
-      copy: 'Core workforce management for small teams.',
-      features: ['Employee profiles and directory', 'Organization structure', 'Leave management', 'Core reports'],
-    },
-    {
-      name: 'Starter',
-      people: 'Up to 75',
-      prices: { Monthly: '₹999', '6 Months': '₹5,499', Yearly: '₹9,999' },
-      copy: 'Connected people operations for growing organizations.',
-      features: ['Everything in Team', 'Goals and performance', 'Learning and engagement', 'Workforce analytics'],
-    },
-    {
-      name: 'Professional',
-      people: 'Up to 500',
-      prices: { Monthly: '₹2,499', '6 Months': '₹13,499', Yearly: '₹24,999' },
-      copy: 'Workforce intelligence and governed planning for established teams.',
-      features: [
-        'Everything in Starter',
-        'Executive workspace',
-        'Explainable workforce insights',
-        'Scenarios and workforce plans',
-      ],
-    },
-    {
-      name: 'Enterprise',
-      people: '500+ employees',
-      prices: { Monthly: 'Custom', '6 Months': 'Custom', Yearly: 'Contact Sales' },
-      copy: 'Configuration and controls for complex organizations.',
-      features: [
-        'Everything in Professional',
-        'Organization and department scope',
-        'Extended auditability',
-        'Assisted organization setup',
-      ],
-    },
-  ] as const;
-  return (
-    <main>
-      <nav className="site-nav">
-        <Logo />
-        <div className="nav-links">
-          <a href="#solution">Solution</a>
-          <a href="#platform">Platform</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#security">Security</a>
-        </div>
-        <div className="nav-actions">
-          <button className="link-button" onClick={onLogin}>
-            Sign In
-          </button>
-        </div>
-      </nav>
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">Connected people operations</p>
-          <h1>
-            Operate today.
-            <br />
-            Plan tomorrow.
-          </h1>
-          <p className="lead">
-            CitiSphere turns operational HR data into explainable workforce intelligence and human-controlled workforce
-            planning.
-          </p>
-          <div className="hero-actions">
-            <button className="button" onClick={onLogin}>
-              Sign In <span>→</span>
-            </button>
-            <a className="ghost-button" href="#platform">
-              Explore Platform <span>↓</span>
-            </a>
-          </div>
-          <div className="trust-row">
-            <span>● Privacy-first</span>
-            <span>● Role-aware</span>
-            <span>● Actionable insight</span>
-          </div>
-        </div>
-        <ProductPreview onOpen={onLogin} />
-      </section>
-      <div className="proof" aria-label="CitiSphere product principles">
-        <span>Privacy-first architecture</span>
-        <span>Role-based access</span>
-        <span>Current workforce data</span>
-        <span>Auditable decisions</span>
-        <span>Built for accountable use</span>
-      </div>
-      <section className="section product-pillars" aria-labelledby="product-pillars-title">
-        <header className="public-section-heading">
-          <p className="eyebrow">One connected workforce system</p>
-          <h2 id="product-pillars-title">Operate, understand and plan from the same trusted record.</h2>
-          <p className="section-lead">
-            Daily people operations become governed evidence for better workforce decisions—without automated employment
-            decisions.
-          </p>
-        </header>
-        <div className="product-pillar-grid">
-          <article>
-            <span>
-              <UsersRound size={20} />
-            </span>
-            <small>01 · Operate workforce</small>
-            <h3>Keep people operations connected.</h3>
-            <p>Manage employee records, time, leave, performance, learning and lifecycle work in one place.</p>
-          </article>
-          <article>
-            <span>
-              <Sparkles size={20} />
-            </span>
-            <small>02 · Understand workforce</small>
-            <h3>See evidence, not opaque scores.</h3>
-            <p>Use scope-aware metrics and explainable conditions grounded in real operational records.</p>
-          </article>
-          <article>
-            <span>
-              <Building2 size={20} />
-            </span>
-            <small>03 · Plan workforce</small>
-            <h3>Keep people in control of decisions.</h3>
-            <p>Model scenarios, govern plans and connect approved demand to a human-led hiring workflow.</p>
-          </article>
-        </div>
-      </section>
-      <section id="solution" className="section lifecycle-story">
-        <div>
-          <p className="eyebrow">The complete employee lifecycle</p>
-          <h2>
-            Every people moment,
-            <br />
-            connected.
-          </h2>
-          <p className="section-lead">Operational HRM and workforce intelligence share one trusted foundation.</p>
-        </div>
-        <div className="lifecycle-track">
-          {[
-            ['Recruit', 'Controlled hiring workflow'],
-            ['Onboard', 'Coordinated first steps'],
-            ['Manage', 'Governed employee records'],
-            ['Develop', 'Goals and review history'],
-            ['Reward', 'Payroll operations'],
-            ['Understand', 'Scoped workforce evidence'],
-            ['Plan', 'Scenarios and workforce plans'],
-            ['Transition', 'Auditable lifecycle changes'],
-          ].map(([name, value], index) => (
-            <article key={name}>
-              <span>{String(index + 1).padStart(2, '0')}</span>
-              <b>{name}</b>
-              <small>{value}</small>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section id="platform" className="section platform">
-        <header className="platform-heading">
-          <div>
-            <p className="eyebrow">One connected platform</p>
-            <h2>Connect records, workflows and reports.</h2>
-          </div>
-          <p className="section-lead">
-            Each module works from the same governed employee record, so HR teams spend less time reconciling systems
-            and leaders receive information within their assigned scope.
-          </p>
-        </header>
-        <div className="module-grid expanded-modules">
-          {modules.map(({ name, copy, features, tone, icon: Icon }, i) => (
-            <article key={name} className="module-card">
-              <div className="module-card-head">
-                <span className={`module-icon ${tone}`}>
-                  <Icon size={20} />
-                </span>
-                <small>{String(i + 1).padStart(2, '0')}</small>
-              </div>
-              <h3>{name}</h3>
-              <p>{copy}</p>
-              <ul>
-                {features.map((feature) => (
-                  <li key={feature}>
-                    <Check size={14} />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-              <button onClick={onLogin} aria-label={`Open workspace: ${name} (sign in required)`}>
-                Open workspace <span aria-hidden="true">→</span>
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="section intelligence-highlight" aria-labelledby="intelligence-highlight-title">
-        <div>
-          <p className="eyebrow">Workforce Intelligence</p>
-          <h2 id="intelligence-highlight-title">Every condition stays connected to its evidence.</h2>
-          <p className="section-lead">
-            Move from current workforce state to an explainable condition, a governed plan and an explicit human
-            decision without losing source context.
-          </p>
-          <button className="secondary-action" type="button" onClick={onLogin}>
-            Explore your workspace <span aria-hidden="true">→</span>
-          </button>
-        </div>
-        <div className="intelligence-steps" aria-label="Workforce decision flow">
-          {[
-            ['Measure', 'Current workforce, time, leave and performance signals'],
-            ['Explain', 'Visible rule, scope, period and supporting evidence'],
-            ['Decide', 'Human-controlled scenarios, plans and approvals'],
-          ].map(([title, description], index) => (
-            <article key={title}>
-              <span>{String(index + 1).padStart(2, '0')}</span>
-              <div>
-                <b>{title}</b>
-                <small>{description}</small>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-      <section className="section workspace-roles" aria-labelledby="workspace-roles-title">
-        <header className="public-section-heading">
-          <p className="eyebrow">The right context for every role</p>
-          <h2 id="workspace-roles-title">Personal work stays personal. Decisions stay in scope.</h2>
-        </header>
-        <div>
-          <article>
-            <small>Employee</small>
-            <b>My Workspace</b>
-            <p>Personal time, leave, goals, learning, pay and requests.</p>
-          </article>
-          <article>
-            <small>HR</small>
-            <b>HR Workspace</b>
-            <p>Organization operations, talent, intelligence, planning and administration.</p>
-          </article>
-          <article>
-            <small>Executive</small>
-            <b>Executive Workspace</b>
-            <p>Organization or department-scoped evidence, plans and decisions.</p>
-          </article>
-        </div>
-      </section>
-      <section id="security" className="section security">
-        <div>
-          <p className="eyebrow">Trust by design</p>
-          <h2>People data deserves more than a checkbox.</h2>
-          <p>Clear permissions, visible audit trails and privacy-aware analytics are built into every decision.</p>
-        </div>
-        <div className="security-points">
-          <article>
-            <span>
-              <LockKeyhole size={22} />
-            </span>
-            <b>Role-based access</b>
-            <p>Every person sees only what their role and organizational scope allow.</p>
-          </article>
-          <article>
-            <span>
-              <History size={22} />
-            </span>
-            <b>Auditable actions</b>
-            <p>Critical decisions remain traceable and accountable.</p>
-          </article>
-          <article>
-            <span>
-              <ShieldCheck size={22} />
-            </span>
-            <b>Privacy-aware insight</b>
-            <p>Aggregate signals protect individual confidentiality.</p>
-          </article>
-        </div>
-      </section>
-      <section id="pricing" className="section public-pricing">
-        <header className="platform-heading">
-          <div>
-            <p className="eyebrow">Plans built around how teams grow</p>
-            <h2>Core HR for everyone. Intelligence when you need it.</h2>
-          </div>
-          <p className="section-lead">
-            Start with a governed people foundation and add deeper workforce intelligence, planning and scope controls
-            as your organization grows.
-          </p>
-        </header>
-        <div className="billing-toggle" aria-label="Billing period">
-          {(['Monthly', '6 Months', 'Yearly'] as const).map((period) => (
-            <button
-              key={period}
-              type="button"
-              className={billingPeriod === period ? 'active' : ''}
-              onClick={() => setBillingPeriod(period)}
-            >
-              {period}
-              {period === 'Yearly' && <span>Best value</span>}
-            </button>
-          ))}
-        </div>
-        <div className="pricing-grid four-plans landing-pricing-grid">
-          {plans.map((plan) => (
-            <article key={plan.name} className={plan.name === 'Professional' ? 'featured' : ''}>
-              {plan.name === 'Professional' && <em>Most popular</em>}
-              <span className="plan-icon">
-                <Building2 size={21} />
-              </span>
-              <h3>{plan.name}</h3>
-              <small className="plan-people">{plan.people}</small>
-              <p>{plan.copy}</p>
-              <strong>
-                {plan.prices[billingPeriod]}
-                {plan.name !== 'Enterprise' && <small> total</small>}
-              </strong>
-              <span className="plan-period">{billingPeriod} billing</span>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>
-                    <Check size={15} /> {feature}
-                  </li>
-                ))}
-              </ul>
-              <a
-                className="button"
-                href={`mailto:${accessRequestEmail}?subject=${encodeURIComponent(`CitiSphere ${plan.name} access request`)}&body=${encodeURIComponent(`I am interested in the ${plan.name} package with ${billingPeriod.toLowerCase()} billing. Please contact me about a controlled CitiSphere evaluation workspace.`)}`}
-              >
-                Request access
-              </a>
-            </article>
-          ))}
-        </div>
-        <p className="pricing-access-note">
-          Selecting a plan sends an access request; no payment is taken here. CitiSphere administration provisions
-          approved evaluation workspaces and invites the initial organization administrator.
-        </p>
-      </section>
-      <section className="section final-public-cta">
-        <div>
-          <p className="eyebrow">Ready for a controlled evaluation?</p>
-          <h2>Bring operations, intelligence and planning into one workforce system.</h2>
-          <p>No payment is taken online. CitiSphere administration provisions approved evaluation workspaces.</p>
-        </div>
-        <a
-          href={`mailto:${accessRequestEmail}?subject=${encodeURIComponent('CitiSphere controlled access request')}`}
-          className="button"
-        >
-          Request access <span aria-hidden="true">→</span>
-        </a>
-      </section>
-      <footer>
-        <Logo />
-        <p>Workforce intelligence for better decisions.</p>
-        <span>© 2026 CitiSphere</span>
-      </footer>
-    </main>
-  );
-}
 function Login({
   onBack,
   onEnter,
@@ -967,13 +486,17 @@ type PlatformOrganization = {
   subscriptions: Array<{ plan: string; status: string; employeeLimit: number | null }>;
   _count: { employees: number; users: number; invitations: number };
 };
+function toCompanyCode(value: string, trim = true) {
+  const code = value.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return trim ? code.replace(/^-|-$/g, '') : code.replace(/^-/, '');
+}
 function PlatformAdminPage({ onBack }: { onBack: () => void }) {
   const [token, setToken] = useState(() =>
     typeof window === 'undefined' ? '' : window.sessionStorage.getItem('citisphere-platform-token') || '',
   );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [organizations, setOrganizations] = useState<PlatformOrganization[]>([]);
+  const [organizations, setOrganizations] = useState<PlatformOrganization[] | null>(null);
   const [message, setMessage] = useState('');
   const [createdLink, setCreatedLink] = useState('');
   const [loading, setLoading] = useState(false);
@@ -1176,10 +699,7 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
                   setForm({
                     ...form,
                     name: event.target.value,
-                    slug: event.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '-')
-                      .replace(/^-|-$/g, ''),
+                    slug: toCompanyCode(event.target.value),
                   })
                 }
                 required
@@ -1190,7 +710,9 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
               <input
                 placeholder="acme-corporation"
                 value={form.slug}
-                onChange={(event) => setForm({ ...form, slug: event.target.value })}
+                onChange={(event) => setForm({ ...form, slug: toCompanyCode(event.target.value, false) })}
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                title="Use lowercase letters, numbers and single hyphens, for example acme-corporation"
                 required
               />
             </label>
@@ -1272,12 +794,15 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
             </div>
           )}
         </form>
+        <AccessRequestsPanel token={token} />
         <section className="company-list-card">
           <div className="directory-heading">
             <div>
               <p className="eyebrow">Tenant directory</p>
               <h2>
-                {organizations.length} {organizations.length === 1 ? 'company' : 'companies'}
+                {organizations === null
+                  ? 'Loading companies…'
+                  : `${organizations.length} ${organizations.length === 1 ? 'company' : 'companies'}`}
               </h2>
             </div>
             <span className="directory-status">
@@ -1286,7 +811,7 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
             </span>
           </div>
           <div className="company-list">
-            {organizations.map((org) => (
+            {(organizations ?? []).map((org) => (
               <article key={org.id}>
                 <div className="company-identity">
                   <span>
@@ -1298,7 +823,7 @@ function PlatformAdminPage({ onBack }: { onBack: () => void }) {
                       {org.slug} · {org.subscriptions[0]?.plan ?? 'No plan'}
                     </small>
                     <em>
-                      {org._count.employees} employees · {org._count.invitations} pending invites
+                      {plural(org._count.employees, 'employee')} · {plural(org._count.invitations, 'pending invite')}
                     </em>
                   </div>
                 </div>
@@ -1436,5 +961,5 @@ export default function Home() {
         }}
       />
     );
-  return <Marketing onLogin={() => setView('login')} />;
+  return <LandingPage onLogin={() => setView('login')} />;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, ChevronRight, GraduationCap, Target } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -140,7 +141,7 @@ export function EmployeeTalentPage({ view }: { view: string }) {
                   <GraduationCap size={20} />
                 </span>
                 <small>
-                  {c.durationMinutes} minutes · {c.status}
+                  {c.durationMinutes} minutes · {formatStatus(c.status)}
                 </small>
                 <h3>{c.title}</h3>
                 <p>{c.description}</p>

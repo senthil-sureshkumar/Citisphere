@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, FileText, Trash2 } from 'lucide-react';
 import { apiFileUrl, apiGet, apiRequest, apiUploadDocument } from './api';
@@ -143,7 +144,7 @@ export function DocumentsPage() {
             <div>
               <b>{d.title}</b>
               <small>
-                {d.category} · {d.fileName} · {Math.max(1, Math.round(d.sizeBytes / 1024))} KB
+                {formatStatus(d.category)} · {d.fileName} · {Math.max(1, Math.round(d.sizeBytes / 1024))} KB
               </small>
             </div>
             <div className="document-actions">

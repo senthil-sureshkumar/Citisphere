@@ -6876,7 +6876,7 @@ select:focus-visible {
   }
 }
 
-/* BGO Pearl Flow â€” typography, composition and motion */
+/* BGO Pearl Flow - typography, composition and motion */
 :root {
   --ease-fluid: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.2, 1.15, 0.35, 1);
@@ -7970,7 +7970,7 @@ body,
   }
 }
 
-/* v16 â€” Graphite Pearl coherence pass */
+/* v16 - Graphite Pearl coherence pass */
 .brand {
   gap: 11px;
 }
@@ -8134,7 +8134,7 @@ body,
   }
 }
 
-/* v17 â€” BGO Pearl: one coherent light and dark product system */
+/* v17 - BGO Pearl: one coherent light and dark product system */
 :root {
   --pearl: #f8fafc;
   --paper: #fff;
@@ -8700,7 +8700,7 @@ textarea {
   }
 }
 
-/* v18 â€” Nexus Pearl, readable modules and complete pricing */
+/* v18 - Nexus Pearl, readable modules and complete pricing */
 .product-preview {
   position: relative;
   min-height: 570px;
@@ -9257,7 +9257,7 @@ textarea {
   }
 }
 
-/* v19 â€” readable at a glance, consistent density and clearer interaction states */
+/* v19 - readable at a glance, consistent density and clearer interaction states */
 :where(button, a, input, select, textarea):focus-visible {
   outline: 3px solid color-mix(in srgb, var(--blue) 38%, transparent);
   outline-offset: 3px;
@@ -9468,7 +9468,7 @@ textarea {
   }
 }
 
-/* v20 â€” final frontend alignment, legibility and theme parity */
+/* v20 - final frontend alignment, legibility and theme parity */
 .site-nav > .brand,
 .site-nav > .nav-actions {
   flex: 0 0 auto;
@@ -9763,7 +9763,7 @@ textarea {
   }
 }
 
-/* v21 â€” unified authentication, dropdowns and dark-mode surfaces */
+/* v21 - unified authentication, dropdowns and dark-mode surfaces */
 .signin-view {
   grid-template-columns: minmax(0, 1fr) minmax(500px, 0.86fr);
   background:
@@ -10062,7 +10062,7 @@ textarea {
   }
 }
 
-/* v24 â€” invite-only multi-company provisioning */
+/* v24 - invite-only multi-company provisioning */
 .platform-admin-entry {
   width: 100%;
   margin-top: 13px;
@@ -10809,7 +10809,7 @@ textarea {
   box-shadow: 0 12px 25px rgba(17, 24, 39, 0.2);
 }
 .platform-admin-page:not(.platform-console) .platform-login:after {
-  content: 'Operator access  â€¢  Provisioning, tenant health and workspace controls';
+  content: 'Operator access  \2022   Provisioning, tenant health and workspace controls';
   display: block;
   margin-top: 18px;
   padding-top: 14px;

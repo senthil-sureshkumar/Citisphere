@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { Mail, RotateCcw } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -100,7 +101,7 @@ export function EmailOperationsPage() {
                 <em>{item.lastError || `Queued ${new Date(item.createdAt).toLocaleString()}`}</em>
               </div>
               <strong className={item.status === 'SENT' ? 'healthy' : item.status === 'FAILED' ? 'attention' : ''}>
-                {item.status}
+                {formatStatus(item.status)}
               </strong>
               {item.status === 'FAILED' && (
                 <button disabled={pendingId !== null} onClick={() => void retry(item.id)}>

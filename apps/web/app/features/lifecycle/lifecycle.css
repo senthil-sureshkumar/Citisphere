@@ -1,0 +1,88 @@
+.lifecycle-page {
+  display: grid;
+  gap: 16px;
+}
+.lifecycle-page td small {
+  display: block;
+  color: var(--text-muted);
+}
+.lifecycle-page tr.is-clickable {
+  cursor: pointer;
+}
+.lifecycle-page tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
+.lifecycle-progress-cell {
+  min-width: 180px;
+}
+.lifecycle-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+}
+.lifecycle-task-list {
+  margin-top: 6px;
+}
+.lifecycle-task-list summary {
+  cursor: pointer;
+  color: var(--brand-primary);
+  font-size: 0.85rem;
+}
+.lifecycle-task-list ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.lifecycle-drawer {
+  display: grid;
+  gap: 16px;
+}
+.lifecycle-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.lifecycle-checklist button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+  font: inherit;
+}
+.lifecycle-checklist button:hover {
+  background: var(--surface-subtle);
+}
+.lifecycle-checklist button > span {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.lifecycle-checklist button > span.complete {
+  background: var(--status-success);
+  border-color: var(--status-success);
+  color: #fff;
+}
+.lifecycle-checklist small {
+  display: block;
+  color: var(--text-muted);
+}
+.lifecycle-checklist em {
+  font-style: normal;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}

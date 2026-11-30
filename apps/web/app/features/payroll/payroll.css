@@ -1,0 +1,95 @@
+.payroll-page {
+  display: grid;
+  gap: 18px;
+}
+.payroll-run-table td small {
+  display: block;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.payroll-run-table .num,
+.payroll-people .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.payroll-run-table tr.is-clickable {
+  cursor: pointer;
+}
+.payroll-run-table tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
+.payroll-drawer {
+  display: grid;
+  gap: 18px;
+}
+.payroll-muted {
+  color: var(--text-muted);
+  margin: 0;
+}
+.payroll-people header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.payroll-people h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.payroll-people-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.payroll-people-list article {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.payroll-people-list small {
+  display: block;
+  color: var(--text-muted);
+}
+.payroll-form {
+  display: grid;
+  gap: 14px;
+}
+.payroll-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.payroll-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.payroll-form footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.payroll-preview {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .payroll-people-list article {
+    grid-template-columns: 1fr;
+  }
+  .payroll-people-list .num {
+    text-align: left;
+  }
+}

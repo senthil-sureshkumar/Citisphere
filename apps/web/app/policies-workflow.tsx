@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, FileCheck2, ShieldCheck } from 'lucide-react';
 import { apiGet, apiRequest } from './api';
@@ -130,7 +131,9 @@ export function PoliciesPage({ role }: { role: RoleName }) {
                   </small>
                   <h3>{policy.title}</h3>
                 </div>
-                <strong className={policy.status === 'PUBLISHED' ? 'healthy' : ''}>{policy.status}</strong>
+                <strong className={policy.status === 'PUBLISHED' ? 'healthy' : ''}>
+                  {formatStatus(policy.status)}
+                </strong>
               </header>
               <p>{policy.summary}</p>
               <details>
@@ -139,7 +142,7 @@ export function PoliciesPage({ role }: { role: RoleName }) {
               </details>
               <footer>
                 <span>
-                  {policy._count.acknowledgements} acknowledgements
+                  {policy._count.acknowledgements} acknowledgement{policy._count.acknowledgements === 1 ? '' : 's'}
                   {policy.publishedAt ? ` · Published ${new Date(policy.publishedAt).toLocaleDateString()}` : ''}
                 </span>
                 {role === 'HR' && policy.status === 'DRAFT' ? (

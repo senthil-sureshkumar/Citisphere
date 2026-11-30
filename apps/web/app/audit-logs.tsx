@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { History, RefreshCw } from 'lucide-react';
 import { apiGet } from './api';
+import { Pager } from './features/shared/pager';
+import './features/shared/record-form.css';
 import {
   AppButton,
   DataTable,
@@ -26,8 +28,11 @@ type AuditEvent = {
   actor?: { email: string; employee?: { firstName: string; lastName: string } | null } | null;
 };
 
+const AUDIT_PAGE_SIZE = 25;
+
 export function AuditLogsPage() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [pageState, setPageState] = useState({ key: '', page: 1 });
   const [query, setQuery] = useState('');
   const [actor, setActor] = useState('');
   const [action, setAction] = useState('');
@@ -58,6 +63,8 @@ export function AuditLogsPage() {
   );
   const actions = useMemo(() => Array.from(new Set(events.map((event) => event.action))).sort(), [events]);
   const resources = useMemo(() => Array.from(new Set(events.map((event) => event.resourceType))).sort(), [events]);
+  const filterKey = [query, actor, action, resource].join('|');
+  const page = pageState.key === filterKey ? pageState.page : 1;
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
     return events.filter((event) => {
@@ -133,43 +140,51 @@ export function AuditLogsPage() {
           action={<AppButton onClick={() => void load()}>Try again</AppButton>}
         />
       ) : filtered.length ? (
-        <DataTable label="Organization audit events">
-          <table>
-            <thead>
-              <tr>
-                <th>Actor</th>
-                <th>Action</th>
-                <th>Resource</th>
-                <th>Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((event) => {
-                const actorName = event.actor?.employee
-                  ? `${event.actor.employee.firstName} ${event.actor.employee.lastName}`
-                  : event.actor?.email || 'System';
-                return (
-                  <tr key={event.id}>
-                    <td>
-                      <b>{actorName}</b>
-                      {event.actor?.employee && <small>{event.actor.email}</small>}
-                    </td>
-                    <td>
-                      <StatusBadge status={event.action} />
-                    </td>
-                    <td>
-                      <b>{event.resourceType}</b>
-                      <small>{event.resourceId ? 'Recorded resource' : 'Organization event'}</small>
-                    </td>
-                    <td>
-                      <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </DataTable>
+        <>
+          <DataTable label="Organization audit events">
+            <table>
+              <thead>
+                <tr>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Resource</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice((page - 1) * AUDIT_PAGE_SIZE, page * AUDIT_PAGE_SIZE).map((event) => {
+                  const actorName = event.actor?.employee
+                    ? `${event.actor.employee.firstName} ${event.actor.employee.lastName}`
+                    : event.actor?.email || 'System';
+                  return (
+                    <tr key={event.id}>
+                      <td>
+                        <b>{actorName}</b>
+                        {event.actor?.employee && <small>{event.actor.email}</small>}
+                      </td>
+                      <td>
+                        <StatusBadge status={event.action} />
+                      </td>
+                      <td>
+                        <b>{formatStatus(event.resourceType)}</b>
+                        <small>{event.resourceId ? `ID ${event.resourceId.slice(0, 8)}` : 'Organization event'}</small>
+                      </td>
+                      <td>
+                        <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </DataTable>
+          <Pager
+            page={page}
+            pageSize={AUDIT_PAGE_SIZE}
+            total={filtered.length}
+            onChange={(next) => setPageState({ key: filterKey, page: next })}
+          />
+        </>
       ) : (
         <EmptyState
           title="No audit events match"

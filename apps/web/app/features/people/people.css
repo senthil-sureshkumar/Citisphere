@@ -1,0 +1,72 @@
+.people-page {
+  display: grid;
+  gap: 16px;
+}
+.people-filters {
+  display: grid;
+  gap: 10px;
+}
+.people-table td small,
+.people-table th small {
+  display: block;
+  color: var(--text-muted);
+}
+.people-table tr.is-clickable {
+  cursor: pointer;
+}
+.people-table tr.is-clickable:hover,
+.people-table tr.is-selected {
+  background: var(--surface-subtle);
+}
+.people-table tr.is-clickable:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
+}
+.people-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.people-cell strong {
+  display: block;
+}
+.people-page .directory-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+}
+.people-page .directory-pagination > span:first-child {
+  margin-right: auto;
+  color: var(--text-muted);
+}
+.person-drawer {
+  display: grid;
+  gap: 16px;
+}
+.people-muted {
+  color: var(--text-muted);
+  margin: 0;
+}
+.person-overview {
+  display: grid;
+  gap: 16px;
+}
+/* Keep Employee, Department and Status visible on narrower screens; drop the secondary columns first. */
+@media (max-width: 1280px) {
+  .people-table th:nth-child(5),
+  .people-table td:nth-child(5),
+  .people-table th:nth-child(6),
+  .people-table td:nth-child(6) {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .people-table th:nth-child(2),
+  .people-table td:nth-child(2),
+  .people-table th:nth-child(4),
+  .people-table td:nth-child(4) {
+    display: none;
+  }
+}

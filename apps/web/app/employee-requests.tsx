@@ -15,6 +15,7 @@ import {
   Select,
   StatusBadge,
   Textarea,
+  formatStatus,
 } from './ui-foundation';
 
 import type { RoleName } from './workspace-role';
@@ -146,7 +147,7 @@ export function RequestsPage({ role }: { role: RoleName }) {
                 </span>
                 <div>
                   <small>
-                    {item.category} · {item.priority}
+                    {formatStatus(item.category)} · {formatStatus(item.priority)}
                   </small>
                   <h3>{item.subject}</h3>
                   <p>{item.description}</p>

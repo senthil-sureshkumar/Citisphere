@@ -12,6 +12,7 @@ import {
   SectionHeader,
   StatusBadge,
   Tabs,
+  formatStatus,
 } from './ui-foundation';
 
 type Attendance = {
@@ -262,7 +263,7 @@ export function HrEmployeeRecords({ employeeId, employeeName }: { employeeId: st
                     <b>{row.title}</b>
                     <small>{row.fileName}</small>
                   </td>
-                  <td>{row.category}</td>
+                  <td>{formatStatus(row.category)}</td>
                   <td>{date(row.createdAt)}</td>
                   <td>
                     <a className="ui-button ui-button-ghost" href={apiFileUrl(`/documents/${row.id}/content`)}>

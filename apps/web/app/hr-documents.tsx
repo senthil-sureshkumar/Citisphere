@@ -1,5 +1,7 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
+import './features/shared/record-form.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, FileText, Search, Trash2, Upload } from 'lucide-react';
 import { apiFileUrl, apiGet, apiRequest, apiUploadDocument } from './api';
@@ -201,14 +203,19 @@ export function HrDocumentsPage() {
             <div>
               <b>{document.title}</b>
               <small>
-                {document.employee.firstName} {document.employee.lastName} · {document.category} ·{' '}
+                {document.employee.firstName} {document.employee.lastName} · {formatStatus(document.category)} ·{' '}
                 {formatFileSize(document.sizeBytes)}
               </small>
               <details>
                 <summary>Document details</summary>
-                <span>File: {document.fileName}</span>
-                <span>Type: {document.contentType}</span>
-                <span>Uploaded: {new Date(document.createdAt).toLocaleString()}</span>
+                <dl className="document-details">
+                  <dt>File</dt>
+                  <dd>{document.fileName}</dd>
+                  <dt>Type</dt>
+                  <dd>{document.contentType}</dd>
+                  <dt>Uploaded</dt>
+                  <dd>{new Date(document.createdAt).toLocaleString()}</dd>
+                </dl>
               </details>
             </div>
             <div className="document-actions">

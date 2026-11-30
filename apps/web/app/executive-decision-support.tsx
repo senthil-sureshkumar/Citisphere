@@ -1,5 +1,6 @@
 'use client';
 
+import { formatStatus } from './ui-foundation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -306,7 +307,7 @@ export function ExecutiveDecisionSupport({
                   <header>
                     <b>{insightLabels[insight.type] ?? insight.type.replaceAll('_', ' ')}</b>
                     <strong>
-                      {insight.severity} · {insight.status}
+                      {formatStatus(insight.severity)} · {formatStatus(insight.status)}
                     </strong>
                   </header>
                   <p>{insight.explanation}</p>
@@ -365,7 +366,7 @@ export function ExecutiveDecisionSupport({
                 <section>
                   <GitBranch size={17} />
                   <div>
-                    <small>Scenario · {scenario.status}</small>
+                    <small>Scenario · {formatStatus(scenario.status)}</small>
                     <b>
                       {scenario.name} v{scenario.version}
                     </b>
@@ -383,7 +384,7 @@ export function ExecutiveDecisionSupport({
                 <section className={!linkedPlan ? 'pending' : ''}>
                   <ClipboardCheck size={17} />
                   <div>
-                    <small>Workforce Plan{linkedPlan ? ` · ${linkedPlan.status}` : ''}</small>
+                    <small>Workforce Plan{linkedPlan ? ` · ${formatStatus(linkedPlan.status)}` : ''}</small>
                     <b>{linkedPlan?.name ?? 'No linked plan'}</b>
                     <p>
                       {linkedPlan
@@ -403,7 +404,7 @@ export function ExecutiveDecisionSupport({
                 <section className={!linkedDemand ? 'pending' : ''}>
                   <BriefcaseBusiness size={17} />
                   <div>
-                    <small>Recruitment Demand{linkedDemand ? ` · ${linkedDemand.status}` : ''}</small>
+                    <small>Recruitment Demand{linkedDemand ? ` · ${formatStatus(linkedDemand.status)}` : ''}</small>
                     <b>{linkedDemand ? `${linkedDemand.requiredHeadcount} required` : 'No linked demand'}</b>
                     <p>
                       {linkedDemand
@@ -444,8 +445,8 @@ export function ExecutiveDecisionSupport({
               <div>
                 <b>{plan.name}</b>
                 <small>
-                  {plan.status} · {plan.department?.name ?? 'Entire organization'} · gap {plan.workforceGap} · updated{' '}
-                  {new Date(plan.updatedAt).toLocaleString()}
+                  {formatStatus(plan.status)} · {plan.department?.name ?? 'Entire organization'} · gap{' '}
+                  {plan.workforceGap} · updated {new Date(plan.updatedAt).toLocaleString()}
                 </small>
                 <small>
                   Related scenario:{' '}

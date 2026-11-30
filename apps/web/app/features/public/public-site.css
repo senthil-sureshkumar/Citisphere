@@ -1,0 +1,86 @@
+.request-access-form {
+  display: grid;
+  gap: 14px;
+}
+.request-access-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.request-access-form footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.request-access-trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.request-access-done {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  color: var(--text-secondary);
+}
+.request-access-done svg {
+  color: var(--status-success);
+}
+@media (max-width: 640px) {
+  .request-access-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Landing page on phones: one compact row in the top bar, one primary action in the hero. */
+.site-nav .nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.site-nav .nav-actions .button {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .site-nav {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .site-nav .nav-actions .link-button {
+    min-height: 40px;
+    padding: 0 12px;
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: none;
+    font-size: 0.9rem;
+  }
+  .site-nav .nav-actions .button.small {
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 0.9rem;
+  }
+  .hero-actions .hero-signin {
+    display: none;
+  }
+}
+
+.access-request-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.access-request-row small {
+  display: block;
+  color: var(--text-muted);
+}
+.access-request-row select {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}

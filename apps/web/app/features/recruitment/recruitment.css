@@ -1,0 +1,103 @@
+.recruitment-page {
+  display: grid;
+  gap: 16px;
+}
+.recruitment-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.recruitment-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recruitment-filters > * {
+  min-width: 200px;
+}
+.pipeline-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x proximity;
+}
+.pipeline-column {
+  scroll-snap-align: start;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  min-height: 160px;
+}
+.pipeline-column > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pipeline-column > header span {
+  min-width: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 0.8rem;
+}
+.pipeline-cards {
+  display: grid;
+  gap: 8px;
+}
+.pipeline-cards article {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.pipeline-person {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.pipeline-person > div {
+  min-width: 0;
+  display: grid;
+}
+.pipeline-person small,
+.pipeline-person em {
+  color: var(--text-muted);
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+.pipeline-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+.pipeline-hired {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-success);
+  font-weight: 600;
+}
+.recruitment-page td small {
+  display: block;
+  color: var(--text-muted);
+}
+.recruitment-page tr.is-clickable {
+  cursor: pointer;
+}
+.recruitment-page tr.is-clickable:hover {
+  background: var(--surface-subtle);
+}
