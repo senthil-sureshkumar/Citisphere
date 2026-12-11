@@ -1,0 +1,148 @@
+/* CitiSphere design tokens: single source of truth for colour, radius and shadow. Component styles that use them live in components.css. */
+:root {
+  /* Brand */
+  --cs-plum: #2e2926;
+  --cs-plum-deep: #4a4440;
+  --cs-rose: #6cbee4;
+  --cs-peach: #fac344;
+  --cs-lavender: #e2f2f9;
+  /* Surfaces */
+  --cs-bg: #f5f3f2;
+  --cs-ivory: #fdfcfa;
+  --cs-card: #ffffff;
+  --cs-border: #e6e4e2;
+  --cs-hover: #edecea;
+  /* Text (secondary is the AA-safe variant of #827B87) */
+  --cs-text: #2e2926;
+  --cs-text-2: #6e6660;
+  --cs-text-muted: #8a837d;
+  /* Semantic */
+  --cs-success-bg: #e2f9e9;
+  --cs-success-fg: #205525;
+  --cs-warning-bg: #fef3c7;
+  --cs-warning-fg: #a04a08;
+  --cs-danger-bg: #fbe4e1;
+  --cs-danger-fg: #a63a32;
+  --cs-info-bg: #e2f2f9;
+  --cs-info-fg: #164f6b;
+  --cs-insight-bg: #e2f2f9;
+  --cs-insight-fg: #4a4440;
+  --cs-pending-bg: #f9f2e2;
+  --cs-pending-fg: #a04a08;
+  /* Chart sequence */
+  --cs-chart-1: #2e2926;
+  --cs-chart-2: #6cbee4;
+  --cs-chart-3: #fac344;
+  --cs-chart-4: #164f6b;
+  --cs-chart-5: #2f95c6;
+  --cs-chart-6: #a89f97;
+
+  /* Map onto the existing token layers so every screen picks the palette up */
+  --pearl: var(--cs-bg);
+  --paper: var(--cs-card);
+  --ink: var(--cs-text);
+  --muted: var(--cs-text-2);
+  --blue: var(--cs-plum);
+  --line: var(--cs-border);
+  --surface-subtle: #faf9f8;
+  --text-primary: var(--cs-text);
+  --text-secondary: var(--cs-text-2);
+  --text-muted: var(--cs-text-2);
+  --brand-primary: var(--cs-plum);
+  --status-success: var(--cs-success-fg);
+  --status-warning: var(--cs-warning-fg);
+  --status-error: var(--cs-danger-fg);
+  --status-info: var(--cs-info-fg);
+  --product-accent: var(--cs-plum);
+  --product-accent-strong: var(--cs-plum-deep);
+  --product-accent-soft: var(--cs-lavender);
+  --product-canvas: var(--cs-bg);
+  --product-border: var(--cs-border);
+  --product-shadow: 0 6px 20px rgba(46, 41, 38, 0.06);
+  --shadow: 0 14px 38px rgba(46, 41, 38, 0.08);
+  --shadow-subtle: 0 2px 10px rgba(46, 41, 38, 0.05);
+  --ui-success: var(--cs-success-fg);
+  --ui-success-soft: var(--cs-success-bg);
+  --ui-warning: var(--cs-warning-fg);
+  --ui-warning-soft: var(--cs-warning-bg);
+  --ui-danger: var(--cs-danger-fg);
+  --ui-danger-soft: var(--cs-danger-bg);
+  --ui-info: var(--cs-info-fg);
+  --ui-info-soft: var(--cs-info-bg);
+  --ui-brand-soft: var(--cs-lavender);
+  --ui-surface-subtle: #faf9f8;
+  --ui-soft: var(--cs-hover);
+}
+body {
+  background: var(--cs-bg);
+  color: var(--cs-text);
+}
+
+/* App shell: ivory sidebar and top bar, lavender active state with plum indicator */
+aside.workspace-nav,
+.workspace-header {
+  background: var(--cs-ivory) !important;
+  border-color: var(--cs-border) !important;
+}
+aside.workspace-nav nav button.active,
+aside.workspace-nav .role-nav button.active,
+.workspace-nav-group nav > button.active {
+  background: var(--cs-lavender) !important;
+  color: var(--cs-plum-deep) !important;
+  box-shadow: inset 3px 0 0 var(--cs-plum) !important;
+}
+aside.workspace-nav nav button:hover:not(.active) {
+  background: var(--cs-hover) !important;
+}
+
+/* Buttons and focus */
+.button,
+.ui-button.is-primary {
+  background: var(--cs-plum);
+  color: #fff;
+}
+.button:hover,
+.ui-button.is-primary:hover {
+  background: var(--cs-plum-deep);
+}
+:where(a, button, input, select, textarea, [role='tab']):focus-visible {
+  outline: 2px solid var(--cs-plum);
+  outline-offset: 2px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--cs-plum);
+  box-shadow: 0 0 0 3px rgba(46, 41, 38, 0.18);
+}
+
+/* Status badges: semantic pairs */
+.ui-status-badge.is-success {
+  background: var(--cs-success-bg);
+  color: var(--cs-success-fg);
+  border-color: transparent;
+}
+.ui-status-badge.is-warning {
+  background: var(--cs-warning-bg);
+  color: var(--cs-warning-fg);
+  border-color: transparent;
+}
+.ui-status-badge.is-danger {
+  background: var(--cs-danger-bg);
+  color: var(--cs-danger-fg);
+  border-color: transparent;
+}
+.ui-status-badge.is-info {
+  background: var(--cs-info-bg);
+  color: var(--cs-info-fg);
+  border-color: transparent;
+}
+.ui-status-badge.is-neutral {
+  background: var(--cs-hover);
+  color: var(--cs-text-2);
+}
+.ui-stat-value,
+.ui-data-table td,
+.ui-data-table th {
+  font-variant-numeric: tabular-nums;
+}

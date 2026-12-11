@@ -1,10 +1,10 @@
 :root {
-  --product-accent: #3730a3;
-  --product-accent-strong: #3730a3;
-  --product-accent-soft: #f1f5f9;
+  --product-accent: #4a4440;
+  --product-accent-strong: #4a4440;
+  --product-accent-soft: #edecea;
   --product-surface: #ffffff;
-  --product-canvas: #f8fafc;
-  --product-border: #e2e8f0;
+  --product-canvas: #faf9f8;
+  --product-border: #e6e4e2;
   --product-radius: 11px;
   --product-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
 }
@@ -61,7 +61,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .accessible-workspace .connected-page .button.small {
   min-height: 40px;
-  border-radius: 10px !important;
+  border-radius: 10px;
 }
 
 .accessible-workspace button:not(:disabled),
@@ -93,8 +93,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .accessible-workspace :is(input, select, textarea):disabled {
   cursor: not-allowed;
-  color: #5f6877;
-  background: #f1f5f9;
+  color: #6e6660;
+  background: #edecea;
   opacity: 1;
 }
 
@@ -168,7 +168,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav:hover {
-    scrollbar-color: rgba(79, 70, 229, 0.34) transparent;
+    scrollbar-color: rgba(46, 41, 38, 0.34) transparent;
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav::-webkit-scrollbar {
@@ -181,7 +181,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav:hover::-webkit-scrollbar-thumb {
-    background: rgba(79, 70, 229, 0.34);
+    background: rgba(46, 41, 38, 0.34);
   }
 
   body main.workspace-shell.role-workspace > aside.workspace-nav .role-nav nav {
@@ -218,7 +218,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  color: #5f6877;
+  color: #6e6660;
   background: transparent;
   font-size: 12px;
   font-weight: 750;
@@ -264,13 +264,13 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .leave-balance-grid :is(small, em) {
-  color: #5f6877;
+  color: #6e6660;
   font-size: 11px;
   font-style: normal;
 }
 
 .leave-balance-grid b {
-  color: #3730a3;
+  color: #4a4440;
   font-size: 16px;
 }
 
@@ -286,14 +286,14 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .leave-center .live-request-list footer .danger-action {
-  border-color: #e2e8f0;
-  color: #b91c1c;
+  border-color: #e6e4e2;
+  color: #a63a32;
   background: #ffffff;
 }
 
 .leave-center .live-request-list footer .danger-action:hover {
   border-color: #c8ced9;
-  background: #eef2ff;
+  background: #edecea;
 }
 
 .accessible-workspace .notification-filters button {
@@ -312,8 +312,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .workspace-tab-list > button:hover {
-  color: #3730a3;
-  background: #f1f5f9;
+  color: #4a4440;
+  background: #edecea;
 }
 
 .workspace-tab-list > button.active {
@@ -349,7 +349,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .demand-summary small {
-  color: #5f6877;
+  color: #6e6660;
 }
 
 .recruitment-demand-list {
@@ -385,7 +385,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .recruitment-demand-list :is(small, time) {
-  color: #5f6877;
+  color: #6e6660;
   font-size: 11px;
 }
 
@@ -405,7 +405,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
   background: rgba(18, 21, 28, 55%);
 }
 
@@ -438,25 +437,22 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .demand-opening-form > header p:last-child {
   margin-top: 6px;
-  color: #5f6877;
+  color: #6e6660;
 }
 
 .demand-context {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 20px 0;
 }
 
 .demand-context > div {
-  padding: 12px;
   border: 1px solid var(--product-border);
   border-radius: 10px;
   background: var(--product-accent-soft);
 }
 
 .demand-context dt {
-  color: #5f6877;
+  color: #6e6660;
   font-size: 11px;
   font-weight: 750;
 }
@@ -504,8 +500,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .demand-form-grid input[readonly] {
-  color: #5f6877;
-  background: #f8fafc;
+  color: #6e6660;
+  background: #faf9f8;
 }
 
 .demand-opening-form > footer {
@@ -514,7 +510,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .public-pricing {
-  background: #f8fafc;
+  background: #faf9f8;
 }
 
 .public-pricing .billing-toggle {
@@ -623,16 +619,16 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   --ui-canvas: var(--product-canvas);
   --ui-border: var(--product-border);
   --ui-border-strong: #c8ced9;
-  --ui-text: #111827;
-  --ui-muted: #5f6877;
-  --ui-success: #15803d;
-  --ui-success-soft: #dcfce7;
-  --ui-warning: #b45309;
+  --ui-text: #2e2926;
+  --ui-muted: #6e6660;
+  --ui-success: #205525;
+  --ui-success-soft: #dceddd;
+  --ui-warning: #a04a08;
   --ui-warning-soft: #fef3c7;
-  --ui-danger: #b91c1c;
-  --ui-danger-soft: #fee2e2;
-  --ui-info: #3730a3;
-  --ui-info-soft: #e0e7ff;
+  --ui-danger: #a63a32;
+  --ui-danger-soft: #fbe4e1;
+  --ui-info: #4a4440;
+  --ui-info-soft: #e2f2f9;
   --ui-radius: var(--product-radius);
   --ui-shadow: var(--product-shadow);
 }
@@ -667,7 +663,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-page-header h2,
 .ui-section-header h3 {
   margin: 0;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   letter-spacing: -0.025em;
 }
 
@@ -683,7 +679,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-section-header p {
   max-width: 760px;
   margin: 5px 0 0;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -702,7 +698,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 7px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 11px;
 }
 
@@ -810,9 +806,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-button-danger {
-  border-color: color-mix(in srgb, var(--ui-danger, #b91c1c) 28%, transparent);
-  color: var(--ui-danger, #b91c1c);
-  background: var(--ui-danger-soft, #eef2ff);
+  border-color: color-mix(in srgb, var(--ui-danger, #a63a32) 28%, transparent);
+  color: var(--ui-danger, #a63a32);
+  background: var(--ui-danger-soft, #edecea);
 }
 
 .ui-button-icon {
@@ -820,7 +816,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   min-width: 38px;
   padding: 0;
   border-color: var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   background: #fff;
 }
 
@@ -880,12 +876,12 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-stat-card small,
 .ui-stat-card p {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
 .ui-stat-card strong {
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   font-size: 21px;
 }
 
@@ -894,30 +890,28 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-stat-card.is-success .ui-stat-icon {
-  color: var(--ui-success, #111827);
-  background: var(--ui-success-soft, #f1f5f9);
+  color: var(--ui-success, #2e2926);
+  background: var(--ui-success-soft, #edecea);
 }
 
 .ui-stat-card.is-warning .ui-stat-icon {
-  color: var(--ui-warning, #b45309);
-  background: var(--ui-warning-soft, #eef2ff);
+  color: var(--ui-warning, #a04a08);
+  background: var(--ui-warning-soft, #edecea);
 }
 
 .ui-stat-card.is-info .ui-stat-icon {
-  color: var(--ui-info, #3730a3);
-  background: var(--ui-info-soft, #f1f5f9);
+  color: var(--ui-info, #4a4440);
+  background: var(--ui-info-soft, #edecea);
 }
 
 .ui-status-badge {
   width: fit-content;
-  max-width: 100%;
   padding: 5px 8px;
   border: 1px solid transparent;
   border-radius: 999px;
   font-size: 9px;
   font-weight: 850;
   letter-spacing: 0.035em;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -931,33 +925,33 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-status-badge.is-success {
-  border-color: #e2e8f0;
-  color: var(--ui-success, #111827);
-  background: var(--ui-success-soft, #f1f5f9);
+  border-color: #e6e4e2;
+  color: var(--ui-success, #2e2926);
+  background: var(--ui-success-soft, #edecea);
 }
 
 .ui-status-badge.is-warning {
-  border-color: #e2e8f0;
-  color: var(--ui-warning, #b45309);
-  background: var(--ui-warning-soft, #eef2ff);
+  border-color: #e6e4e2;
+  color: var(--ui-warning, #a04a08);
+  background: var(--ui-warning-soft, #edecea);
 }
 
 .ui-status-badge.is-danger {
-  border-color: #e2e8f0;
-  color: var(--ui-danger, #b91c1c);
-  background: var(--ui-danger-soft, #eef2ff);
+  border-color: #e6e4e2;
+  color: var(--ui-danger, #a63a32);
+  background: var(--ui-danger-soft, #edecea);
 }
 
 .ui-status-badge.is-info {
-  border-color: #e2e8f0;
-  color: var(--ui-info, #3730a3);
-  background: var(--ui-info-soft, #f1f5f9);
+  border-color: #e6e4e2;
+  color: var(--ui-info, #4a4440);
+  background: var(--ui-info-soft, #edecea);
 }
 
 .ui-status-badge.is-neutral {
   border-color: var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5f6877);
-  background: #f8fafc;
+  color: var(--ui-muted, #6e6660);
+  background: #faf9f8;
 }
 
 .ui-status-pair {
@@ -970,9 +964,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-state {
   min-height: 132px;
   padding: 20px;
-  border: 1px dashed var(--ui-border-strong, #e2e8f0);
+  border: 1px dashed var(--ui-border-strong, #e6e4e2);
   border-radius: var(--ui-radius, 11px);
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   background: #ffffff;
   text-align: center;
   display: flex;
@@ -995,7 +989,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state b {
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   font-size: 13px;
 }
 
@@ -1006,9 +1000,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-state.is-error {
-  border-color: #e2e8f0;
-  color: var(--ui-danger, #b91c1c);
-  background: var(--ui-danger-soft, #eef2ff);
+  border-color: #e6e4e2;
+  color: var(--ui-danger, #a63a32);
+  background: var(--ui-danger-soft, #edecea);
 }
 
 .ui-feedback {
@@ -1017,25 +1011,25 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   gap: 9px;
   margin-bottom: 14px;
   padding: 11px 13px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e6e4e2;
   border-radius: 10px;
-  color: var(--ui-info, #3730a3);
-  background: var(--ui-info-soft, #f1f5f9);
+  color: var(--ui-info, #4a4440);
+  background: var(--ui-info-soft, #edecea);
   font-size: 11px;
   font-weight: 700;
   line-height: 1.5;
 }
 
 .ui-feedback.is-success {
-  border-color: #e2e8f0;
-  color: var(--ui-success, #111827);
-  background: var(--ui-success-soft, #f1f5f9);
+  border-color: #e6e4e2;
+  color: var(--ui-success, #2e2926);
+  background: var(--ui-success-soft, #edecea);
 }
 
 .ui-feedback.is-error {
-  border-color: #e2e8f0;
-  color: var(--ui-danger, #b91c1c);
-  background: var(--ui-danger-soft, #eef2ff);
+  border-color: #e6e4e2;
+  color: var(--ui-danger, #a63a32);
+  background: var(--ui-danger-soft, #edecea);
 }
 
 .ui-tabs {
@@ -1055,7 +1049,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 0 12px;
   border: 0;
   border-radius: 8px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   background: transparent;
   font: inherit;
   font-size: 11px;
@@ -1085,25 +1079,25 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   display: grid;
   gap: 5px;
   min-width: 0;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   font-size: 11px;
   font-weight: 750;
 }
 
 .ui-form-field > span > em {
-  color: var(--ui-danger, #b91c1c);
+  color: var(--ui-danger, #a63a32);
   font-style: normal;
 }
 
 .ui-form-field > small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
   font-weight: 550;
   line-height: 1.45;
 }
 
 .ui-form-field.has-error > small {
-  color: var(--ui-danger, #b91c1c);
+  color: var(--ui-danger, #a63a32);
 }
 
 .ui-input,
@@ -1116,7 +1110,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 8px 11px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 10px;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   background: #fff;
   font: inherit;
   font-size: 12px;
@@ -1135,7 +1129,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 8px 10px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 10px;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   background: #fff;
   font: inherit;
   font-size: 12px;
@@ -1195,8 +1189,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-input:disabled,
 .ui-select:disabled,
 .ui-textarea:disabled {
-  color: #5f6877;
-  background: #f1f5f9;
+  color: #6e6660;
+  background: #edecea;
 }
 
 .ui-form-grid {
@@ -1219,7 +1213,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   z-index: 1;
   top: 50%;
   left: 12px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -1260,7 +1254,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-filter-result {
   flex: 0 0 auto;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
@@ -1288,8 +1282,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .ui-data-table th {
-  color: var(--ui-muted, #5f6877);
-  background: #f8fafc;
+  color: var(--ui-muted, #6e6660);
+  background: #faf9f8;
   font-size: 9px;
   font-weight: 850;
   letter-spacing: 0.05em;
@@ -1379,7 +1373,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-overlay-panel > header p {
   margin-top: 5px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 11px;
 }
 
@@ -1435,7 +1429,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-timeline :is(p, time) {
   margin: 4px 0 0;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
@@ -1494,7 +1488,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-profile-summary p,
 .ui-profile-summary small {
   margin-top: 3px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
@@ -1505,42 +1499,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-profile-metadata > * {
   display: block;
-}
-
-.people-workbench > aside .ui-filter-bar {
-  align-items: stretch;
-  flex-direction: column;
-}
-
-.people-workbench > aside .ui-filter-bar > div {
-  flex-direction: column;
-}
-
-.people-workbench > aside .ui-filter-bar .ui-select {
-  width: 100%;
-}
-
-.people-workbench > aside .ui-filter-result {
-  padding: 0 2px;
-}
-
-.people-list > button > .ui-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
-
-.people-list > button {
-  flex: 0 0 auto;
-}
-
-.people-list > button > .ui-status-badge {
-  grid-column: 3;
-  width: fit-content;
-  height: auto;
-  padding: 5px 8px;
-  border-radius: 999px;
-  display: inline-flex;
 }
 
 .ui-progress > div {
@@ -1556,7 +1514,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: #edecea;
 }
 
 .ui-progress > i > span {
@@ -1570,7 +1528,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .ui-progress > small {
   display: block;
   margin-top: 6px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
@@ -1606,7 +1564,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .ui-action-panel p {
   margin-top: 4px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
 }
 
@@ -1628,7 +1586,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   margin-top: 13px;
   padding-top: 11px;
   border-top: 1px solid var(--ui-border, var(--product-border));
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1643,7 +1601,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 12px;
   overflow: hidden;
   border-radius: 7px;
-  background: linear-gradient(90deg, #f1f5f9 25%, #ffffff 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, #edecea 25%, #ffffff 50%, #edecea 75%);
   background-size: 200% 100%;
   animation: ui-skeleton 1.4s ease infinite;
 }
@@ -1713,15 +1671,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
     grid-column: 2;
     justify-self: start;
   }
-
-  .people-list > button > .ui-status-badge {
-    grid-column: 3;
-    justify-self: end;
-  }
-
-  .people-list > button {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-  }
 }
 
 @media (max-width: 520px) {
@@ -1736,14 +1685,12 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
     width: 100%;
   }
 
-  .ui-form-actions,
-  .button-row {
+  .ui-form-actions {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .ui-form-actions > :is(.ui-button, .button),
-  .button-row > :is(.ui-button, .button) {
+  .ui-form-actions > :is(.ui-button, .button) {
     width: 100%;
   }
 
@@ -1797,21 +1744,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 /* Video correction pass: bounded dense surfaces and resilient metadata composition. */
-.hr-talent-tabs .job-context.job-context {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-
-.hr-talent-tabs .job-context > article {
-  min-width: 240px;
-  min-height: 104px;
-  align-content: start;
-}
-
-.hr-talent-tabs .job-context :is(b, small, strong),
-.hr-talent-tabs .candidate-copy :is(b, small, em) {
-  word-break: normal;
-  overflow-wrap: break-word;
-}
 
 .talent-pipeline-shell {
   min-width: 0;
@@ -1894,7 +1826,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .employee-request-title small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.68rem;
   font-weight: 650;
 }
@@ -1908,7 +1840,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   padding: 15px;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .employee-leave-disclosure .employee-leave-form,
@@ -1932,13 +1864,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   position: sticky;
   z-index: 1;
   top: 0;
-}
-
-.people-workbench > main > .ui-profile-summary {
-  position: sticky;
-  z-index: 4;
-  top: 0;
-  box-shadow: 0 8px 18px rgba(18, 21, 28, 7%);
 }
 
 .hr-operations-tabs .connected-page {
@@ -1977,7 +1902,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .settings-read-summary dt {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.055em;
@@ -1986,7 +1911,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .settings-read-summary dd {
   margin-top: 4px;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   font-size: 0.8rem;
   font-weight: 700;
   overflow-wrap: break-word;
@@ -2059,7 +1984,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .explainable-register .explainable-card.is-resolved {
   opacity: 0.72;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .explainable-register .explainable-card.is-resolved .explainable-evidence-disclosure:not([open]) {
@@ -2067,27 +1992,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .explainable-detected {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.65rem;
-}
-
-.executive-decision-support > .role-overview-hero {
-  min-height: 0;
-  padding-block: 18px;
-}
-
-.executive-decision-support > .role-overview-hero h2 {
-  max-width: 780px;
-  font-size: clamp(1.55rem, 2.4vw, 2.15rem);
-}
-
-.executive-decision-support .executive-scope-context {
-  margin-top: 9px;
-  padding-top: 8px;
-}
-
-.report-center .report-dataset-grid {
-  align-items: start;
 }
 
 .report-center .report-dataset {
@@ -2162,10 +2068,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 @media (max-width: 520px) {
-  .hr-talent-tabs .job-context > article {
-    min-width: 0;
-  }
-
   .ui-stat-grid.employee-analytics-stats,
   .workforce-intelligence-page .workforce-kpi-grid,
   .workforce-intelligence-page .workforce-range-controls {
@@ -2225,8 +2127,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   --ui-brand-border: var(--product-accent);
   --ui-surface: var(--product-surface);
   --ui-surface-subtle: var(--product-canvas);
-  --ui-text: #111827;
-  --ui-muted: #5f6877;
+  --ui-text: #2e2926;
+  --ui-muted: #6e6660;
   display: grid;
   gap: 24px;
 }
@@ -2269,7 +2171,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .employee-home-columns,
 .employee-profile-bottom,
-.employee-leave-layout,
 .attendance-layout {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2279,7 +2180,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .employee-home-columns > section,
 .employee-profile-bottom > section,
-.employee-leave-layout > section,
 .attendance-layout > section,
 .attendance-calendar,
 .employee-profile-sections > section,
@@ -2379,22 +2279,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   font-style: normal;
 }
 
-.employee-profile-form .form-title {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.employee-profile-form .form-title h3,
-.employee-profile-form .form-title p {
-  margin: 0;
-}
-
-.employee-profile-form .form-title p {
-  margin-top: 4px;
-  color: var(--ui-muted);
-}
-
 .employee-security-summary {
   display: grid;
   gap: 10px;
@@ -2430,7 +2314,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .attendance-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 5px;
 }
 
 .attendance-weekdays {
@@ -2447,7 +2330,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   min-height: 64px;
   padding: 7px;
   border: 1px solid var(--ui-border-soft);
-  border-radius: 9px;
   background: var(--ui-surface-subtle);
 }
 
@@ -2473,10 +2355,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   font-size: 0.62rem;
 }
 
-.attendance-calendar-grid .attendance-calendar-mobile-status {
-  display: none;
-}
-
 .leave-balance-cards {
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
 }
@@ -2489,7 +2367,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .leave-upcoming-list button {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 10px;
   align-items: center;
   width: 100%;
   padding: 11px;
@@ -2521,7 +2398,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .leave-policy-summary {
   margin-top: 12px;
   padding: 12px;
-  border-radius: var(--ui-radius-md);
   background: var(--ui-brand-soft);
 }
 
@@ -2539,7 +2415,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
   .employee-home-columns,
   .employee-profile-bottom,
-  .employee-leave-layout,
   .attendance-layout {
     grid-template-columns: 1fr;
   }
@@ -2611,19 +2486,6 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
     text-transform: uppercase;
   }
 }
-.inline-feedback {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  padding: 11px 14px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #f8fafc;
-  color: #5f6877;
-  font-size: 12px;
-  font-weight: 700;
-}
 
 /* Employee workspace: growth, analytics, pay, files and personal activity. */
 .employee-growth-page,
@@ -2634,16 +2496,16 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .employee-notifications-page,
 .personal-activity-page,
 .employee-engagement-page {
-  --ui-brand: var(--tenant-color, #3730a3);
-  --ui-brand-strong: #3730a3;
-  --ui-brand-soft: #f1f5f9;
-  --ui-brand-border: #e2e8f0;
+  --ui-brand: var(--tenant-color, #4a4440);
+  --ui-brand-strong: #4a4440;
+  --ui-brand-soft: #edecea;
+  --ui-brand-border: #e6e4e2;
   --ui-surface: #fff;
   --ui-surface-subtle: #ffffff;
-  --ui-border: #e2e8f0;
-  --ui-border-soft: #e2e8f0;
-  --ui-text: #111827;
-  --ui-muted: #5f6877;
+  --ui-border: #e6e4e2;
+  --ui-border-soft: #e6e4e2;
+  --ui-text: #2e2926;
+  --ui-muted: #6e6660;
 }
 
 .employee-growth-stats,
@@ -2810,7 +2672,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   min-height: 8px;
   justify-self: center;
   border-radius: 8px 8px 3px 3px;
-  background: linear-gradient(180deg, var(--ui-brand), #3730a3);
+  background: linear-gradient(180deg, var(--ui-brand), #4a4440);
 }
 
 .employee-bar-chart b,
@@ -2989,8 +2851,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   align-items: center;
   padding: 12px;
   border-radius: 10px;
-  background: #f1f5f9;
-  color: #15803d;
+  background: #edecea;
+  color: #205525;
   font-weight: 700;
 }
 .employee-pulse-list footer {
@@ -3066,9 +2928,9 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .people-detail-facts > div {
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--ui-border, #e2e8f0);
+  border: 1px solid var(--ui-border, #e6e4e2);
   border-radius: 11px;
-  background: var(--ui-soft, #f8fafc);
+  background: var(--ui-soft, #faf9f8);
 }
 
 .people-detail-facts dt,
@@ -3077,7 +2939,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 }
 
 .people-detail-facts dt {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3086,13 +2948,8 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .people-detail-facts dd {
   margin-top: 4px;
-  color: var(--ui-text, #15803d);
+  color: var(--ui-text, var(--ink));
   font-weight: 650;
-}
-
-.hr-recent-activity {
-  margin-top: 16px;
-  padding: 18px;
 }
 
 .role-attention-copy {
@@ -3103,7 +2960,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .role-attention-copy small {
   overflow: hidden;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3112,7 +2969,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .hr-employee-records {
   margin: 16px 0 20px;
   padding: 16px;
-  border: 1px solid var(--ui-border, #e2e8f0);
+  border: 1px solid var(--ui-border, #e6e4e2);
   border-radius: 12px;
   background: #fff;
 }
@@ -3129,10 +2986,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 .hr-recent-activity .ui-section-header > button {
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--ui-border, #e2e8f0);
+  border: 1px solid var(--ui-border, #e6e4e2);
   border-radius: 10px;
   background: #fff;
-  color: var(--tenant-color, #15803d);
+  color: var(--tenant-color, #205525);
   font-weight: 700;
 }
 
@@ -3147,7 +3004,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .hr-audit-page .ui-data-table td small {
   margin-top: 3px;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
 }
 
 @media (max-width: 760px) {
@@ -3168,10 +3025,10 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 /* Executive department comparison */
 .executive-departments-page {
-  --ui-brand: var(--tenant-color, #3730a3);
-  --ui-brand-soft: #f1f5f9;
-  --ui-border: #e2e8f0;
-  --ui-muted: #5f6877;
+  --ui-brand: var(--tenant-color, #4a4440);
+  --ui-brand-soft: #edecea;
+  --ui-border: #e6e4e2;
+  --ui-muted: #6e6660;
 }
 
 .executive-department-summary,
@@ -3230,7 +3087,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   height: 7px;
   overflow: hidden;
   border-radius: 999px;
-  background: #f1f5f9;
+  background: #edecea;
 }
 
 .executive-department-list i span {
@@ -3270,7 +3127,7 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
 
 .executive-context-list p {
   margin: 0;
-  color: #111827;
+  color: #2e2926;
 }
 
 @media (max-width: 720px) {
@@ -3460,7 +3317,7 @@ body
   margin: 0;
   padding: 14px;
   border: 1px solid var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
   box-shadow: none;
 }
 
@@ -3615,7 +3472,7 @@ body
   gap: 8px 12px;
   padding: 10px;
   border-radius: 10px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .explainable-card-meta small {
@@ -3940,14 +3797,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   margin-block: 0;
 }
 
-.role-overview-hero {
-  padding: 18px;
-}
-
-.role-overview-hero > div {
-  max-width: 76ch;
-}
-
 .role-attention-card button {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) auto 16px;
@@ -3959,17 +3808,17 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: var(--ui-brand-soft, #f1f5f9);
+  background: var(--ui-brand-soft, #edecea);
 }
 
 .role-attention-card button > svg {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
 }
 
 .role-attention-card .ui-status-badge {
-  border: 1px solid var(--ui-border, #e2e8f0);
+  border: 1px solid var(--ui-border, #e6e4e2);
   border-radius: 8px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .role-attention-card .ui-status-badge i {
@@ -4035,27 +3884,20 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 12px;
 }
 
-.talent-metrics > article,
-.job-context > article {
+.talent-metrics > article {
   height: 100%;
   padding: 14px;
   border-radius: 12px;
   box-shadow: none;
 }
 
-.talent-metrics :is(small, em),
-.job-context :is(small, strong) {
+.talent-metrics :is(small, em) {
   font-size: 0.72rem !important;
   line-height: 1.35;
 }
 
 .talent-metrics b {
   font-size: 1.35rem;
-}
-
-.job-context b {
-  font-size: 0.82rem;
-  line-height: 1.35;
 }
 
 .talent-pipeline {
@@ -4070,7 +3912,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   min-height: 286px;
   padding: 10px;
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .talent-pipeline > section > header {
@@ -4091,20 +3933,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   box-shadow: none;
 }
 
-.candidate-copy :is(b, small, em) {
-  min-width: 0;
-  font-size: 0.72rem !important;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.candidate-copy b {
-  font-size: 0.78rem !important;
-}
-
-.talent-pipeline select,
-.talent-pipeline .hire-action,
-.talent-pipeline .hired-pill {
+.talent-pipeline select {
   min-height: 36px;
   border-radius: 9px;
   font-size: 0.72rem !important;
@@ -4141,46 +3970,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   min-height: 40px;
   border-radius: 10px;
   font-size: 0.82rem;
-}
-
-.lifecycle-tabs {
-  max-width: 100%;
-  padding-bottom: 3px;
-  overflow-x: auto;
-}
-
-.lifecycle-tabs button {
-  flex: 0 0 auto;
-  min-height: 38px;
-  border-radius: 10px;
-  font-size: 0.76rem;
-}
-
-.lifecycle-plan-grid,
-.template-grid {
-  gap: 14px;
-}
-
-.lifecycle-plan-grid > article,
-.template-grid > article {
-  padding: 15px;
-  border-radius: 12px !important;
-  box-shadow: none !important;
-}
-
-.lifecycle-plan-grid h3,
-.template-grid h3 {
-  font-size: 0.92rem;
-}
-
-.lifecycle-plan-grid :is(header small, header p, article > section small, article > section em),
-.template-grid :is(header small, article > section b, article > section span, article > footer small) {
-  font-size: 0.7rem;
-  line-height: 1.4;
-}
-
-.lifecycle-plan-grid article > section b {
-  font-size: 0.76rem;
 }
 
 .talent-administration-page :is(.live-form, .live-card-grid > article) {
@@ -4236,7 +4025,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 11px;
   padding: 12px;
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .plan-recruitment-link > span {
@@ -4263,7 +4052,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 .demand-context > div {
   min-width: 0;
   padding: 11px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .demand-context :is(dt, dd) {
@@ -4359,19 +4148,17 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 .employee-profile-bottom > section,
 .attendance-today-card,
 .attendance-calendar,
-.employee-leave-layout > section,
 .employee-payroll-hero,
 .employee-notification-list > button,
 .leave-upcoming-list > button {
-  border-radius: 12px !important;
+  border-radius: 12px;
   box-shadow: none;
 }
 
 .employee-home-columns > section,
 .employee-profile-sections > section,
 .employee-profile-bottom > section,
-.attendance-calendar,
-.employee-leave-layout > section {
+.attendance-calendar {
   padding: 16px;
 }
 
@@ -4462,7 +4249,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .attendance-calendar-grid .attendance-calendar-mobile-status {
   display: block;
-  color: var(--ui-brand-strong, #3730a3);
+  color: var(--ui-brand-strong, #4a4440);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.2;
@@ -4554,13 +4341,11 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
     gap: 12px;
   }
 
-  .role-overview-hero,
   .hr-recent-activity,
   .employee-home-columns > section,
   .employee-profile-sections > section,
   .employee-profile-bottom > section,
-  .attendance-calendar,
-  .employee-leave-layout > section {
+  .attendance-calendar {
     padding: 13px;
   }
 
@@ -4642,14 +4427,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 /* Talent: keep the pipeline dominant while reducing repeated candidate metadata weight. */
-.hr-talent-tabs .job-context {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 8px;
-}
-
-.hr-talent-tabs .job-context > article {
-  padding: 11px 12px;
-}
 
 .hr-talent-tabs .talent-pipeline {
   grid-template-columns: repeat(6, minmax(226px, 1fr));
@@ -4665,25 +4442,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 8px;
   padding: 9px;
-}
-
-.hr-talent-tabs .candidate-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-}
-
-.hr-talent-tabs .candidate-copy {
-  gap: 1px;
-}
-
-.hr-talent-tabs .candidate-copy b {
-  font-size: 0.77rem !important;
-}
-
-.hr-talent-tabs .candidate-copy :is(small, em) {
-  font-size: 0.67rem !important;
-  line-height: 1.35;
 }
 
 .hr-talent-tabs .talent-pipeline :is(select, .hire-action, .hired-pill) {
@@ -4714,12 +4472,12 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .hr-operations-tabs :is(.live-form, .payroll-readiness > article, .live-card-grid > article, .document-grid > article) {
-  padding: 14px;
+  padding: 20px;
   box-shadow: none;
 }
 
 .hr-operations-tabs :is(.live-summary, .live-card-grid, .document-grid, .live-request-list) {
-  gap: 11px;
+  gap: 16px;
 }
 
 .hr-operations-tabs :is(.people-controls, .ui-filter-bar) {
@@ -4771,7 +4529,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   min-width: 0;
   border: 1px solid var(--ui-border, var(--product-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .scenario-create-disclosure > summary {
@@ -4780,7 +4538,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 10px;
   min-height: 48px;
   padding: 10px 14px;
-  color: var(--ui-text, #111827);
+  color: var(--ui-text, #2e2926);
   cursor: pointer;
   list-style: none;
 }
@@ -4806,7 +4564,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .scenario-create-disclosure > summary small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.7rem;
 }
 
@@ -4825,14 +4583,14 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .scenario-version-disclosure .scenario-version-form {
   padding: 14px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .scenario-create-form {
   gap: 11px 12px;
   padding: 14px;
   border-color: var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .scenario-create-form label {
@@ -4878,7 +4636,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .plan-governance-summary > div > small,
 .demand-context dt {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.66rem;
   font-weight: 750;
   letter-spacing: 0.04em;
@@ -4890,7 +4648,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.7rem;
   font-weight: 750;
   letter-spacing: 0.03em;
@@ -4907,22 +4665,22 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .planning-metric.is-positive {
-  border-color: color-mix(in srgb, #b45309 38%, var(--ui-border, var(--product-border)));
+  border-color: color-mix(in srgb, #a04a08 38%, var(--ui-border, var(--product-border)));
   background: color-mix(in srgb, #fef3c7 64%, var(--ui-surface, #fff));
 }
 
 .planning-metric.is-negative {
-  border-color: color-mix(in srgb, var(--ui-blue, #4f46e5) 32%, var(--ui-border, var(--product-border)));
-  background: color-mix(in srgb, #eef2ff 62%, var(--ui-surface, #fff));
+  border-color: color-mix(in srgb, var(--ui-blue, #2e2926) 32%, var(--ui-border, var(--product-border)));
+  background: color-mix(in srgb, #edecea 62%, var(--ui-surface, #fff));
 }
 
 .planning-metric.is-neutral {
   border-color: color-mix(in srgb, var(--ui-accent, var(--product-accent)) 32%, var(--ui-border));
-  background: color-mix(in srgb, #f1f5f9 62%, var(--ui-surface, #fff));
+  background: color-mix(in srgb, #edecea 62%, var(--ui-surface, #fff));
 }
 
 .scenario-list > button.is-pending-decision {
-  border-color: color-mix(in srgb, #b45309 34%, var(--ui-border, var(--product-border)));
+  border-color: color-mix(in srgb, #a04a08 34%, var(--ui-border, var(--product-border)));
 }
 
 .planning-permission-note {
@@ -4931,10 +4689,10 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   gap: 9px;
   min-width: min(100%, 330px);
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, #b45309 30%, var(--ui-border, var(--product-border)));
+  border: 1px solid color-mix(in srgb, #a04a08 30%, var(--ui-border, var(--product-border)));
   border-radius: 10px;
-  background: #f8fafc;
-  color: #b45309;
+  background: #faf9f8;
+  color: #a04a08;
 }
 
 .planning-permission-note > span {
@@ -4944,7 +4702,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .planning-permission-note small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.7rem;
   font-weight: 500;
 }
@@ -4962,21 +4720,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 /* Employee time: clearer leave hierarchy and a shorter mobile attendance first screen. */
-.employee-leave-layout {
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-}
-
-.employee-leave-layout > section:first-child {
-  border-color: color-mix(
-    in srgb,
-    var(--ui-accent, var(--product-accent)) 24%,
-    var(--ui-border, var(--product-border))
-  );
-}
-
-.employee-leave-layout > section:last-child {
-  background: var(--ui-surface-soft, #f8fafc);
-}
 
 .employee-leave-form {
   gap: 12px;
@@ -5000,10 +4743,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 @media (max-width: 760px) {
   .hr-talent-tabs .talent-pipeline {
     grid-template-columns: repeat(2, minmax(226px, 1fr));
-  }
-
-  .employee-leave-layout {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -5101,7 +4840,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   place-items: center;
   border-radius: 9px;
   color: var(--ui-accent, var(--product-accent));
-  background: var(--ui-accent-soft, #f1f5f9);
+  background: var(--ui-accent-soft, #edecea);
 }
 
 .ui-disclosure > summary > span:last-child {
@@ -5121,13 +4860,13 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .ui-disclosure > summary small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.7rem;
 }
 
 .ui-disclosure[open] > summary {
   border-bottom: 1px solid var(--ui-border, var(--product-border));
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .employee-profile-edit-disclosure .employee-profile-form,
@@ -5152,7 +4891,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   padding: 13px 15px;
   border: 1px solid color-mix(in srgb, var(--ui-accent, var(--product-accent)) 24%, var(--ui-border));
   border-radius: 12px;
-  background: var(--ui-surface-soft, #f8fafc);
+  background: var(--ui-surface-soft, #faf9f8);
 }
 
 .workforce-top-condition > div {
@@ -5162,7 +4901,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 }
 
 .workforce-top-condition small {
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.66rem;
   font-weight: 750;
   letter-spacing: 0.055em;
@@ -5175,7 +4914,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .workforce-top-condition p {
   margin: 0;
-  color: var(--ui-muted, #5f6877);
+  color: var(--ui-muted, #6e6660);
   font-size: 0.76rem;
   overflow-wrap: break-word;
 }
@@ -5246,19 +4985,6 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
   padding: 5px 8px;
   border-radius: 999px;
   white-space: nowrap;
-}
-
-.executive-decision-support > .role-overview-hero {
-  padding: 12px 16px !important;
-}
-
-.executive-decision-support > .role-overview-hero h2 {
-  margin-bottom: 5px;
-}
-
-.executive-decision-support > .role-overview-hero > div > p:not(.panel-kicker) {
-  margin: 4px 0 6px;
-  line-height: 1.48;
 }
 
 .executive-decision-support .executive-scope-context {

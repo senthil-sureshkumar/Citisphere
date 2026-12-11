@@ -5,6 +5,7 @@ import { CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../api';
+import './activation.css';
 
 export default function ActivatePage() {
   const [token, setToken] = useState('');
