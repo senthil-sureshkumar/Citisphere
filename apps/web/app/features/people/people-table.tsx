@@ -1,7 +1,7 @@
 'use client';
 
 import { AppButton, Avatar, DataTable, EmptyState, StatusBadge } from '../../ui-foundation';
-import type { Person } from '../../admin-types';
+import type { Person } from '../shared/admin-types';
 import { PAGE_SIZE } from './use-people-directory';
 
 export function PeopleTable({

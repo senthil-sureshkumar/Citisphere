@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { AppButton, ErrorState, FeedbackSurface, LoadingState, PageHeader } from '../../ui-foundation';
-import type { RoleName } from '../../workspace-role';
+import type { RoleName } from '../workspace/workspace-role';
 import { CreateEmployeeForm } from './create-employee-form';
 import { PeopleFilterBar } from './people-filters';
 import { PeopleTable } from './people-table';

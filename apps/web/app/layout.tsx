@@ -1,22 +1,15 @@
 import type { Metadata } from 'next';
-import { Inter, Space_Grotesk } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import './enterprise-polish.css';
 import './ux-cleanup.css';
 import './product-system.css';
 import './workspace-shell.css';
-import { ThemedFormValidation } from './pearl-controls';
+import './design-tokens.css';
+import './components.css';
+import { ThemedFormValidation } from './features/shared/pearl-controls';
 
-// Variable names are kept from the earlier fonts so no stylesheet changes: --font-manrope and --font-plex now hold
-// Inter (interface), --font-serif holds Space Grotesk (headings and figures). A rename is a separate mechanical change.
-const inter = Inter({ variable: '--font-manrope', subsets: ['latin'], display: 'swap' });
-const interUi = Inter({ variable: '--font-plex', subsets: ['latin'], display: 'swap' });
-const heading = Space_Grotesk({
-  variable: '--font-serif',
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  display: 'swap',
-});
+const sans = Inter({ variable: '--font-sans', subsets: ['latin'], display: 'swap' });
 const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
 export const metadata: Metadata = {
@@ -44,7 +37,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light" data-scroll-behavior="smooth" style={{ colorScheme: 'light' }}>
-      <body className={`${inter.variable} ${interUi.variable} ${heading.variable}`}>
+      <body className={sans.variable}>
         <ThemedFormValidation />
         <a className="skip-link" href="#main-content">
           Skip to main content

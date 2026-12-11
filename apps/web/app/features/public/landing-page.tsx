@@ -9,6 +9,7 @@ import { PricingSection } from './pricing-section';
 import type { PlanName } from './plans';
 import { RequestAccessDialog } from './request-access-dialog';
 import './public-site.css';
+import './landing-v2.css';
 
 export function LandingPage({ onLogin }: { onLogin: () => void }) {
   const [request, setRequest] = useState<{ plan?: PlanName } | null>(null);
@@ -108,11 +109,7 @@ export function LandingPage({ onLogin }: { onLogin: () => void }) {
       <section id="solution" className="section lifecycle-story">
         <div>
           <p className="eyebrow">The complete employee lifecycle</p>
-          <h2>
-            Every people moment,
-            <br />
-            connected.
-          </h2>
+          <h2>Every people moment, connected.</h2>
           <p className="section-lead">Operational HRM and workforce intelligence share one trusted foundation.</p>
         </div>
         <div className="lifecycle-track">

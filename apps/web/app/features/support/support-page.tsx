@@ -1,6 +1,6 @@
 'use client';
 
-import type { RoleName } from '../../workspace-role';
+import type { RoleName } from '../workspace/workspace-role';
 import { useState } from 'react';
 import { CircleHelp, Search, ShieldAlert, X } from 'lucide-react';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { Clock3, ShieldCheck, TrendingUp, Users } from 'lucide-react';
-import { WorkflowEmpty as Empty, WorkflowNotice as Notice } from '../../workflow-ui';
+import { WorkflowEmpty as Empty, WorkflowNotice as Notice } from '../shared/workflow-ui';
 import { formatStatus, DataTable } from '../../ui-foundation';
 import type { IntelligenceSection, InsightsSummary, WorkforceHistory } from './model';
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { PearlDateInput } from '../../pearl-controls';
-import type { Person } from '../../admin-types';
+import { PearlDateInput } from '../shared/pearl-controls';
+import type { Person } from '../shared/admin-types';
 import { SaveForm, type RawForm } from './save-form';
 
 const EMPLOYMENT_TYPES = ['PERMANENT', 'PROBATION', 'CONTRACT', 'CONSULTANT', 'INTERN', 'APPRENTICE'];

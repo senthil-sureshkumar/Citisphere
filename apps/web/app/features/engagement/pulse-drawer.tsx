@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { AppButton, Drawer, FeedbackSurface, StatusBadge } from '../../ui-foundation';
-import type { RoleName } from '../../workspace-role';
+import type { RoleName } from '../workspace/workspace-role';
 import { shortDate } from '../shared/format';
 import '../shared/record-form.css';
 import type { Fields, Pulse, PulseAnalytics } from './types';

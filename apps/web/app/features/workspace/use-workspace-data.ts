@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiDashboard, apiGet } from '../../api';
 import type { ApiSession } from '../../api';
-import type { RoleName } from '../../workspace-role';
+import type { RoleName } from './workspace-role';
 
 export function useWorkspaceData({
   apiSession,

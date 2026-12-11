@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiRequest } from '../../api';
-import type { Person } from '../../admin-types';
+import type { Person } from '../shared/admin-types';
 
 type Raw = Record<string, FormDataEntryValue>;
 

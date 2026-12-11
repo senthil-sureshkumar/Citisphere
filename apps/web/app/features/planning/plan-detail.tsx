@@ -4,6 +4,7 @@ import { Archive, BriefcaseBusiness, CheckCircle2, RefreshCw, Send, ShieldCheck,
 import { StatusBadge, formatStatus } from '../../ui-foundation';
 import { type Plan, type PlanOptions, type PlanTrace, ownerName, signed, outcomeLabels } from './model';
 import type { LucideIcon } from 'lucide-react';
+import { PearlDateInput } from '../shared/pearl-controls';
 
 export type SummaryRow = {
   label: string;
@@ -164,9 +165,9 @@ export function PlanDetail({
             </label>
             <label>
               Period start
-              <input
+              <PearlDateInput
                 name="planningPeriodStart"
-                type="date"
+                ariaLabel="Period start"
                 defaultValue={selected.planningPeriodStart.slice(0, 10)}
                 min={selected.baselineDate.slice(0, 10)}
                 required
@@ -174,9 +175,9 @@ export function PlanDetail({
             </label>
             <label>
               Period end
-              <input
+              <PearlDateInput
                 name="planningPeriodEnd"
-                type="date"
+                ariaLabel="Period end"
                 defaultValue={selected.planningPeriodEnd.slice(0, 10)}
                 required
               />

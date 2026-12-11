@@ -1,7 +1,7 @@
 'use client';
 
 import { AppButton, FilterBar, SearchField, Select, formatStatus } from '../../ui-foundation';
-import type { Department, Location, Team } from '../../admin-types';
+import type { Department, Location, Team } from '../shared/admin-types';
 import { NO_FILTERS, type PeopleFilters, type PeopleSort } from './use-people-directory';
 
 const STATUSES = ['PREBOARDING', 'ACTIVE', 'LEAVE_OF_ABSENCE', 'OFFBOARDED'];

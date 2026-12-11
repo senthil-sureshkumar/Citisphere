@@ -1,7 +1,7 @@
 'use client';
 
 import { EmployeePicker } from '../shared/employee-picker';
-import { PearlDateInput } from '../../pearl-controls';
+import { PearlDateInput } from '../shared/pearl-controls';
 import { DialogForm, type Fields } from '../shared/dialog-form';
 import type { Person } from './types';
 

@@ -13,7 +13,6 @@ import {
   ErrorState,
   FeedbackSurface,
   FormField,
-  Input,
   LoadingState,
   PageHeader,
   SectionHeader,
@@ -23,6 +22,7 @@ import {
   Tabs,
   Textarea,
 } from '../../ui-foundation';
+import { PearlDateInput } from '../shared/pearl-controls';
 
 type LeaveTab = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -270,10 +270,10 @@ export function EmployeeLeavePage() {
             </Select>
           </FormField>
           <FormField label="From" required>
-            <Input name="startDate" type="date" required />
+            <PearlDateInput name="startDate" ariaLabel="Leave from" required />
           </FormField>
           <FormField label="To" required>
-            <Input name="endDate" type="date" required />
+            <PearlDateInput name="endDate" ariaLabel="Leave to" required />
           </FormField>
           <FormField label="Reason" required className="wide-field">
             <Textarea name="reason" required maxLength={500} />

@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import type { Department, Location, Person, Team } from '../../admin-types';
+import type { Department, Location, Person, Team } from '../shared/admin-types';
 import { Drawer, ErrorState, LoadingState, Tabs } from '../../ui-foundation';
-import type { RoleName } from '../../workspace-role';
-import { HrEmployeeRecords } from '../../hr-employee-records';
+import type { RoleName } from '../workspace/workspace-role';
+import { HrEmployeeRecords } from '../hr/hr-employee-records';
 import { ContactForm } from './contact-form';
 import { EmploymentForm } from './employment-form';
 import { PersonHistory, PersonOverview } from './person-overview';

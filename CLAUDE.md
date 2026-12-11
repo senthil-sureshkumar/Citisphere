@@ -100,7 +100,7 @@ Single workspace (the classic one, upgraded in place) in the **light Graphite & 
   - `PROJECT_HANDOFF.md` — full context, start here
   - `RESUME_INSTRUCTIONS.md` — exact resume sequence
   - `ARCHITECTURE_AUDIT.md`, `SECURITY_REVIEW.md`, `VERIFICATION_REPORT.md`, `PRIORITIZED_BACKLOG.md`, `PRODUCT_GAP_ANALYSIS.md`, `MATURITY_SCORECARD.md`, `IMPLEMENTATION_LOG.md`, `NEXT_STEPS.md`
-- Product: `docs/PRODUCT_ACCESS_MATRIX.md`, `docs/PRODUCT_WORKFLOW.md`, `docs/USER_MANUAL.md`, `docs/DEMO_ACCOUNTS.md`, `PROJECT_OVERVIEW.md`, `PRODUCT_MASTER_PLAN.md`
+- Product: `docs/PRODUCT_ACCESS_MATRIX.md`, `docs/PRODUCT_WORKFLOW.md`, `docs/USER_MANUAL.md`, `docs/DEMO_ACCOUNTS.md`, `docs/PROJECT_OVERVIEW.md`, `docs/PRODUCT_MASTER_PLAN.md`
 - Source briefs: `docs/Pasted text (2).txt` (Learning Guide), `docs/Pasted text(20261106-094130).txt` (Product Expansion direction)
 - Dated snapshots (stale, do not trust counts): `docs/IMPLEMENTATION_STATUS.md`, `docs/TECHNICAL_RELEASE_EVIDENCE.md`
 

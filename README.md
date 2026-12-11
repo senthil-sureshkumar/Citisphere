@@ -41,6 +41,10 @@ This repository contains the verified alpha foundation and connected people-work
 - Protected Prometheus metrics, structured request IDs, optional local Grafana/Prometheus monitoring, security scanning, load thresholds, backup checksums, and isolated restore drills
 - Employee, HR, and executive acceptance smoke tests plus a formal human UAT workbook
 
+## Java API
+
+The backend is also implemented in Java (Spring Boot) in `apps/api-java`, running against the same database and serving the same routes. See `docs/LOCAL_DEVELOPMENT.md` (Java API section) and `docs/JAVA_MIGRATION.md`. Run it with `pnpm dev:java`.
+
 ## Requirements
 
 - Node.js 22.18 or newer
@@ -132,7 +136,7 @@ pnpm release:verify
 Release governance:
 
 - [User manual](./docs/USER_MANUAL.md)
-- [Project overview and demonstration flow](./PROJECT_OVERVIEW.md)
+- [Project overview and demonstration flow](./docs/PROJECT_OVERVIEW.md)
 - [Product feature guide](./docs/FEATURE_GUIDE.md)
 - [Local development guide](./docs/LOCAL_DEVELOPMENT.md)
 - [Alpha release gate](./docs/ALPHA_RELEASE.md)
@@ -158,4 +162,4 @@ docs           Product and engineering documentation
 infrastructure Docker build definitions
 ```
 
-See [PRODUCT_MASTER_PLAN.md](./PRODUCT_MASTER_PLAN.md) for the roadmap and product boundaries.
+See [PRODUCT_MASTER_PLAN.md](./docs/PRODUCT_MASTER_PLAN.md) for the roadmap and product boundaries.

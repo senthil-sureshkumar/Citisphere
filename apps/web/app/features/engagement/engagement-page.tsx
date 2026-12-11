@@ -13,8 +13,8 @@ import {
   StatusBadge,
   Tabs,
 } from '../../ui-foundation';
-import { PearlDateTimeInput } from '../../pearl-controls';
-import type { RoleName } from '../../workspace-role';
+import { PearlDateTimeInput } from '../shared/pearl-controls';
+import type { RoleName } from '../workspace/workspace-role';
 import { DialogForm } from '../shared/dialog-form';
 import { shortDate } from '../shared/format';
 import { PulseDrawer } from './pulse-drawer';

@@ -3,7 +3,7 @@
 import { EmployeePicker } from '../shared/employee-picker';
 import { useState } from 'react';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
-import { PearlDateInput } from '../../pearl-controls';
+import { PearlDateInput } from '../shared/pearl-controls';
 import { money } from './format';
 import type { DeductionPreview, Person, RunInput } from './types';
 

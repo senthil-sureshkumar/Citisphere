@@ -52,16 +52,18 @@ export function RequestAccessDialog({ open, plan, onClose }: { open: boolean; pl
           }}
         >
           <FeedbackSurface message={error} tone="error" />
-          <FormField label="Full name" required>
-            <Input name="fullName" autoComplete="name" maxLength={120} required />
-          </FormField>
-          <FormField label="Work email" required>
-            <Input name="workEmail" type="email" autoComplete="email" maxLength={254} required />
-          </FormField>
-          <FormField label="Company" required>
-            <Input name="companyName" autoComplete="organization" maxLength={160} required />
-          </FormField>
           <div className="request-access-row">
+            <FormField label="Full name" required>
+              <Input name="fullName" autoComplete="name" maxLength={120} required />
+            </FormField>
+            <FormField label="Work email" required>
+              <Input name="workEmail" type="email" autoComplete="email" maxLength={254} required />
+            </FormField>
+          </div>
+          <div className="request-access-row">
+            <FormField label="Company" required>
+              <Input name="companyName" autoComplete="organization" maxLength={160} required />
+            </FormField>
             <FormField label="Company size" required>
               <Select name="companySize" defaultValue="51-200" required>
                 {SIZES.map((size) => (
@@ -71,17 +73,17 @@ export function RequestAccessDialog({ open, plan, onClose }: { open: boolean; pl
                 ))}
               </Select>
             </FormField>
-            <FormField label="Plan you are considering">
-              <Select name="planInterest" defaultValue={plan ? PLAN_CODES[plan] : 'NOT_SURE'}>
-                <option value="NOT_SURE">Not sure yet</option>
-                {(Object.keys(PLAN_CODES) as PlanName[]).map((name) => (
-                  <option key={name} value={PLAN_CODES[name]}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
           </div>
+          <FormField label="Plan you are considering">
+            <Select name="planInterest" defaultValue={plan ? PLAN_CODES[plan] : 'NOT_SURE'}>
+              <option value="NOT_SURE">Not sure yet</option>
+              {(Object.keys(PLAN_CODES) as PlanName[]).map((name) => (
+                <option key={name} value={PLAN_CODES[name]}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
           <FormField label="Anything we should know?" helper="Optional, up to 1,000 characters.">
             <Textarea name="message" rows={3} maxLength={1000} />
           </FormField>

@@ -2,7 +2,7 @@
 
 import { EmployeePicker } from '../shared/employee-picker';
 import { useState } from 'react';
-import { PearlDateInput } from '../../pearl-controls';
+import { PearlDateInput } from '../shared/pearl-controls';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
 import { DialogForm, type Fields } from '../shared/dialog-form';
 import type { LifecyclePerson, LifecycleType, Template } from './types';

@@ -278,11 +278,6 @@ export function apiUploadDocument<T>({ file, title, category, employeeId }: Docu
   });
 }
 
-export const apiForgotPassword = (organizationSlug: string, email: string) =>
-  request<{ message: string; resetUrl?: string }>('/auth/forgot-password', {
-    method: 'POST',
-    body: JSON.stringify({ organizationSlug, email }),
-  });
 export const apiInvitation = (token: string) =>
   request<{ email: string; firstName: string; organization: { name: string; primaryColor: string } }>(
     `/auth/invitations/${encodeURIComponent(token)}`,

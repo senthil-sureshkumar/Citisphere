@@ -9,8 +9,8 @@ import {
   WorkflowHeading as Heading,
   WorkflowLoading as Loading,
   WorkflowNotice as Notice,
-} from '../../workflow-ui';
-import { type RoleName } from '../../workspace-role';
+} from '../shared/workflow-ui';
+import { type RoleName } from '../workspace/workspace-role';
 
 type WorkItem = {
   id: string;

@@ -4,7 +4,7 @@ import { plural } from '../shared/format';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Building2, CheckCircle2, Mail, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../api';
-import { AccessRequestsPanel } from '../platform/access-requests-panel';
+import { AccessRequestsPanel } from './access-requests-panel';
 import { Logo } from '../public/logo';
 
 type PlatformOrganization = {

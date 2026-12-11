@@ -1,6 +1,6 @@
 'use client';
 
-import type { Person } from '../../admin-types';
+import type { Person } from '../shared/admin-types';
 import { SaveForm, type RawForm } from './save-form';
 
 export function ContactForm({

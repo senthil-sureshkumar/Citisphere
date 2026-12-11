@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
-import { PearlDateInput } from '../../pearl-controls';
-import type { Department, Person, Team } from '../../admin-types';
+import { PearlDateInput } from '../shared/pearl-controls';
+import type { Department, Person, Team } from '../shared/admin-types';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
 
 export function CreateEmployeeForm({

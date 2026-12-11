@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiRequest } from '../../api';
-import type { Department, Location, Person, Team } from '../../admin-types';
+import type { Department, Location, Person, Team } from '../shared/admin-types';
 
 export const PAGE_SIZE = 15;
 export type PeopleFilters = { query: string; department: string; team: string; location: string; status: string };

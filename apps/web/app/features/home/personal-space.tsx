@@ -1,7 +1,7 @@
 'use client';
 
-import { type Profile } from '../../workspace-catalog';
-import type { RoleName } from '../../workspace-role';
+import { type Profile } from '../workspace/workspace-catalog';
+import type { RoleName } from '../workspace/workspace-role';
 import {
   ArrowUpRight,
   Award,
@@ -19,7 +19,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { ApiDashboard } from '../../api';
-import { EmployeeHomePage } from '../../employee-home';
+import { EmployeeHomePage } from '../employee/employee-home';
 import { formatStatus } from '../../ui-foundation';
 
 type PersonalSpaceProps = {
@@ -31,7 +31,7 @@ type PersonalSpaceProps = {
 };
 
 export function PersonalSpace(props: PersonalSpaceProps) {
-  if (!props.apiDashboard.personal) return <LegacyPersonalSpace {...props} />;
+  if (!props.apiDashboard.personal) return <RoleHomeSpace {...props} />;
   return (
     <EmployeeHomePage
       role={props.role}
@@ -44,7 +44,7 @@ export function PersonalSpace(props: PersonalSpaceProps) {
   );
 }
 
-function LegacyPersonalSpace({ role, profile, apiDashboard, open }: PersonalSpaceProps) {
+function RoleHomeSpace({ role, profile, apiDashboard, open }: PersonalSpaceProps) {
   const routes = {
     profile: 'My Profile',
     attendance: 'Attendance',

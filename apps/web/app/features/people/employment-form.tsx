@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { PearlDateInput } from '../../pearl-controls';
-import type { Department, Location, Person, Team } from '../../admin-types';
+import { PearlDateInput } from '../shared/pearl-controls';
+import type { Department, Location, Person, Team } from '../shared/admin-types';
 import { SaveForm, type RawForm } from './save-form';
 
 const STATUSES = ['PREBOARDING', 'ACTIVE', 'LEAVE_OF_ABSENCE', 'OFFBOARDED'];

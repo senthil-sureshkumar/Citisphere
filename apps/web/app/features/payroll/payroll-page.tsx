@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { EmployeePayrollPage } from '../../employee-payroll';
+import { EmployeePayrollPage } from '../employee/employee-payroll';
 import { AppButton, ErrorState, FeedbackSurface, LoadingState, PageHeader, StatCard, Tabs } from '../../ui-foundation';
-import type { RoleName } from '../../workspace-role';
+import type { RoleName } from '../workspace/workspace-role';
 import { CreateRunForm } from './create-run-form';
 import { money, plural, runTotals } from './format';
 import { needsAction } from './rules';

@@ -1,7 +1,7 @@
 'use client';
 
 import { apiFileUrl } from '../../api';
-import type { Person } from '../../admin-types';
+import type { Person } from '../shared/admin-types';
 import { ProfileSummary, formatStatus } from '../../ui-foundation';
 
 const date = (value?: string | null) =>
@@ -10,13 +10,31 @@ const date = (value?: string | null) =>
     : 'Not recorded';
 
 export function PersonOverview({ person }: { person: Person }) {
-  const facts: Array<[string, string]> = [
-    ['Organization', person.organization?.name ?? 'Current organization'],
-    ['Department / team', `${person.department?.name ?? 'Unassigned'} · ${person.team?.name ?? 'No team'}`],
-    ['Location', person.location?.name ?? 'Not assigned'],
-    ['Manager', person.manager ? `${person.manager.firstName} ${person.manager.lastName}` : 'Not assigned'],
-    ['Joined', date(person.joinedAt)],
-    ['Date of birth', date(person.dateOfBirth)],
+  const group = (title: string, rows: Array<[string, string]>) => ({ title, rows });
+  const sections = [
+    group('Work', [
+      ['Organization', person.organization?.name ?? 'Current organization'],
+      ['Department', person.department?.name ?? 'Unassigned'],
+      ['Team', person.team?.name ?? 'No team'],
+      ['Location', person.location?.name ?? 'Not assigned'],
+      ['Manager', person.manager ? `${person.manager.firstName} ${person.manager.lastName}` : 'Not assigned'],
+    ]),
+    group('Employment', [
+      ['Joined', date(person.joinedAt)],
+      ['Employment type', person.employmentType ? formatStatus(person.employmentType) : 'Not recorded'],
+      ['Probation ends', date(person.probationEndDate)],
+      ['Date of birth', date(person.dateOfBirth)],
+    ]),
+    group('Contact', [
+      ['Work email', person.workEmail],
+      ['Personal email', person.personalEmail || 'Not provided'],
+      ['Phone', person.phone || 'Not provided'],
+      ['City', person.city || 'Not provided'],
+    ]),
+    group('Emergency contact', [
+      ['Name', person.emergencyContactName || 'Not provided'],
+      ['Phone', person.emergencyContactPhone || 'Not provided'],
+    ]),
   ];
   return (
     <div className="person-overview">
@@ -37,14 +55,19 @@ export function PersonOverview({ person }: { person: Person }) {
           </small>
         }
       />
-      <dl className="people-detail-facts" aria-label="Employee overview">
-        {facts.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {sections.map((section) => (
+        <section key={section.title} className="people-detail-section">
+          <h3>{section.title}</h3>
+          <dl className="people-detail-facts" aria-label={section.title}>
+            {section.rows.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
-import { searchItemsFor } from '../../workspace-catalog';
-import type { RoleName } from '../../workspace-role';
+import { searchItemsFor } from '../workspace/workspace-catalog';
+import type { RoleName } from '../workspace/workspace-role';
 import { useMemo, useState } from 'react';
 import { ChevronRight, LayoutDashboard, Search, X } from 'lucide-react';
 import { formatStatus } from '../../ui-foundation';

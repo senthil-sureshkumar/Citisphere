@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { PearlDateInput } from '../../pearl-controls';
+import { PearlDateInput } from '../shared/pearl-controls';
 import { AppButton, FeedbackSurface, Modal } from '../../ui-foundation';
 import '../shared/record-form.css';
 import type { Application, Department, OnboardingTemplate, Person } from './types';
