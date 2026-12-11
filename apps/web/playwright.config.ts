@@ -11,6 +11,17 @@ const databaseUrl = assertDisposableDatabase(process.env.E2E_DATABASE_URL);
 const apiPort = 4100;
 const webPort = 3100;
 const webOrigin = `http://localhost:${webPort}`;
+const useJavaApi = process.env.E2E_API === 'java';
+
+/** The Java API takes a JDBC URL and separate credentials instead of one connection string. */
+function javaDatabaseEnv(connection: string) {
+  const url = new URL(connection);
+  return {
+    DB_URL: `jdbc:postgresql://${url.host}${url.pathname}?stringtype=unspecified`,
+    DB_USER: decodeURIComponent(url.username),
+    DB_PASSWORD: decodeURIComponent(url.password),
+  };
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -27,20 +38,35 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: [
-    {
-      command: 'node dist/src/main.js',
-      cwd: '../api',
-      url: `http://127.0.0.1:${apiPort}/api/v1/health`,
-      reuseExistingServer: false,
-      env: {
-        DATABASE_URL: databaseUrl,
-        PORT: String(apiPort),
-        NODE_ENV: 'development',
-        WEB_ORIGIN: webOrigin,
-        // Every page load makes several API calls from one address; sign-in keeps its own, stricter limit.
-        THROTTLE_DEFAULT_LIMIT: '5000',
-      },
-    },
+    useJavaApi
+      ? {
+          // Run `mvn -q package -DskipTests` in apps/api-java first so the jar exists.
+          command: 'java -jar target/citisphere-core-0.1.0-SNAPSHOT.jar',
+          cwd: '../api-java',
+          url: `http://127.0.0.1:${apiPort}/api/v1/health`,
+          reuseExistingServer: false,
+          timeout: 120_000,
+          env: {
+            ...javaDatabaseEnv(databaseUrl),
+            PORT: String(apiPort),
+            WEB_ORIGIN: webOrigin,
+            THROTTLE_DEFAULT_LIMIT: '5000',
+          },
+        }
+      : {
+          command: 'node dist/src/main.js',
+          cwd: '../api',
+          url: `http://127.0.0.1:${apiPort}/api/v1/health`,
+          reuseExistingServer: false,
+          env: {
+            DATABASE_URL: databaseUrl,
+            PORT: String(apiPort),
+            NODE_ENV: 'development',
+            WEB_ORIGIN: webOrigin,
+            // Every page load makes several API calls from one address; sign-in keeps its own, stricter limit.
+            THROTTLE_DEFAULT_LIMIT: '5000',
+          },
+        },
     {
       command: `pnpm exec next dev --port ${webPort}`,
       url: webOrigin,

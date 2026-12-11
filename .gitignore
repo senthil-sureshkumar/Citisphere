@@ -26,6 +26,17 @@ artifacts/
 .vscode/
 skills-lock.json
 
+# Java API
+apps/api-java/target/
+apps/api-java/api.log
+apps/api-java/.citisphere-storage/
+
 # Playwright
 apps/web/e2e/.results/
 apps/web/playwright-report/
+apps/web/e2e/.audit/
+verify-all.log
+
+# Scratch screenshots
+apps/web/e2e/cmp-*.png
+*.log.err

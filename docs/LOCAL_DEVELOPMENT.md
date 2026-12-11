@@ -173,6 +173,16 @@ docker compose ps mailpit redis
 
 Confirm Mailpit and Redis are running, then trigger a fresh invitation or password-reset message.
 
+### A demo account says "Invalid organization or credentials"
+
+Usually the tenant is missing from the local database (for example after a fresh Docker volume) or the account is locked after five failed sign-ins.
+
+```powershell
+pnpm demo:fix
+```
+
+It re-applies the development seed (upserts only, so existing data is kept), clears login lockouts and lists any leftover manual-test employees without deleting them. Re-run it as often as needed.
+
 ### A port is already in use
 
 Stop the application currently using ports `3000`, `4000`, `5432`, `6379` or `8025`, or change the matching host-side port in `docker-compose.yml`.
@@ -180,3 +190,25 @@ Stop the application currently using ports `3000`, `4000`, `5432`, `6379` or `80
 ### Reset local data
 
 Resetting volumes permanently removes the local database and uploaded documents. Create a backup first and use the destructive command only when a clean development database is genuinely required.
+
+## Java API (apps/api-java)
+
+The Spring Boot API in `apps/api-java` implements the same routes as the NestJS API against the same PostgreSQL database, so the web app works with either one. Prisma remains the schema owner.
+
+Requirements: Temurin JDK 17 and Maven 3.9.
+
+| Task | Command (PowerShell, repo root) |
+| --- | --- |
+| Start the Java API on 4001 and the website wired to it | `pnpm dev:java` |
+| Build and run all Java tests | `pnpm test:java` |
+| Read-only smoke test of about 70 endpoints against the API on 4001 (safe on demo data) | `pnpm smoke:java:reads` |
+| Reset the local demo database to a fresh seed (asks you to type YES; then rerun `pnpm dev:java`) | `pnpm demo:reset` |
+| Smoke tests, reads then writes, on a throwaway database (Docker Desktop must be running; never touches demo data) | `pnpm smoke:java` |
+| Browser suite against Java on a disposable database (Docker Desktop must be running) | `pnpm e2e:java` |
+| Screenshot comparison of 28 screens at desktop and phone width | `scripts\e2e-java.ps1 -Visual` (first time: add `-UpdateBaseline`; to accept a deliberate look change: `-ReplaceBaseline`) |
+| Measure which `!important` declarations change anything | `scripts\e2e-java.ps1 -ImportantAudit` (about 20 minutes; writes `apps/web/e2e/.audit/important-audit.json`) |
+| Everything above in order, with one summary and a log in `verify-all.log` | `pnpm verify:all` (add `-SkipVisual` to skip the screenshots) |
+
+The website reaches the API through the `/api/citisphere` proxy. To point it at Java by hand, start it with `NEXT_PUBLIC_API_URL=/api/citisphere` and `API_PROXY_TARGET=http://localhost:4001/api/v1`. Note that `apps/web/.env.local` may set `NEXT_PUBLIC_API_URL` to `http://localhost:4000/api/v1`, which sends the browser straight to the NestJS port and skips the proxy; variables set in the shell take precedence over that file, which is why `pnpm dev:java` sets both.
+
+Set `DEBUG_ERRORS=1` locally to include the root cause in a 500 response. Never set it outside local development. Set `EMAIL_DELIVERY_MODE=embedded` to have the API send queued email itself (the standalone worker is then optional), and `STORAGE_DRIVER=s3` with the `S3_*` variables for object storage.

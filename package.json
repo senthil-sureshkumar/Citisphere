@@ -23,6 +23,8 @@
     "db:migrate": "pnpm --filter @citisphere/api db:migrate",
     "db:deploy": "pnpm --filter @citisphere/api db:deploy",
     "db:seed": "pnpm --filter @citisphere/api db:seed",
+    "demo:reset": "powershell -ExecutionPolicy Bypass -File scripts/reset-demo-db.ps1",
+    "demo:fix": "powershell -ExecutionPolicy Bypass -File scripts/fix-demo-data.ps1",
     "db:setup": "node infrastructure/scripts/db-setup.mjs",
     "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/backup.ps1",
     "restore:drill": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/restore-drill.ps1",
@@ -35,7 +37,13 @@
     "launch:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File infrastructure/scripts/verify-release.ps1 -RequireGovernance",
     "docker:up": "docker compose up -d",
     "docker:full": "docker compose --profile application up -d --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "dev:java": "powershell -ExecutionPolicy Bypass -File scripts/dev-java.ps1",
+    "test:java": "cd apps/api-java && mvn -q verify",
+    "smoke:java:reads": "powershell -ExecutionPolicy Bypass -File apps/api-java/scripts/smoke-reads.ps1",
+    "smoke:java": "powershell -ExecutionPolicy Bypass -File scripts/smoke-java.ps1",
+    "e2e:java": "powershell -ExecutionPolicy Bypass -File scripts/e2e-java.ps1",
+    "verify:all": "powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1"
   },
   "devDependencies": {
     "prettier": "^3.9.9"

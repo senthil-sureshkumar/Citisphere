@@ -1,11 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ORGANIZATION } from './support/accounts';
+
+/** Opens the recovery form. A click that lands before the page has hydrated is lost, so retry until the form shows. */
+async function openRecovery(page: Page) {
+  await page.goto('/');
+  await expect(async () => {
+    await page.getByRole('button', { name: /sign in to your workspace/i }).click();
+    await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Forgot password?' }).click();
+}
 
 test.describe('account recovery', () => {
   test('forgot password gives the same answer for any address', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /sign in to your workspace/i }).click();
-    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await openRecovery(page);
     await expect(page.getByRole('heading', { name: 'Recover your account' })).toBeVisible();
     await page.getByLabel('Company code').fill(ORGANIZATION);
     await page.getByLabel('Work email').fill('nobody-here@northstar.local');
@@ -15,9 +23,7 @@ test.describe('account recovery', () => {
   });
 
   test('forgot password requires both fields', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: /sign in to your workspace/i }).click();
-    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await openRecovery(page);
     await page.getByRole('button', { name: 'Send verification code' }).click();
     await expect(page.getByRole('heading', { name: 'Recover your account' })).toBeVisible();
   });
