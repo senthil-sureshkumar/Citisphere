@@ -1,5 +1,6 @@
 package com.citisphere.core.dashboard;
 
+import com.citisphere.core.leave.LeaveBalances;
 import com.citisphere.core.common.ApiException;
 import com.citisphere.core.common.Db;
 import com.citisphere.core.domain.RoleCode;
@@ -23,10 +24,12 @@ public class DashboardService {
 
 
     private final Db db;
+    private final LeaveBalances yearly;
     private final OrganizationRepository organizations;
 
-    public DashboardService(Db db, OrganizationRepository organizations) {
+    public DashboardService(Db db, OrganizationRepository organizations, LeaveBalances yearly) {
         this.db = db;
+        this.yearly = yearly;
         this.organizations = organizations;
     }
 
@@ -175,6 +178,7 @@ public class DashboardService {
         String org = auth.organizationId();
         LocalDate workDate = workDate(org);
         int year = workDate.getYear();
+        yearly.ensure(org, auth.employeeId(), List.of(year));
         var p = Db.params("org", org, "emp", auth.employeeId(), "u", auth.userId(), "dept", dept, "wd", workDate, "year", year);
         // Employee table scope (alias e), and the same scope for tables joined to an employee.
         String empScope = orgWide ? "" : dept != null ? " AND e.\"departmentId\" = :dept" : " AND e.\"id\" = :emp";

@@ -373,6 +373,46 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
     expect((await prisma.employee.findFirstOrThrow({ where: { workEmail: 'olivia@alpha.test' } })).shiftId).toBeNull();
   });
 
+  it('opens a new year of leave balances from the yearly allowance, with no carry-over', async () => {
+    const hr = await alpha('hr');
+    const noah = await alpha('noah');
+    const noahId = await idOf('noah');
+    const policy = await prisma.leavePolicy.findFirstOrThrow({ where: { code: 'ANNUAL' } });
+    const year = new Date().getUTCFullYear();
+    const balanceFor = (y: number) =>
+      prisma.leaveBalance.findFirst({ where: { employeeId: noahId, policyId: policy.id, year: y } });
+    const mondayInJune = (y: number) => {
+      const date = new Date(Date.UTC(y, 5, 1));
+      while (date.getUTCDay() !== 1) date.setUTCDate(date.getUTCDate() + 1);
+      return date.toISOString().slice(0, 10);
+    };
+    const book = (day: string) =>
+      api('post', '/leave/requests', noah).send({ policyId: policy.id, startDate: day, endDate: day, reason: 'Trip' });
+
+    // 1 January: nothing exists yet for the year that has just started.
+    await prisma.leaveBalance.deleteMany({ where: { employeeId: noahId, policyId: policy.id } });
+    const listed = (await api('get', '/leave/balances', noah).expect(200)).body;
+    expect(listed.filter((b: { policyId: string }) => b.policyId === policy.id)).toHaveLength(1);
+    expect(Number((await balanceFor(year))!.used)).toBe(0);
+
+    await book(mondayInJune(year + 1)).expect(201);
+    const next = (await balanceFor(year + 1))!;
+    expect([Number(next.entitled), Number(next.pending), Number(next.used)]).toEqual([
+      policy.annualDays.toNumber(),
+      1,
+      0,
+    ]);
+
+    // The list stays on the current year, so screens do not show each leave type twice.
+    const rows = (await api('get', '/leave/balances', noah).expect(200)).body;
+    expect(rows.every((b: { year: number }) => b.year === year)).toBe(true);
+
+    await api('patch', `/leave/policies/${policy.id}`, hr).send({ annualDays: 22 }).expect(200);
+    expect(Number((await balanceFor(year + 1))!.entitled)).toBe(22);
+
+    await book(mondayInJune(year + 2)).expect(404);
+  });
+
   it('lets only HR manage webhooks, refuses unsafe URLs, and signs what it sends', async () => {
     const hr = await alpha('hr');
     const olivia = await alpha('olivia');

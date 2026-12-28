@@ -18,6 +18,7 @@ import {
   UpdateHolidayDto,
   UpdateLeavePolicyDto,
 } from './leave.dto';
+import { ensureLeaveBalances } from './leave-balances';
 
 export function weekdays(start: Date, end: Date, holidays = new Set<string>()) {
   let count = 0;
@@ -51,9 +52,12 @@ export class LeaveService {
     if (!this.isHr(auth)) throw new ForbiddenException('Organization HR access is required');
   }
 
-  balances(auth: AuthContext) {
+  /** This year's balances only, so screens that list and total them never mix years. */
+  async balances(auth: AuthContext) {
+    const year = new Date().getUTCFullYear();
+    await ensureLeaveBalances(this.prisma, auth.organizationId, auth.employeeId, [year]);
     return this.prisma.leaveBalance.findMany({
-      where: { organizationId: auth.organizationId, employeeId: auth.employeeId },
+      where: { organizationId: auth.organizationId, employeeId: auth.employeeId, year },
       include: { policy: true },
       orderBy: { year: 'desc' },
     });
@@ -117,7 +121,7 @@ export class LeaveService {
       });
       if (input.annualDays !== undefined)
         await tx.leaveBalance.updateMany({
-          where: { organizationId: auth.organizationId, policyId: id, year: new Date().getUTCFullYear() },
+          where: { organizationId: auth.organizationId, policyId: id, year: { gte: new Date().getUTCFullYear() } },
           data: { entitled: input.annualDays },
         });
       await tx.auditLog.create({
@@ -280,6 +284,10 @@ export class LeaveService {
           },
         });
         if (overlap) throw new ConflictException('A pending or approved leave request already overlaps these dates');
+        // Leave can be booked into next year before anyone has set it up.
+        const thisYear = new Date().getUTCFullYear();
+        const openYears = [...allocations.keys()].filter((year) => year === thisYear || year === thisYear + 1);
+        await ensureLeaveBalances(tx, auth.organizationId, auth.employeeId, openYears);
         const balances = await tx.leaveBalance.findMany({
           where: {
             organizationId: auth.organizationId,

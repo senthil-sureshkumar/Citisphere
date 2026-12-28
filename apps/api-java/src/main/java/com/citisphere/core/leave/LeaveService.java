@@ -39,6 +39,7 @@ public class LeaveService {
 
 
     private final Db db;
+    private final LeaveBalances yearly;
     private final LeavePolicyRepository policies;
     private final IndependentDecision independent;
     private final AuditWriter audit;
@@ -46,8 +47,9 @@ public class LeaveService {
     private final WebhookEmitter webhooks;
 
     public LeaveService(Db db, LeavePolicyRepository policies, IndependentDecision independent, AuditWriter audit,
-            Notifier notifier, WebhookEmitter webhooks) {
+            Notifier notifier, WebhookEmitter webhooks, LeaveBalances yearly) {
         this.db = db;
+        this.yearly = yearly;
         this.policies = policies;
         this.independent = independent;
         this.audit = audit;
@@ -87,14 +89,18 @@ public class LeaveService {
         return set;
     }
 
+    /** This year's balances only, so screens that list and total them never mix years. */
+    @Transactional
     public List<Map<String, Object>> balances(AuthContext auth) {
+        int year = LocalDate.now(ZoneOffset.UTC).getYear();
+        yearly.ensure(auth.organizationId(), auth.employeeId(), List.of(year));
         List<Map<String, Object>> out = new ArrayList<>();
         for (var b : db.rows("""
                 SELECT b.*, p."id" AS "pId", p."code" AS "pCode", p."name" AS "pName", p."annualDays" AS "pAnnual",
                        p."active" AS "pActive", p."createdAt" AS "pCreated", p."updatedAt" AS "pUpdated", p."organizationId" AS "pOrg"
                 FROM "LeaveBalance" b JOIN "LeavePolicy" p ON p."id" = b."policyId"
-                WHERE b."organizationId" = :org AND b."employeeId" = :emp ORDER BY b."year" DESC
-                """, Db.params("org", auth.organizationId(), "emp", auth.employeeId()))) {
+                WHERE b."organizationId" = :org AND b."employeeId" = :emp AND b."year" = :year ORDER BY p."name"
+                """, Db.params("org", auth.organizationId(), "emp", auth.employeeId(), "year", year))) {
             Map<String, Object> row = new LinkedHashMap<>();
             for (var e : b.entrySet()) if (!POLICY_ALIASES.contains(e.getKey())) row.put(e.getKey(), e.getValue());
             Map<String, Object> policy = new LinkedHashMap<>();
@@ -182,7 +188,7 @@ public class LeaveService {
         if (active != null) policy.setActive(active);
         LeavePolicy updated = policies.saveAndFlush(policy);
         if (days != null) {
-            db.update("UPDATE \"LeaveBalance\" SET \"entitled\" = :d WHERE \"organizationId\" = :org AND \"policyId\" = :p AND \"year\" = :y",
+            db.update("UPDATE \"LeaveBalance\" SET \"entitled\" = :d WHERE \"organizationId\" = :org AND \"policyId\" = :p AND \"year\" >= :y",
                     Db.params("d", days, "org", auth.organizationId(), "p", id, "y", LocalDate.now(ZoneOffset.UTC).getYear()));
         }
         Map<String, Object> meta = new LinkedHashMap<>();
@@ -333,6 +339,9 @@ public class LeaveService {
                 AND "status" IN ('PENDING','APPROVED') AND "startDate" <= :e AND "endDate" >= :s
                 """, Db.params("org", org, "emp", auth.employeeId(), "s", s, "e", e));
         if (overlap > 0) throw ApiException.conflict("A pending or approved leave request already overlaps these dates");
+        // Leave can be booked into next year before anyone has set it up.
+        yearly.ensure(org, auth.employeeId(),
+                LeaveBalances.openYears(allocations.keySet(), LocalDate.now(ZoneOffset.UTC).getYear()));
         var balances = db.rows("""
                 SELECT b.*, p."active" AS "policyActive" FROM "LeaveBalance" b JOIN "LeavePolicy" p ON p."id" = b."policyId"
                 WHERE b."organizationId" = :org AND b."employeeId" = :emp AND b."policyId" = :p AND b."year" IN (:years)

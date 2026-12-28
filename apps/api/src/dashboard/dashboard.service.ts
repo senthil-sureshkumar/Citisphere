@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
+import { ensureLeaveBalances } from '../leave/leave-balances';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -194,6 +195,7 @@ export class DashboardService {
         : { organizationId: auth.organizationId, employeeId: auth.employeeId };
     const workDate = await this.organizationWorkDate(auth.organizationId);
     const year = workDate.getUTCFullYear();
+    await ensureLeaveBalances(this.prisma, auth.organizationId, auth.employeeId, [year]);
     const [
       people,
       departments,
