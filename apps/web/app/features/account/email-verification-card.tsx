@@ -3,6 +3,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { maskEmail, OtpVerification } from '../auth/otp-verification';
 import type { AccountSecurityState } from './use-account-security';
+import { formatDateTime } from '../shared/format';
 
 export function EmailVerificationCard({ g }: { g: AccountSecurityState }) {
   const {
@@ -31,7 +32,7 @@ export function EmailVerificationCard({ g }: { g: AccountSecurityState }) {
       </header>
       {securityStatus.emailVerifiedAt ? (
         <p>
-          Verified {new Date(securityStatus.emailVerifiedAt).toLocaleString()}. Verification codes are sent only for
+          Verified {formatDateTime(securityStatus.emailVerifiedAt)}. Verification codes are sent only for
           security-sensitive account flows.
         </p>
       ) : emailChallenge ? (

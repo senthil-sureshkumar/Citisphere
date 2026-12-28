@@ -26,3 +26,6 @@ backups/
 
 # Static assets
 apps/web/public/
+
+# Local design-hook state
+.impeccable/

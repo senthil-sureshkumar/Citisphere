@@ -1,0 +1,166 @@
+/* Workspace theme for form controls: dropdown menus, calendars, month and time pickers, focus rings.
+   The tone comes from <html data-workspace="personal|hr|executive">, set by the workspace shell, so
+   dialogs and popups that render outside <main> follow it too. Loaded last on purpose. */
+
+html {
+  --wt-accent: #164f6b; /* selected fill */
+  --wt-on-accent: #ffffff; /* text on the selected fill */
+  --wt-soft: #e2f2f9; /* hover, today, checked row */
+  --wt-line: #6cbee4; /* focus border */
+  --wt-ring: rgba(22, 79, 107, 0.18);
+}
+html[data-workspace='hr'] {
+  --wt-accent: #fac344;
+  --wt-on-accent: #3b2000;
+  --wt-soft: #fef3c7;
+  --wt-line: #e0a21f;
+  --wt-ring: rgba(224, 162, 31, 0.28);
+}
+html[data-workspace='executive'] {
+  --wt-accent: #2e2926;
+  --wt-on-accent: #ffffff;
+  --wt-soft: #edecea;
+  --wt-line: #2e2926;
+  --wt-ring: rgba(46, 41, 38, 0.16);
+}
+
+/* Native checkboxes, radios and range sliders */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--wt-accent);
+}
+
+/* Focus ring on every raw control and on the date trigger */
+:is(main, [role='dialog']) :is(input, select, textarea):focus-visible,
+.pearl-date-trigger:focus-visible,
+.pearl-date-trigger[aria-expanded='true'] {
+  border-color: var(--wt-line) !important;
+  box-shadow: 0 0 0 3px var(--wt-ring) !important;
+  outline: none;
+}
+
+/* Calendar */
+.pearl-calendar {
+  border-color: var(--wt-soft);
+}
+.pearl-calendar > header button:hover,
+.pearl-calendar-days button:hover,
+.pearl-calendar > footer button:hover {
+  background: var(--wt-soft);
+}
+.pearl-calendar-days button.today {
+  background: var(--wt-soft);
+  box-shadow: inset 0 0 0 1.5px var(--wt-accent);
+}
+.pearl-calendar-days button.selected,
+.pearl-calendar-days button.selected:hover {
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  box-shadow: none;
+}
+.pearl-calendar-days button:focus-visible,
+.pearl-calendar > header button:focus-visible,
+.pearl-calendar > footer button:focus-visible {
+  outline: 2px solid var(--wt-line);
+  outline-offset: 1px;
+}
+
+/* Month picker and time select */
+.pearl-month-input button:hover {
+  background: var(--wt-soft);
+}
+
+/* Dropdown menu (Chromium customisable select) and the older option list */
+#main-content select option:checked,
+[role='dialog'] select option:checked {
+  background: var(--wt-soft);
+  color: #1f1b18;
+}
+@supports (appearance: base-select) {
+  ::picker(select) {
+    border-color: var(--wt-soft);
+  }
+  #main-content select::picker-icon,
+  [role='dialog'] select::picker-icon {
+    color: var(--wt-accent);
+  }
+  #main-content select option:hover,
+  #main-content select option:focus-visible,
+  [role='dialog'] select option:hover,
+  [role='dialog'] select option:focus-visible {
+    background: var(--wt-soft);
+    color: #1f1b18;
+  }
+  #main-content select option:checked,
+  [role='dialog'] select option:checked {
+    background: var(--wt-soft);
+    color: #1f1b18;
+    font-weight: 750;
+  }
+  #main-content select option::checkmark,
+  [role='dialog'] select option::checkmark {
+    color: var(--wt-accent);
+  }
+}
+/* HR amber is light, so its checkmark needs a darker ink */
+html[data-workspace='hr'] #main-content select option::checkmark,
+html[data-workspace='hr'] [role='dialog'] select option::checkmark,
+html[data-workspace='hr'] #main-content select::picker-icon {
+  color: #7a3f06;
+}
+
+/* Phones: controls are easy to hit, text does not trigger zoom, and the calendar is a bottom sheet */
+@media (max-width: 640px) {
+  :is(main, [role='dialog']) :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .pearl-date-trigger {
+    min-height: 48px;
+  }
+  html body .pearl-calendar {
+    position: fixed !important;
+    inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 80dvh;
+    margin: 0;
+    padding: 18px 16px 16px;
+    border-radius: 20px;
+    z-index: 400;
+    box-shadow:
+      0 0 0 100vmax rgba(31, 27, 24, 0.38),
+      0 24px 60px rgba(31, 27, 24, 0.3);
+    animation: wt-sheet-in 0.18s ease-out;
+  }
+  .pearl-calendar > header {
+    grid-template-columns: 44px 1fr 44px;
+  }
+  .pearl-calendar > header button {
+    width: 44px;
+    height: 44px;
+  }
+  .pearl-calendar-days {
+    gap: 4px;
+  }
+  .pearl-calendar-days button {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .pearl-calendar > footer button {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+}
+@keyframes wt-sheet-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .pearl-calendar {
+    animation: none;
+  }
+}

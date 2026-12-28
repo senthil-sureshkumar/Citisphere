@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react';
 import { classes } from './classes';
 import { StatusBadge } from './status';
-import { SectionHeader } from './layout';
+import { SectionHeader } from './page-layout';
 import { LoadingState } from './feedback';
 
 export function DataTable({

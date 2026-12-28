@@ -51,7 +51,14 @@ for (const viewport of viewports) {
       await page.waitForTimeout(400);
 
       const found = await page.evaluate(() => {
-        const out: Array<{ selector: string; property: string; value: string; seen: number; changed: number; screens: number }> = [];
+        const out: Array<{
+          selector: string;
+          property: string;
+          value: string;
+          seen: number;
+          changed: number;
+          screens: number;
+        }> = [];
         const snapshot = (els: Element[]) =>
           els.map((el) => {
             const cs = getComputedStyle(el);
@@ -83,7 +90,8 @@ for (const viewport of viewports) {
           const decls: Array<{ property: string; value: string }> = [];
           for (let i = 0; i < rule.style.length; i++) {
             const p = rule.style[i];
-            if (rule.style.getPropertyPriority(p) === 'important') decls.push({ property: p, value: rule.style.getPropertyValue(p) });
+            if (rule.style.getPropertyPriority(p) === 'important')
+              decls.push({ property: p, value: rule.style.getPropertyValue(p) });
           }
           if (!decls.length) continue;
           let els: Element[] = [];

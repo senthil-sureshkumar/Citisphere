@@ -10,7 +10,7 @@ export function StatutoryForm({ person, onSave }: { person: Person; onSave: (raw
   return (
     <SaveForm
       title="India employment and payroll identity"
-      hint="Protected identifiers are masked after saving and are never shown to executives."
+      hint="Leave a box blank to keep the stored value. Identifiers are masked after saving and are never shown to executives."
       submitLabel="Save protected records"
       successMessage="Indian statutory and payroll identity updated securely."
       onSave={onSave}

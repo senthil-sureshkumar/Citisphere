@@ -12,6 +12,7 @@ import {
   WorkflowLoading as Loading,
   WorkflowNotice as Notice,
 } from '../shared/workflow-ui';
+import { formatDateTime } from '../shared/format';
 
 const PAGE_SIZE = 15;
 
@@ -135,7 +136,7 @@ export function EmailOperationsPage() {
                       {item.lastError && <small>{item.lastError}</small>}
                     </td>
                     <td>{item.recipient}</td>
-                    <td>{new Date(item.createdAt).toLocaleString()}</td>
+                    <td>{formatDateTime(item.createdAt)}</td>
                     <td>
                       <StatusBadge status={item.status} />
                     </td>

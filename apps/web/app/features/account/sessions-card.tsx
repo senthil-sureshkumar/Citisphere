@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate } from '../shared/format';
+import { formatDate, formatDateTime } from '../shared/format';
 import { Laptop, Smartphone } from 'lucide-react';
 import { WorkflowLoading as Loading } from '../shared/workflow-ui';
 import type { AccountSecurityState } from './use-account-security';
@@ -33,7 +33,7 @@ export function SessionsCard({ g }: { g: AccountSecurityState }) {
                 <b>
                   {device(item.userAgent)} {item.current && <em>THIS DEVICE</em>}
                 </b>
-                <small>Last active {new Date(item.lastSeenAt).toLocaleString()}</small>
+                <small>Last active {formatDateTime(item.lastSeenAt)}</small>
                 <small>
                   {item.ipAddress || 'Network address unavailable'} · expires {formatDate(item.expiresAt)}
                 </small>

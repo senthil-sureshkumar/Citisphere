@@ -58,13 +58,14 @@ function LeaveManagementPage({ role, personal = false }: { role: RoleName; perso
   }, [load]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     try {
       await apiRequest('/leave/requests', {
         method: 'POST',
-        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
       });
       setMessage('Leave request submitted.');
-      e.currentTarget.reset();
+      form.reset();
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to request leave');
@@ -132,7 +133,9 @@ function LeaveManagementPage({ role, personal = false }: { role: RoleName; perso
                 </span>
                 <div>
                   <small>{balance.policy.name}</small>
-                  <b>{available} days available</b>
+                  <b>
+                    {available} {available === 1 ? 'day' : 'days'} available
+                  </b>
                   <em>
                     {balance.used} used
                     {Number(balance.pending) > 0 ? ` · ${balance.pending} pending` : ''}
@@ -212,7 +215,7 @@ function LeaveManagementPage({ role, personal = false }: { role: RoleName; perso
                   {r.employee.firstName} {r.employee.lastName} · {r.policy.name}
                 </b>
                 <small>
-                  {formatDate(r.startDate)} – {formatDate(r.endDate)} · {r.days} days
+                  {formatDate(r.startDate)} – {formatDate(r.endDate)} · {r.days} {Number(r.days) === 1 ? 'day' : 'days'}
                 </small>
                 <em>{r.reason}</em>
               </div>

@@ -297,7 +297,8 @@ export function EmployeeAnalyticsPage({
                   {request.policy.name} · {displayStatus(request.status)}
                 </span>
                 <small>
-                  {formatDate(request.startDate)}–{formatDate(request.endDate)} · {request.days} days
+                  {formatDate(request.startDate)}–{formatDate(request.endDate)} · {request.days}{' '}
+                  {Number(request.days) === 1 ? 'day' : 'days'}
                 </small>
               </article>
             ))}

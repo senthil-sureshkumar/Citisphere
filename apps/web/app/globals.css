@@ -373,7 +373,7 @@ main > footer > span {
     height: 60px;
   }
 
-.brand b {
+  .brand b {
     font-size: 18px;
   }
   .hero {
@@ -381,7 +381,7 @@ main > footer > span {
     min-height: auto;
   }
 
-.lead {
+  .lead {
     font-size: 16px;
   }
   .proof {
@@ -1099,14 +1099,16 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 900px) {.accessible-workspace .workspace-main {
+@media (max-width: 900px) {
+  .accessible-workspace .workspace-main {
     padding: 18px 10px 50px;
   }
   .accessible-workspace .workspace-header {
     align-items: flex-start;
     min-height: 0;
     margin-bottom: 24px;
-  }}
+  }
+}
 @media (max-width: 620px) {
   .accessible-workspace .workspace-main {
     padding: 14px 4px 40px;
@@ -1118,7 +1120,7 @@ select:focus-visible {
     min-width: 0;
   }
 
-.accessible-workspace .app-panel,
+  .accessible-workspace .app-panel,
   .page-surface {
     padding: 17px;
     border-radius: 18px;
@@ -1132,7 +1134,7 @@ select:focus-visible {
     padding-bottom: 22px;
   }
 
-.goal-grid,
+  .goal-grid,
   .help-grid {
     grid-template-columns: 1fr;
   }
@@ -1324,7 +1326,7 @@ select:focus-visible {
     padding: 0;
   }
 
-.workspace-breadcrumb {
+  .workspace-breadcrumb {
     display: none;
   }
   .page-title h2 {
@@ -2285,7 +2287,7 @@ select:focus-visible {
     max-width: none;
     flex: 1;
   }
-  
+
   .performance-connected > section:last-child > button {
     grid-template-columns: 90px 1fr 40px;
   }
@@ -2307,8 +2309,6 @@ select:focus-visible {
   .connected-heading h2 {
     font-size: 27px;
   }
-
-  
 
   .performance-connected > section {
     padding: 16px;
@@ -2730,7 +2730,7 @@ body {
     min-height: 0;
   }
 
-.signin-view {
+  .signin-view {
     grid-template-columns: 1fr;
   }
 }
@@ -4432,7 +4432,7 @@ textarea {
     border-radius: 0;
   }
 
-.login-panel-mark {
+  .login-panel-mark {
     margin-bottom: 24px;
   }
 }
@@ -4895,7 +4895,7 @@ textarea {
     z-index: 2;
   }
 
-.platform-console > header > .brand {
+  .platform-console > header > .brand {
     display: none;
   }
   .platform-console-grid {
@@ -5643,7 +5643,8 @@ textarea {
   .company-list article > span {
     width: 44px;
     height: 44px;
-  }}
+  }
+}
 @media (max-width: 520px) {
   .directory-heading {
     display: block !important;
@@ -7185,7 +7186,7 @@ select option {
   .admin-form {
     grid-template-columns: 1fr;
   }
-  
+
   .structure-grid form {
     grid-template-columns: 74px 1fr 38px;
   }
@@ -8810,4 +8811,175 @@ a[href$='#comparison'] {
   .platform-console-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* OTP: expiry line and a short shake when a code is rejected */
+.otp-expiry {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted, #6b6560);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+@keyframes otp-shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+.otp-cells.otp-shake {
+  animation: otp-shake 0.35s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-cells.otp-shake {
+    animation: none;
+  }
+}
+
+/* Password field: show/hide toggle and live checklist */
+.password-field-control {
+  position: relative;
+}
+.password-field-control input {
+  width: 100%;
+  padding-right: 48px;
+}
+.password-field-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted, #6b6560);
+  cursor: pointer;
+}
+.password-field-toggle:hover {
+  background: rgba(46, 41, 38, 0.06);
+  color: #2e2926;
+}
+.password-field-toggle:focus-visible {
+  outline: 2px solid var(--wt-line, #6cbee4);
+  outline-offset: 1px;
+}
+.password-checklist {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 6px;
+}
+.password-meter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.password-meter i {
+  height: 5px;
+  border-radius: 999px;
+  background: #e4e0dc;
+  transition: background-color 0.2s ease;
+}
+.password-meter i[data-on='true'] {
+  background: #2f7d57;
+}
+.password-checklist ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.password-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted, #6b6560);
+}
+.password-checklist li[data-ok='true'] {
+  color: #1f6a47;
+  font-weight: 600;
+}
+
+/* Request access: selected plan and next steps */
+.request-access-plan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--wt-soft, #e2f2f9);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wt-soft, #e2f2f9) 55%, #ffffff);
+}
+.request-access-plan b {
+  display: block;
+  font-size: 0.9375rem;
+}
+.request-access-plan small {
+  color: var(--muted, #6b6560);
+  font-weight: 500;
+}
+.request-access-plan > span {
+  font-size: 1.125rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.request-access-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.request-access-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted, #6b6560);
+}
+.request-access-steps b {
+  display: grid;
+  flex: 0 0 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #2e2926;
+  color: #fff;
+  font-size: 0.75rem;
+}
+@media (max-width: 520px) {
+  .request-access-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pricing: saving badge and per-month price */
+.plan-saving {
+  display: inline-block;
+  margin: 2px 0 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e3f3ea;
+  color: #1f6a47;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.request-access-plan > span {
+  text-align: right;
+}
+.request-access-permonth {
+  display: block;
+  font-weight: 500;
 }

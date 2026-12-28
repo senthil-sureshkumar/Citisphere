@@ -16,6 +16,7 @@ import {
   StatCard,
   StatusBadge,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type WorkforceSummary = {
   scope: string;
@@ -153,7 +154,7 @@ export function ExecutiveDepartmentsPage({ onOpen }: { onOpen: (route: string) =
         eyebrow={`Executive department context · ${context.workforce.scope}`}
         title="Departments"
         description="Compare workforce size, explainable conditions and governed planning records inside your authorized scope."
-        meta={<>Refreshed {new Date(context.workforce.generatedAt).toLocaleString()}</>}
+        meta={<>Refreshed {formatDateTime(context.workforce.generatedAt)}</>}
         action={
           <AppButton variant="secondary" onClick={() => void load()}>
             <RefreshCw size={16} /> Refresh

@@ -51,6 +51,8 @@ export default function Home() {
         const restoredRole = parts[1][0].toUpperCase() + parts[1].slice(1);
         setRole(restoredRole);
         setPersona(restoredRole === 'Executive' && parts[2] ? decodeURIComponent(parts[2]) : 'CEO');
+        // Re-read the stored session: after sign-out, Back must land on sign-in, not on a stale workspace.
+        setSession(restoreSession());
         setView('workspace');
       } else if (!window.location.hash) setView('home');
     }

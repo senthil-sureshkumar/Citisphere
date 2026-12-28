@@ -15,3 +15,15 @@ export function formatDate(value?: string | number | Date | null, empty = '—')
   if (value === null || value === undefined || value === '') return empty;
   return new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+/** The same date style with the time, for "when did this happen": "30 Nov 2026, 4:05 pm". */
+export function formatDateTime(value?: string | number | Date | null, empty = '—') {
+  if (value === null || value === undefined || value === '') return empty;
+  return new Date(value).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}

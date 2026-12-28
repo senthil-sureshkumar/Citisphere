@@ -47,13 +47,15 @@ export function OrganizationStructurePage({
   }, [load]);
   async function create(event: React.FormEvent<HTMLFormElement>, path: string) {
     event.preventDefault();
+    // Keep the form: React clears event.currentTarget once the handler has awaited.
+    const form = event.currentTarget;
     try {
       setFailed(false);
       await apiRequest(path, {
         method: 'POST',
-        body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget))),
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
       });
-      event.currentTarget.reset();
+      form.reset();
       setMessage('Organization structure updated.');
       await load();
     } catch (error) {

@@ -27,6 +27,7 @@ import type {
 import { ActivitySection, HistorySection, TrendsSection } from './sections';
 import { evidenceLabel, evidenceSources, workforcePageTitle } from './model';
 import { PearlDateInput } from '../shared/pearl-controls';
+import { formatDateTime } from '../shared/format';
 
 export function WorkforceIntelligencePage({
   view,
@@ -280,7 +281,7 @@ export function WorkforceIntelligencePage({
     <PageHeader
       eyebrow={`${presentation.eyebrow} · ${data.scope}`}
       title={workforcePageTitle(view)}
-      description={`${presentation.copy} ${data.range.from} to ${data.range.to} in ${data.timezone}. ${view === 'Hiring' ? `${data.methodology.recruitment} ` : ''}Refreshed ${new Date(data.generatedAt).toLocaleString()}.`}
+      description={`${presentation.copy} ${data.range.from} to ${data.range.to} in ${data.timezone}. ${view === 'Hiring' ? `${data.methodology.recruitment} ` : ''}Refreshed ${formatDateTime(data.generatedAt)}.`}
       action={
         <div className="connected-heading-actions">
           {onOpen && ['Workforce', 'Insights', 'Risk & Forecasting'].includes(view) && (
@@ -436,8 +437,8 @@ export function WorkforceIntelligencePage({
                     </div>
                   </details>
                   <small className="explainable-detected">
-                    Detected {new Date(insight.detectedAt).toLocaleString()}
-                    {insight.resolvedAt ? ` · resolved ${new Date(insight.resolvedAt).toLocaleString()}` : ''}
+                    Detected {formatDateTime(insight.detectedAt)}
+                    {insight.resolvedAt ? ` · resolved ${formatDateTime(insight.resolvedAt)}` : ''}
                   </small>
                   {onOpen && insight.status === 'OPEN' && (
                     <button className="button ghost small" type="button" onClick={() => onOpen('Scenarios')}>

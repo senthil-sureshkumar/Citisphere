@@ -68,6 +68,10 @@
   border-radius: 12px;
 }
 
+.activation-card .password-field-control input {
+  padding-right: 52px;
+}
+
 .activation-card input:focus-visible {
   outline: 2px solid var(--cs-plum);
   outline-offset: 2px;
@@ -90,7 +94,7 @@
   color: var(--cs-text-2);
 }
 
-.activation-card form button,
+.activation-card form button:not(.password-field-toggle),
 .activation-card .cs-button {
   min-height: 46px;
   padding: 0 20px;
@@ -107,17 +111,17 @@
   text-decoration: none;
 }
 
-.activation-card form button:hover:not(:disabled),
+.activation-card form button:not(.password-field-toggle):hover:not(:disabled),
 .activation-card .cs-button:hover {
   background: var(--cs-plum-deep);
 }
 
-.activation-card form button:disabled {
+.activation-card form button:not(.password-field-toggle):disabled {
   opacity: 0.6;
   cursor: progress;
 }
 
-.activation-card form button:focus-visible,
+.activation-card form button:not(.password-field-toggle):focus-visible,
 .activation-card .cs-button:focus-visible {
   outline: 2px solid var(--cs-plum);
   outline-offset: 2px;

@@ -7,7 +7,7 @@ import { ApiDashboard, ApiSession, apiGet, apiRequest, clearStoredSession } from
 import { routeForView, viewFromRoute } from './feature-registry';
 import { RoleOverview } from './role-overview';
 
-import { WorkspaceSidebar } from './workspace-sidebar';
+import { WorkspaceSidebar, workspaceLabel, workspaceTone } from './workspace-sidebar';
 
 import { PersonalSpace } from '../home/personal-space';
 import { SupportPage } from '../support/support-page';
@@ -28,6 +28,7 @@ import { LiveWorkflowPage, ScenarioPlanningPage, WorkforcePlanningPage, workflow
 import { renderConsolidatedView } from './consolidated-view';
 import { personalSecondaryRoutes, hrSecondaryRoutes } from './routes';
 import { useWorkspaceData } from './use-workspace-data';
+import { Assistant } from '../assistant/assistant';
 
 export default function AccessibleWorkspace({
   initialRole,
@@ -96,6 +97,14 @@ export default function AccessibleWorkspace({
     });
   const apiConnected = apiState === 'connected';
   const unreadCount = apiUnread ?? 0;
+  useEffect(() => {
+    // Dropdowns, calendars and dialogs read the workspace tone from <html>, so popups outside <main> match too.
+    const root = document.documentElement;
+    root.dataset.workspace = workspaceTone(role, workspaceLens);
+    return () => {
+      delete root.dataset.workspace;
+    };
+  }, [role, workspaceLens]);
   useEffect(() => {
     // Warm the lazily loaded modules so the first click on a page does not wait for its chunk.
     void import('./live-workflows');
@@ -415,8 +424,18 @@ export default function AccessibleWorkspace({
             </button>
             <div className="workspace-heading">
               <p className="workspace-breadcrumb">
-                {branding.name} <span>/</span> {role} <span>/</span> {active}
+                {branding.name} <span>/</span>{' '}
+                <em className="workspace-pill" data-workspace={workspaceTone(role, workspaceLens)}>
+                  {workspaceLabel(role, workspaceLens)}
+                </em>{' '}
+                <span>/</span> {active}
               </p>
+              <span
+                className="workspace-pill workspace-pill-compact"
+                data-workspace={workspaceTone(role, workspaceLens)}
+              >
+                {workspaceLabel(role, workspaceLens)}
+              </span>
               <h1>{isOverview ? profile.title : active}</h1>
               {isOverview && <p>{profile.subtitle}</p>}
               <div className="workspace-context">
@@ -546,6 +565,7 @@ export default function AccessibleWorkspace({
           )}
         </div>
       </section>
+      {!(isMobile && menu) && !searchOpen && <Assistant role={role} onOpen={open} />}
       {searchOpen && (
         <SearchDialog
           role={role}

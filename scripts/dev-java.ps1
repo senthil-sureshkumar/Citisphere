@@ -4,9 +4,8 @@ $root = Split-Path $PSScriptRoot -Parent
 $jdk = (Get-ChildItem "C:\Program Files\Eclipse Adoptium" -Directory | Where-Object Name -like "jdk-17*" | Select-Object -First 1).FullName
 $mvnBin = "C:\tools\apache-maven-3.9.9\bin"
 
-foreach ($port in 3000, 4001) {
-  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-}
+& "$PSScriptRoot\free-ports.ps1" -Ports 3000, 4001
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 $apiCmd = "`$env:JAVA_HOME='$jdk'; `$env:Path='$jdk\bin;$mvnBin;'+`$env:Path; `$env:PORT='4001'; `$env:DEBUG_ERRORS='1'; `$env:THROTTLE_DEFAULT_LIMIT='5000'; `$env:EMAIL_DELIVERY_MODE='embedded'; `$env:SMTP_HOST='localhost'; `$env:SMTP_PORT='1025'; Set-Location '$root\apps\api-java'; mvn spring-boot:run"
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $apiCmd -WindowStyle Normal

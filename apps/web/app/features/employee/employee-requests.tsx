@@ -19,6 +19,7 @@ import {
 } from '../../ui-foundation';
 
 import type { RoleName } from '../workspace/workspace-role';
+import { formatDateTime } from '../shared/format';
 type ServiceRequest = {
   id: string;
   category: string;
@@ -167,7 +168,7 @@ export function RequestsPage({ role }: { role: RoleName }) {
                       ? `${item.requester.employee.firstName} ${item.requester.employee.lastName}`
                       : item.requester.email}
                   </b>
-                  <time>{new Date(item.createdAt).toLocaleString()}</time>
+                  <time>{formatDateTime(item.createdAt)}</time>
                 </div>
                 {role === 'HR' ? (
                   <div className="request-resolution">

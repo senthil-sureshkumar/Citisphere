@@ -1273,6 +1273,14 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   border-collapse: collapse;
 }
 
+/* Beside the sidebar a tablet or small laptop leaves less than 640px, which pushed the
+   row actions out of view. Let the table shrink there; it still scrolls if it must. */
+@media (min-width: 761px) {
+  .ui-data-table table {
+    min-width: 0;
+  }
+}
+
 .ui-data-table :is(th, td) {
   max-width: min(34rem, 70vw);
   padding: 11px 14px;

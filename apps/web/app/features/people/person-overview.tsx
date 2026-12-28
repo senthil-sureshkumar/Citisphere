@@ -3,6 +3,7 @@
 import { apiFileUrl } from '../../api';
 import type { Person } from '../shared/admin-types';
 import { ProfileSummary, formatStatus } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 const date = (value?: string | null) =>
   value
@@ -83,7 +84,7 @@ export function PersonHistory({ person }: { person: Person }) {
             <b>{formatStatus(change.changeType)}</b>
             <p>{change.reason}</p>
             <small>
-              Effective {date(change.effectiveAt)} · recorded {new Date(change.createdAt).toLocaleString('en-IN')}
+              Effective {date(change.effectiveAt)} · recorded {formatDateTime(change.createdAt)}
             </small>
           </div>
         </article>

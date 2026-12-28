@@ -2,9 +2,21 @@
 
 import { useState } from 'react';
 import { Building2, Check } from 'lucide-react';
-import { BILLING_PERIODS, plans, type BillingPeriod, type PlanName } from './plans';
+import {
+  BILLING_PERIODS,
+  formatRupees,
+  perMonth,
+  plans,
+  savingPercent,
+  type BillingPeriod,
+  type PlanName,
+} from './plans';
 
-export function PricingSection({ onRequestAccess }: { onRequestAccess: (plan: PlanName) => void }) {
+export function PricingSection({
+  onRequestAccess,
+}: {
+  onRequestAccess: (plan: PlanName, period: BillingPeriod) => void;
+}) {
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('Monthly');
   return (
     <section id="pricing" className="section public-pricing">
@@ -45,7 +57,15 @@ export function PricingSection({ onRequestAccess }: { onRequestAccess: (plan: Pl
               {plan.prices[billingPeriod]}
               {plan.name !== 'Enterprise' && <small> total</small>}
             </strong>
-            <span className="plan-period">{billingPeriod} billing</span>
+            <span className="plan-period">
+              {billingPeriod} billing
+              {perMonth(plan, billingPeriod) !== null && billingPeriod !== 'Monthly' && (
+                <> · {formatRupees(perMonth(plan, billingPeriod)!)} / month</>
+              )}
+            </span>
+            {savingPercent(plan, billingPeriod) > 0 && (
+              <span className="plan-saving">Save {savingPercent(plan, billingPeriod)}% vs monthly</span>
+            )}
             <ul>
               {plan.features.map((feature) => (
                 <li key={feature}>
@@ -53,7 +73,12 @@ export function PricingSection({ onRequestAccess }: { onRequestAccess: (plan: Pl
                 </li>
               ))}
             </ul>
-            <button type="button" className="button" onClick={() => onRequestAccess(plan.name)}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => onRequestAccess(plan.name, billingPeriod)}
+              aria-label={`Request access to the ${plan.name} plan, ${billingPeriod} billing`}
+            >
               Request access
             </button>
           </article>

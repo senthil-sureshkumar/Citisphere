@@ -56,7 +56,10 @@ export function usePersonDetail(personId: string | null, onChanged: () => Promis
 
   const saveContact = useCallback(
     async (raw: Raw) => {
-      await apiRequest(`/people/${personId}/contact`, { method: 'PUT', body: JSON.stringify(raw) });
+      await apiRequest(`/people/${personId}/contact`, {
+        method: 'PUT',
+        body: JSON.stringify({ ...raw, personalEmail: raw.personalEmail || null }),
+      });
       await refresh();
     },
     [personId, refresh],
@@ -69,11 +72,13 @@ export function usePersonDetail(personId: string | null, onChanged: () => Promis
         body: JSON.stringify({
           ...raw,
           probationEndDate: raw.probationEndDate || null,
-          panNumber: raw.panNumber || null,
-          uanNumber: raw.uanNumber || null,
-          esicNumber: raw.esicNumber || null,
+          // These boxes always open empty (stored values are masked), so blank means "keep what is
+          // stored". Sending null would erase it.
+          panNumber: raw.panNumber || undefined,
+          uanNumber: raw.uanNumber || undefined,
+          esicNumber: raw.esicNumber || undefined,
           bankAccountLast4: raw.bankAccountLast4 || null,
-          bankIfsc: raw.bankIfsc || null,
+          bankIfsc: raw.bankIfsc || undefined,
         }),
       });
       await refresh();

@@ -4,6 +4,7 @@ import { Clock3, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { WorkflowEmpty as Empty, WorkflowNotice as Notice } from '../shared/workflow-ui';
 import { formatStatus, DataTable } from '../../ui-foundation';
 import type { IntelligenceSection, InsightsSummary, WorkforceHistory } from './model';
+import { formatDateTime } from '../shared/format';
 
 export function HistorySection({ history }: { history: WorkforceHistory }) {
   return (
@@ -262,7 +263,7 @@ export function ActivitySection({ data, title }: { data: InsightsSummary; title:
                   <tr key={item.id}>
                     <td>{formatStatus(item.action)}</td>
                     <td>{formatStatus(item.resourceType)}</td>
-                    <td>{new Date(item.createdAt).toLocaleString()}</td>
+                    <td>{formatDateTime(item.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

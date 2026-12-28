@@ -27,7 +27,13 @@ export function useEngagement() {
     async (data: Fields) => {
       await apiRequest('/engagement/pulses', {
         method: 'POST',
-        body: JSON.stringify({ ...data, minimumResponses: Number(data.minimumResponses) }),
+        body: JSON.stringify({
+          ...data,
+          minimumResponses: Number(data.minimumResponses),
+          // The pickers give local time with no zone. Send the exact instant the person meant.
+          opensAt: new Date(String(data.opensAt)).toISOString(),
+          closesAt: new Date(String(data.closesAt)).toISOString(),
+        }),
       });
       await load();
     },

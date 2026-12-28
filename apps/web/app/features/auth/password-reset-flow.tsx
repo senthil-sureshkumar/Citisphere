@@ -10,6 +10,7 @@ import {
   apiVerifyPasswordResetOtp,
   type OtpChallengeResponse,
 } from '../../api';
+import { PasswordChecklist, PasswordField } from './password-field';
 import { maskEmail, OtpVerification, type OtpUiStatus } from './otp-verification';
 
 type ResetStep = 'REQUEST' | 'VERIFY' | 'PASSWORD' | 'SUCCESS';
@@ -209,27 +210,14 @@ export function PasswordResetFlow({
           </div>
           <h2>Set a new password</h2>
           <p className="login-help">Your short-lived reset authorization stays only in this page and is used once.</p>
-          <label htmlFor="new-reset-password">New password</label>
-          <input
-            id="new-reset-password"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-          <label htmlFor="confirm-reset-password">Confirm password</label>
-          <input
+          <PasswordField id="new-reset-password" label="New password" value={password} onChange={setPassword} />
+          <PasswordField
             id="confirm-reset-password"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
+            label="Confirm password"
             value={confirmPassword}
-            onChange={(event) => setConfirmPassword(event.target.value)}
-            required
+            onChange={setConfirmPassword}
           />
-          <small>Use at least 12 characters with a mix of words, numbers and symbols.</small>
+          <PasswordChecklist password={password} confirm={confirmPassword} />
           {message && (
             <div className="auth-message" role="alert" aria-live="polite">
               {message}

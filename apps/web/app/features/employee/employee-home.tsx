@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate } from '../shared/format';
+import { formatDate, formatDateTime } from '../shared/format';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Clock3, FileText, MessageSquare, Plane, Target, WalletCards } from 'lucide-react';
 import { type ApiDashboard, apiFileUrl, apiGet, apiRequest } from '../../api';
@@ -325,7 +325,7 @@ export function EmployeeHomePage({
                   id: item.id,
                   title: item.title,
                   description: item.body,
-                  time: new Date(item.createdAt).toLocaleString(),
+                  time: formatDateTime(item.createdAt),
                   status: item.status,
                 }))}
               />

@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { apiGet } from '../../api';
+import { formatDateTime } from '../shared/format';
 
 type WorkforceSummary = {
   generatedAt: string;
@@ -312,7 +313,7 @@ export function ExecutiveDecisionSupport({
                   </small>
                   <small>
                     Observed {insight.evidence.window.from} to {insight.evidence.window.to} · detected{' '}
-                    {new Date(insight.detectedAt).toLocaleString()}
+                    {formatDateTime(insight.detectedAt)}
                   </small>
                   {relatedScenarios[0] ? (
                     <button onClick={() => onOpenRecord('Scenarios', relatedScenarios[0]!.id)}>
@@ -363,8 +364,7 @@ export function ExecutiveDecisionSupport({
                     </b>
                     <p>
                       {scenario.department?.name ?? 'Entire organization'} · gap{' '}
-                      {scenario.result.workforceGap ?? 'not recorded'} · updated{' '}
-                      {new Date(scenario.updatedAt).toLocaleString()}
+                      {scenario.result.workforceGap ?? 'not recorded'} · updated {formatDateTime(scenario.updatedAt)}
                     </p>
                   </div>
                   <button onClick={() => onOpenRecord('Scenarios', scenario.id)}>
@@ -379,7 +379,7 @@ export function ExecutiveDecisionSupport({
                     <b>{linkedPlan?.name ?? 'No linked plan'}</b>
                     <p>
                       {linkedPlan
-                        ? `${linkedPlan.department?.name ?? 'Entire organization'} · gap ${linkedPlan.workforceGap} · updated ${new Date(linkedPlan.updatedAt).toLocaleString()}`
+                        ? `${linkedPlan.department?.name ?? 'Entire organization'} · gap ${linkedPlan.workforceGap} · updated ${formatDateTime(linkedPlan.updatedAt)}`
                         : 'Create a governed plan when this scenario is ready.'}
                     </p>
                   </div>
@@ -401,7 +401,7 @@ export function ExecutiveDecisionSupport({
                       {linkedDemand
                         ? detailedDemand?.jobOpening
                           ? `Job opening: ${detailedDemand.jobOpening.title} · ${detailedDemand.jobOpening.status.replaceAll('_', ' ').toLowerCase()}`
-                          : `HR linked ${new Date(linkedDemand.createdAt).toLocaleString()}`
+                          : `HR linked ${formatDateTime(linkedDemand.createdAt)}`
                         : linkedPlan?.status === 'APPROVED' && linkedPlan.workforceGap > 0
                           ? 'Approved positive gap awaits HR action.'
                           : 'Requires an approved positive workforce gap.'}
@@ -437,7 +437,7 @@ export function ExecutiveDecisionSupport({
                 <b>{plan.name}</b>
                 <small>
                   {formatStatus(plan.status)} · {plan.department?.name ?? 'Entire organization'} · gap{' '}
-                  {plan.workforceGap} · updated {new Date(plan.updatedAt).toLocaleString()}
+                  {plan.workforceGap} · updated {formatDateTime(plan.updatedAt)}
                 </small>
                 <small>
                   Related scenario:{' '}

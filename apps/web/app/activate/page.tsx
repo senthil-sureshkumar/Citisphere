@@ -5,6 +5,7 @@ import { CheckCircle2, KeyRound, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../api';
+import { PasswordChecklist, PasswordField } from '../features/auth/password-field';
 import './activation.css';
 
 export default function ActivatePage() {
@@ -60,26 +61,9 @@ export default function ActivatePage() {
               Activation token
               <input value={token} onChange={(event) => setToken(event.target.value)} required />
             </label>
-            <label>
-              New password
-              <input
-                type="password"
-                minLength={12}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Confirm password
-              <input
-                type="password"
-                minLength={12}
-                value={confirm}
-                onChange={(event) => setConfirm(event.target.value)}
-                required
-              />
-            </label>
+            <PasswordField label="New password" value={password} onChange={setPassword} />
+            <PasswordField label="Confirm password" value={confirm} onChange={setConfirm} />
+            <PasswordChecklist password={password} confirm={confirm} />
             {message && <div className="error-message">{message}</div>}
             <Button disabled={loading}>{loading ? 'Activating securely…' : 'Activate my account'}</Button>
           </form>

@@ -1,5 +1,6 @@
 package com.citisphere.core.auth;
 
+import com.citisphere.core.common.Runtime;
 import com.citisphere.core.common.ApiException;
 import com.citisphere.core.common.AuditWriter;
 import com.citisphere.core.domain.Department;
@@ -183,7 +184,7 @@ public class AccountService {
                         RESET_LINK_TTL.toMinutes()));
         audit.record(e.organization().getId(), e.user().getId(), "PASSWORD_RESET_REQUESTED", "User",
                 e.user().getId(), null);
-        if (!properties.secureCookie()) {
+        if (!Runtime.isProductionLike() && !properties.secureCookie()) {
             body.put("resetUrl", resetUrl);
         }
         return body;

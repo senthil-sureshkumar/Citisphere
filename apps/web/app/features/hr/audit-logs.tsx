@@ -18,6 +18,7 @@ import {
   StatusBadge,
   formatStatus,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type AuditEvent = {
   id: string;
@@ -170,7 +171,7 @@ export function AuditLogsPage() {
                         <small>{event.resourceId ? `ID ${event.resourceId.slice(0, 8)}` : 'Organization event'}</small>
                       </td>
                       <td>
-                        <time dateTime={event.createdAt}>{new Date(event.createdAt).toLocaleString()}</time>
+                        <time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time>
                       </td>
                     </tr>
                   );

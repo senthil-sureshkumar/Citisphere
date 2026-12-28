@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { History } from 'lucide-react';
 import { apiGet } from '../../api';
 import { AppButton, EmptyState, ErrorState, LoadingState, PageHeader, Timeline } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type Activity = {
   id: string;
@@ -62,7 +63,7 @@ export function PersonalActivityPage({ onOpen }: { onOpen?: (route: string) => v
               id: item.id,
               title: item.title,
               description: `${item.type.toLowerCase().replaceAll('_', ' ')} · ${item.description}`,
-              time: new Date(item.occurredAt).toLocaleString(),
+              time: formatDateTime(item.occurredAt),
               status: item.status,
             }))}
           />

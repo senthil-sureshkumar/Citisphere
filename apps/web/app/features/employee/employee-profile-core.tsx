@@ -123,7 +123,12 @@ export function EmployeeCoreProfilePage({
       const values = Object.fromEntries(new FormData(event.currentTarget));
       await apiRequest(`/people/${person.id}/contact`, {
         method: 'PUT',
-        body: JSON.stringify({ ...values, dateOfBirth: values.dateOfBirth || null }),
+        // An empty box means "no value": the API rejects "" as an email address but accepts null.
+        body: JSON.stringify({
+          ...values,
+          personalEmail: values.personalEmail || null,
+          dateOfBirth: values.dateOfBirth || null,
+        }),
       });
       await load();
       setMessage('Your personal and emergency details were saved securely.');

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { apiFileUrl, apiGet } from '../../api';
 import { WorkflowEmpty, WorkflowLoading, WorkflowNotice } from '../shared/workflow-ui';
+import { formatDateTime } from '../shared/format';
 
 type ReportSummary = {
   generatedAt: string;
@@ -174,7 +175,7 @@ export function ReportCenter({
           <p className="panel-kicker">Report center</p>
           <h3>Governed reports from live records</h3>
           <p>
-            Viewing {data.scope}. Generated {new Date(data.generatedAt).toLocaleString()}.
+            Viewing {data.scope}. Generated {formatDateTime(data.generatedAt)}.
           </p>
         </div>
         <small>Every section inherits your authenticated organization and department scope.</small>
@@ -193,16 +194,16 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.metrics.headcount}</b> employee records
+              <b>{data.metrics.headcount}</b> {data.metrics.headcount === 1 ? 'employee record' : 'employee records'}
             </span>
             <span>
               <b>{data.metrics.active}</b> headcount (active or on leave)
             </span>
             <span>
-              <b>{data.departments.length}</b> departments
+              <b>{data.departments.length}</b> {data.departments.length === 1 ? 'department' : 'departments'}
             </span>
             <span>
-              <b>{data.teams.length}</b> teams
+              <b>{data.teams.length}</b> {data.teams.length === 1 ? 'team' : 'teams'}
             </span>
           </div>
         </ReportDataset>
@@ -223,13 +224,13 @@ export function ReportCenter({
               <b>{latestHeadcount?.headcount ?? 0}</b> latest headcount
             </span>
             <span>
-              <b>{joins}</b> joins
+              <b>{joins}</b> {joins === 1 ? 'join' : 'joins'}
             </span>
             <span>
-              <b>{exits}</b> exits
+              <b>{exits}</b> {exits === 1 ? 'exit' : 'exits'}
             </span>
             <span>
-              <b>{departmentMoves + teamMoves}</b> movements
+              <b>{departmentMoves + teamMoves}</b> {departmentMoves + teamMoves === 1 ? 'movement' : 'movements'}
             </span>
           </div>
         </ReportDataset>
@@ -245,13 +246,15 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.metrics.attendanceRecordsInRange}</b> entries
+              <b>{data.metrics.attendanceRecordsInRange}</b>{' '}
+              {data.metrics.attendanceRecordsInRange === 1 ? 'entry' : 'entries'}
             </span>
             <span>
               <b>{attendanceCompleted}</b> completed
             </span>
             <span>
-              <b>{data.trends.attendance.length}</b> recorded days
+              <b>{data.trends.attendance.length}</b>{' '}
+              {data.trends.attendance.length === 1 ? 'recorded day' : 'recorded days'}
             </span>
           </div>
         </ReportDataset>
@@ -267,13 +270,14 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.metrics.leaveRequestsInRange}</b> requests
+              <b>{data.metrics.leaveRequestsInRange}</b>{' '}
+              {data.metrics.leaveRequestsInRange === 1 ? 'request' : 'requests'}
             </span>
             <span>
-              <b>{approvedLeaveDays}</b> approved days
+              <b>{approvedLeaveDays}</b> {approvedLeaveDays === 1 ? 'approved day' : 'approved days'}
             </span>
             <span>
-              <b>{pendingLeaveDays}</b> pending days
+              <b>{pendingLeaveDays}</b> {pendingLeaveDays === 1 ? 'pending day' : 'pending days'}
             </span>
             <span>
               <b>{data.metrics.pendingLeave}</b> currently pending
@@ -311,10 +315,11 @@ export function ReportCenter({
           >
             <div className="report-measures">
               <span>
-                <b>{data.metrics.openRoles}</b> open roles
+                <b>{data.metrics.openRoles}</b> {data.metrics.openRoles === 1 ? 'open role' : 'open roles'}
               </span>
               <span>
-                <b>{data.metrics.activeCandidates}</b> active candidates
+                <b>{data.metrics.activeCandidates}</b>{' '}
+                {data.metrics.activeCandidates === 1 ? 'active candidate' : 'active candidates'}
               </span>
             </div>
           </ReportDataset>
@@ -333,16 +338,17 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.metrics.activeGoals}</b> active goals
+              <b>{data.metrics.activeGoals}</b> {data.metrics.activeGoals === 1 ? 'active goal' : 'active goals'}
             </span>
             <span>
               <b>{data.metrics.averageGoalProgress}%</b> average progress
             </span>
             <span>
-              <b>{data.metrics.completedReviewsInRange}</b> reviews completed
+              <b>{data.metrics.completedReviewsInRange}</b>{' '}
+              {data.metrics.completedReviewsInRange === 1 ? 'review completed' : 'reviews completed'}
             </span>
             <span>
-              <b>{ratedReviews}</b> rated reviews
+              <b>{ratedReviews}</b> {ratedReviews === 1 ? 'rated review' : 'rated reviews'}
             </span>
           </div>
         </ReportDataset>
@@ -358,10 +364,12 @@ export function ReportCenter({
         >
           <div className="report-measures">
             <span>
-              <b>{data.trends.engagement.length}</b> protected pulses
+              <b>{data.trends.engagement.length}</b>{' '}
+              {data.trends.engagement.length === 1 ? 'protected pulse' : 'protected pulses'}
             </span>
             <span>
-              <b>{data.metrics.engagementResponsesInRange}</b> eligible responses
+              <b>{data.metrics.engagementResponsesInRange}</b>{' '}
+              {data.metrics.engagementResponsesInRange === 1 ? 'eligible response' : 'eligible responses'}
             </span>
             <span>
               <b>{data.trends.engagement.at(-1)?.averageScore ?? '—'}</b> latest average
@@ -381,7 +389,8 @@ export function ReportCenter({
           >
             <div className="report-measures">
               <span>
-                <b>{data.metrics.payrollRecords}</b> payroll records
+                <b>{data.metrics.payrollRecords}</b>{' '}
+                {data.metrics.payrollRecords === 1 ? 'payroll record' : 'payroll records'}
               </span>
               <span>
                 <b>{data.metrics.payrollNet.toLocaleString()}</b> recorded net pay
@@ -404,7 +413,7 @@ export function ReportCenter({
           ) : (
             <div className="report-measures">
               <span>
-                <b>{plans.length}</b> plans
+                <b>{plans.length}</b> {plans.length === 1 ? 'plan' : 'plans'}
               </span>
               <span>
                 <b>{submittedPlans}</b> submitted
@@ -416,7 +425,7 @@ export function ReportCenter({
                 <b>{positiveGap}</b> positive gap
               </span>
               <span>
-                <b>{linkedDemand}</b> linked demands
+                <b>{linkedDemand}</b> {linkedDemand === 1 ? 'linked demand' : 'linked demands'}
               </span>
             </div>
           )}
@@ -436,13 +445,13 @@ export function ReportCenter({
             ) : (
               <div className="report-measures">
                 <span>
-                  <b>{linkedDemand}</b> linked demands
+                  <b>{linkedDemand}</b> {linkedDemand === 1 ? 'linked demand' : 'linked demands'}
                 </span>
                 <span>
                   <b>{requiredHeadcount}</b> required headcount
                 </span>
                 <span>
-                  <b>{approvedPlans}</b> approved plans
+                  <b>{approvedPlans}</b> {approvedPlans === 1 ? 'approved plan' : 'approved plans'}
                 </span>
               </div>
             )}

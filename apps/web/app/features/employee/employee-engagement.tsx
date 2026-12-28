@@ -13,6 +13,7 @@ import {
   StatusBadge,
   Textarea,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type Pulse = {
   id: string;
@@ -105,7 +106,7 @@ export function EmployeeEngagementPage() {
               <div>
                 <StatusBadge status={pulse.responded ? 'COMPLETED' : 'OPEN'} />
                 <h3>{pulse.title}</h3>
-                <small>Closes {new Date(pulse.closesAt).toLocaleString()}</small>
+                <small>Closes {formatDateTime(pulse.closesAt)}</small>
               </div>
             </header>
             <p>{pulse.question}</p>

@@ -1,7 +1,7 @@
 'use client';
 
 import { type Balance, type LeavePolicy, type LeaveRequest } from './model';
-import { formatDate } from '../shared/format';
+import { formatDate, formatDateTime } from '../shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, Eye, Plane } from 'lucide-react';
 import { apiGet, apiRequest } from '../../api';
@@ -331,12 +331,12 @@ export function EmployeeLeavePage() {
             </div>
             <div>
               <dt>Submitted</dt>
-              <dd>{new Date(selected.createdAt).toLocaleString()}</dd>
+              <dd>{formatDateTime(selected.createdAt)}</dd>
             </div>
             {selected.decidedAt && (
               <div>
                 <dt>Decision time</dt>
-                <dd>{new Date(selected.decidedAt).toLocaleString()}</dd>
+                <dd>{formatDateTime(selected.decidedAt)}</dd>
               </div>
             )}
             {selected.decisionNote && (

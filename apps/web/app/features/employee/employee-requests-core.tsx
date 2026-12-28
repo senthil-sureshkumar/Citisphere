@@ -20,6 +20,7 @@ import {
   Textarea,
   formatStatus,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type RequestRow = {
   id: string;
@@ -209,7 +210,7 @@ export function EmployeeRequestsCorePage() {
                   <td>
                     <StatusBadge status={item.status} />
                   </td>
-                  <td>{new Date(item.updatedAt).toLocaleString()}</td>
+                  <td>{formatDateTime(item.updatedAt)}</td>
                   <td>
                     <AppButton variant="ghost" onClick={() => setSelected(item)}>
                       View details
@@ -245,11 +246,11 @@ export function EmployeeRequestsCorePage() {
               </div>
               <div>
                 <dt>Submitted</dt>
-                <dd>{new Date(selected.createdAt).toLocaleString()}</dd>
+                <dd>{formatDateTime(selected.createdAt)}</dd>
               </div>
               <div>
                 <dt>Last updated</dt>
-                <dd>{new Date(selected.updatedAt).toLocaleString()}</dd>
+                <dd>{formatDateTime(selected.updatedAt)}</dd>
               </div>
               <div>
                 <dt>People Operations update</dt>

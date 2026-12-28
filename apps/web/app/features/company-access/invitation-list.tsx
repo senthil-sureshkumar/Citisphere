@@ -3,6 +3,7 @@
 import { Mail, UserPlus } from 'lucide-react';
 import { formatStatus } from '../../ui-foundation';
 import type { CompanyAccessState } from './use-company-access';
+import { formatDateTime } from '../shared/format';
 
 export function InvitationList({ g }: { g: CompanyAccessState }) {
   const { invites, load, action } = g;
@@ -42,7 +43,7 @@ export function InvitationList({ g }: { g: CompanyAccessState }) {
               </em>
             </div>
             <strong>{formatStatus(item.status)}</strong>
-            <time>Expires {new Date(item.expiresAt).toLocaleString()}</time>
+            <time>Expires {formatDateTime(item.expiresAt)}</time>
             {['PENDING', 'EXPIRED', 'REVOKED'].includes(item.status) && (
               <div>
                 <button onClick={() => action(item.id, 'resend')}>

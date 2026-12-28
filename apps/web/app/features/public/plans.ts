@@ -50,3 +50,28 @@ export const PLAN_CODES: Record<PlanName, 'TEAM' | 'STARTER' | 'PROFESSIONAL' | 
   Professional: 'PROFESSIONAL',
   Enterprise: 'ENTERPRISE',
 };
+
+const PERIOD_MONTHS: Record<BillingPeriod, number> = { Monthly: 1, '6 Months': 6, Yearly: 12 };
+
+function amount(price: string) {
+  const digits = price.replace(/[^0-9]/g, '');
+  return digits ? Number(digits) : null;
+}
+
+/** Price per month for a plan and billing period, or null for custom pricing. */
+export function perMonth(plan: (typeof plans)[number], period: BillingPeriod) {
+  const total = amount(plan.prices[period]);
+  return total === null ? null : Math.round(total / PERIOD_MONTHS[period]);
+}
+
+/** Whole-percent saving against paying monthly, or 0 when there is none or the price is custom. */
+export function savingPercent(plan: (typeof plans)[number], period: BillingPeriod) {
+  const monthly = amount(plan.prices.Monthly);
+  const total = amount(plan.prices[period]);
+  if (monthly === null || total === null || period === 'Monthly') return 0;
+  return Math.max(0, Math.round((1 - total / (monthly * PERIOD_MONTHS[period])) * 100));
+}
+
+export function formatRupees(value: number) {
+  return `₹${value.toLocaleString('en-IN')}`;
+}

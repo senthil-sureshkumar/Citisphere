@@ -28,16 +28,16 @@ verification, and the `@Throttle` rate limits.
 
 Port in this order; each step should end with the web area working against Java and its tests green.
 
-| Step | Module | Lines | Routes |
-| --- | --- | --- | --- |
-| 1 | auth (cookie session, OTP, MFA, reset, invitations) | 1569 | 21 |
-| 2 | organization, people (employee records, contact, employment) | 1675 | 27 |
-| 3 | leave (finish: holidays, policies admin, attendance link) | 623 | 13 |
-| 4 | dashboard, notifications, search, audit | 664 | 7 |
-| 5 | payroll, hr-operations, benefits, policies, service-requests | 1252 | 24 |
-| 6 | talent, recruitment, engagement | 1595 | 26 |
-| 7 | workforce, workforce-plans, scenarios, insights | 4315 | 54 |
-| 8 | platform, subscriptions, webhooks, email-operations, storage, access-requests | 1415 | 21 |
+| Step | Module                                                                        | Lines | Routes |
+| ---- | ----------------------------------------------------------------------------- | ----- | ------ |
+| 1    | auth (cookie session, OTP, MFA, reset, invitations)                           | 1569  | 21     |
+| 2    | organization, people (employee records, contact, employment)                  | 1675  | 27     |
+| 3    | leave (finish: holidays, policies admin, attendance link)                     | 623   | 13     |
+| 4    | dashboard, notifications, search, audit                                       | 664   | 7      |
+| 5    | payroll, hr-operations, benefits, policies, service-requests                  | 1252  | 24     |
+| 6    | talent, recruitment, engagement                                               | 1595  | 26     |
+| 7    | workforce, workforce-plans, scenarios, insights                               | 4315  | 54     |
+| 8    | platform, subscriptions, webhooks, email-operations, storage, access-requests | 1415  | 21     |
 
 ## Rules for each ported module
 

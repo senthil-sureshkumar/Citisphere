@@ -5,6 +5,7 @@ import { StatusBadge, formatStatus } from '../../ui-foundation';
 import { type Plan, type PlanOptions, type PlanTrace, ownerName, signed, outcomeLabels } from './model';
 import type { LucideIcon } from 'lucide-react';
 import { PearlDateInput } from '../shared/pearl-controls';
+import { formatDateTime } from '../shared/format';
 
 export type SummaryRow = {
   label: string;
@@ -109,7 +110,7 @@ export function PlanDetail({
                 {formatStatus(selected.recruitmentDemand.status)} · {selected.recruitmentDemand.requiredHeadcount}{' '}
                 required
               </b>
-              <p>Linked {new Date(selected.recruitmentDemand.createdAt).toLocaleString()}</p>
+              <p>Linked {formatDateTime(selected.recruitmentDemand.createdAt)}</p>
               {selected.recruitmentDemand.jobOpening && (
                 <p>
                   Job opening: {selected.recruitmentDemand.jobOpening.title} ·{' '}
@@ -360,7 +361,7 @@ export function PlanDetail({
         {selected.auditHistory?.map((entry) => (
           <p key={entry.id}>
             <b>{entry.action.replaceAll('_', ' ')}</b> · {entry.actor?.email ?? 'System'} ·{' '}
-            {new Date(entry.createdAt).toLocaleString()}
+            {formatDateTime(entry.createdAt)}
             {entry.reason ? ` · ${entry.reason}` : ''}
           </p>
         ))}

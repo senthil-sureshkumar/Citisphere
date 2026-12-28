@@ -1,0 +1,240 @@
+/* Workspace identity: which workspace the person is in (My Workspace, HR or Executive) is shown in the
+   sidebar card, the switcher and the page breadcrumb, each with its own tone. Loaded last on purpose,
+   because the older shell rules above use !important. */
+
+aside.workspace-nav[data-workspace='personal'],
+.workspace-pill[data-workspace='personal'] {
+  --ws-bg: #e2f2f9;
+  --ws-fg: #164f6b;
+  --ws-accent: #6cbee4;
+}
+aside.workspace-nav[data-workspace='hr'],
+.workspace-pill[data-workspace='hr'] {
+  --ws-bg: #fef3c7;
+  --ws-fg: #7a3f06;
+  --ws-accent: #fac344;
+}
+aside.workspace-nav[data-workspace='executive'],
+.workspace-pill[data-workspace='executive'] {
+  --ws-bg: #2e2926;
+  --ws-fg: #ffffff;
+  --ws-accent: #2e2926;
+}
+
+/* The older sidebar rules sit in the cl-sidebar layer and use !important; for !important, earlier layers win,
+   so the new sidebar rules join that same layer (declared first in globals.css). */
+@layer cl-sidebar {
+  /* Sidebar identity card: tone background and a colour edge */
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .role-identity {
+    background: var(--ws-bg) !important;
+    background-color: var(--ws-bg) !important;
+    background-image: none !important;
+    border: 1px solid var(--ws-accent) !important;
+    border-color: var(--ws-accent) !important;
+    border-left-width: 5px !important;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .role-identity
+    b {
+    color: var(--ws-fg) !important;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .role-identity
+    small,
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .role-identity
+    em {
+    color: var(--ws-fg) !important;
+    opacity: 0.82;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .role-identity
+    > span {
+    background: #ffffff !important;
+    color: #2e2926 !important;
+  }
+
+  /* Switcher: two equal columns, one line each, clear selected state */
+  html body main.workspace-shell.accessible-workspace.role-workspace aside.workspace-nav .workspace-switcher > div {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav
+    .workspace-switcher
+    > div
+    > button:only-child {
+    grid-column: 1 / -1;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav
+    .workspace-switcher
+    > div
+    > button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 8px !important;
+    white-space: nowrap !important;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1px solid transparent !important;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav
+    .workspace-switcher
+    > div
+    > button
+    > span {
+    display: inline !important;
+    background: transparent !important;
+    white-space: nowrap !important;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .workspace-switcher
+    > div
+    > button.active {
+    background: var(--ws-bg) !important;
+    border-color: var(--ws-accent) !important;
+    color: var(--ws-fg) !important;
+  }
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .workspace-switcher
+    > div
+    > button.active
+    span,
+  html
+    body
+    main.workspace-shell.accessible-workspace.role-workspace
+    aside.workspace-nav[data-workspace]
+    .workspace-switcher
+    > div
+    > button.active
+    svg {
+    color: var(--ws-fg) !important;
+  }
+}
+
+/* Page breadcrumb: the workspace name is a pill in the same tone */
+.workspace-breadcrumb .workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ws-bg);
+  color: var(--ws-fg);
+  border: 1px solid var(--ws-accent);
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
+/* Symmetric metric rows: the sidebar takes about 260px, so four cards only fit side by side when the window
+   is wide. Below that they form an even 2 x 2 block instead of four cramped columns, and every card in a row
+   has the same height. */
+.ui-stat-grid,
+.employee-home-stats,
+.role-overview-metrics {
+  align-items: stretch;
+}
+@media (min-width: 601px) and (max-width: 1180px) {
+  .ui-stat-grid:not(.employee-analytics-stats),
+  .employee-home-stats,
+  .role-overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Panel headers: a title with an action button. The title keeps a readable width and the button never
+   wraps its own label; when both do not fit on one line the button moves under the title. */
+.app-panel > header {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.app-panel > header > :first-child {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.app-panel > header > .ui-button,
+.employee-home-today .ui-button {
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* Five executive cards: three on the first row and two on the second, each row filling the full width
+   (instead of a row of three followed by two cards and an empty gap). */
+@media (min-width: 601px) and (max-width: 1180px) {
+  .executive-decision-metrics,
+  .executive-department-summary {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .executive-decision-metrics > :nth-child(-n + 3),
+  .executive-department-summary > :nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+  .executive-decision-metrics > :nth-child(n + 4),
+  .executive-department-summary > :nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* On a phone the breadcrumb is hidden, so the workspace name shows as a pill above the page title instead. */
+.workspace-pill-compact {
+  display: none;
+}
+@media (max-width: 600px) {
+  .workspace-pill-compact {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    padding: 2px 10px;
+    margin-bottom: 6px;
+    border-radius: 999px;
+    background: var(--ws-bg);
+    color: var(--ws-fg);
+    border: 1px solid var(--ws-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}

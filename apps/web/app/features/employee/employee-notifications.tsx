@@ -13,6 +13,7 @@ import {
   StatusBadge,
   Tabs,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type Row = {
   id: string;
@@ -163,7 +164,7 @@ export function EmployeeNotificationsPage({ onOpen }: { onOpen?: (route: string)
               <div>
                 <b>{item.title}</b>
                 <p>{item.body}</p>
-                <small>{new Date(item.createdAt).toLocaleString()}</small>
+                <small>{formatDateTime(item.createdAt)}</small>
               </div>
               <StatusBadge status={item.status} />
               {route ? <ChevronRight size={17} /> : null}

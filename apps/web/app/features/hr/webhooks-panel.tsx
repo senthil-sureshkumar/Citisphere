@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiRequest } from '../../api';
+import { formatDateTime } from '../shared/format';
 
 type Endpoint = { id: string; url: string; events: string[]; active: boolean };
 type Delivery = {
@@ -165,7 +166,7 @@ export function WebhooksPanel() {
           <tbody>
             {deliveries.map((delivery) => (
               <tr key={delivery.id}>
-                <td>{new Date(delivery.createdAt).toLocaleString()}</td>
+                <td>{formatDateTime(delivery.createdAt)}</td>
                 <td>{delivery.event}</td>
                 <td>{delivery.success ? `Delivered (${delivery.responseStatus})` : (delivery.error ?? 'Failed')}</td>
               </tr>

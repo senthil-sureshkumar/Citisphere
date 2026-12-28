@@ -11,6 +11,7 @@ import {
   WorkflowLoading as Loading,
   WorkflowNotice as Notice,
 } from '../shared/workflow-ui';
+import { formatDateTime } from '../shared/format';
 
 type Employee = {
   id: string;
@@ -214,7 +215,7 @@ export function HrDocumentsPage() {
                   <dt>Type</dt>
                   <dd>{document.contentType}</dd>
                   <dt>Uploaded</dt>
-                  <dd>{new Date(document.createdAt).toLocaleString()}</dd>
+                  <dd>{formatDateTime(document.createdAt)}</dd>
                 </dl>
               </details>
             </div>

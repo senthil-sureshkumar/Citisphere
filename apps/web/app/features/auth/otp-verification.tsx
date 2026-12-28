@@ -65,9 +65,11 @@ export function OtpVerification({
   const [otp, setOtp] = useState('');
   const [clock, setClock] = useState(() => Date.now());
   const cells = useRef<Array<HTMLInputElement | null>>([]);
+  const lastSubmitted = useRef('');
 
   useEffect(() => {
     setOtp('');
+    lastSubmitted.current = '';
     cells.current[0]?.focus();
   }, [resetKey]);
 
@@ -82,6 +84,28 @@ export function OtpVerification({
   const resendSeconds = secondsUntil(resendAvailableAt);
   const busy = effectiveStatus === 'VERIFYING' || effectiveStatus === 'SENDING';
   const locked = effectiveStatus === 'SUCCESS';
+
+  // Verify as soon as the sixth digit is in, once per code. A rejected code clears the cells for a fresh try.
+  useEffect(() => {
+    if (otp.length === 6 && !busy && !locked && !expired && lastSubmitted.current !== otp) {
+      lastSubmitted.current = otp;
+      void onVerify(otp);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otp]);
+
+  useEffect(() => {
+    if (effectiveStatus === 'INVALID' || effectiveStatus === 'ATTEMPTS_EXHAUSTED') {
+      setOtp('');
+      lastSubmitted.current = '';
+      cells.current[0]?.focus();
+    }
+  }, [effectiveStatus]);
+
+  const expiresInSeconds = expiresAt && !expired ? secondsUntil(expiresAt) : 0;
+  const expiryText = expiresInSeconds
+    ? `Code expires in ${Math.floor(expiresInSeconds / 60)}:${String(expiresInSeconds % 60).padStart(2, '0')}`
+    : '';
 
   function updateDigit(index: number, value: string) {
     const digit = value.replace(/\D/g, '').slice(-1);
@@ -128,6 +152,7 @@ export function OtpVerification({
   async function resend() {
     if (resendSeconds || busy || locked) return;
     setOtp('');
+    lastSubmitted.current = '';
     await onResend();
     cells.current[0]?.focus();
   }
@@ -146,7 +171,11 @@ export function OtpVerification({
       </div>
       <fieldset disabled={busy || locked}>
         <legend>Six-digit verification code</legend>
-        <div className="otp-cells" role="group" aria-label="Six-digit verification code">
+        <div
+          className={`otp-cells ${effectiveStatus === 'INVALID' ? 'otp-shake' : ''}`}
+          role="group"
+          aria-label="Six-digit verification code"
+        >
           {Array.from({ length: 6 }, (_, index) => (
             <input
               key={index}
@@ -162,6 +191,7 @@ export function OtpVerification({
               onChange={(event) => updateDigit(index, event.target.value)}
               onKeyDown={(event) => handleKey(index, event)}
               onPaste={handlePaste}
+              onFocus={(event) => event.currentTarget.select()}
               autoFocus={index === 0}
             />
           ))}
@@ -176,6 +206,11 @@ export function OtpVerification({
           {effectiveStatus === 'SUCCESS' ? <CheckCircle2 size={16} /> : <Clock3 size={16} />}
           <span>{feedback}</span>
         </div>
+      )}
+      {expiryText && (
+        <p className="otp-expiry" aria-hidden="true">
+          {expiryText}
+        </p>
       )}
       <div className="otp-actions">
         <button className="button" disabled={otp.length !== 6 || busy || locked || expired}>

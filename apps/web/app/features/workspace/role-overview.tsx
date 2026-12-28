@@ -28,6 +28,7 @@ import {
   Timeline,
   formatStatus,
 } from '../../ui-foundation';
+import { formatDateTime } from '../shared/format';
 
 type PrivilegedRole = 'HR' | 'Executive';
 
@@ -413,7 +414,7 @@ export function RoleOverview({
                     .toLowerCase()
                     .replace(/^./, (letter) => letter.toUpperCase()),
                   detail: `${event.actor?.employee ? `${event.actor.employee.firstName} ${event.actor.employee.lastName}` : event.actor?.email || 'System'} · ${event.resourceType}`,
-                  time: new Date(event.createdAt).toLocaleString(),
+                  time: formatDateTime(event.createdAt),
                 }))}
               />
             ) : (

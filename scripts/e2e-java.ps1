@@ -11,9 +11,8 @@ $env:JAVA_HOME = $jdk
 $env:Path = "$jdk\bin;C:\tools\apache-maven-3.9.9\bin;" + $env:Path
 
 # A running "next dev" (for example from dev-java.ps1) blocks Playwright's own web server, so stop anything on the dev and test ports first.
-foreach ($port in 3000, 3100, 4001, 4100) {
-  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
-}
+& "$PSScriptRoot\free-ports.ps1" -Ports 3000, 3100, 4001, 4100
+if ($LASTEXITCODE -ne 0) { exit 1 }
 
 docker rm -f citisphere-audit-pg 2>$null | Out-Null
 Write-Host "Starting disposable PostgreSQL on 55432..." -ForegroundColor Cyan

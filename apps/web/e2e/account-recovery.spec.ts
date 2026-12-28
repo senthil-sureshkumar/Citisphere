@@ -28,6 +28,16 @@ test.describe('account recovery', () => {
     await expect(page.getByRole('heading', { name: 'Recover your account' })).toBeVisible();
   });
 
+  // The emailed invitation opens /activate, so this is the screen that needs the password controls.
+  test('activation page can show the password and lists what a good one needs', async ({ page }) => {
+    await page.goto('/activate?token=not-a-real-token');
+    const password = page.getByLabel('New password', { exact: true });
+    await password.fill('SomePassword123!');
+    await page.getByRole('button', { name: 'Show password' }).first().click();
+    await expect(password).toHaveAttribute('type', 'text');
+    await expect(page.getByText('At least 12 characters')).toBeVisible();
+  });
+
   test('activation page refuses mismatched passwords', async ({ page }) => {
     await page.goto('/activate?token=not-a-real-token');
     await page.locator('input[type="password"]').first().fill('SomePassword123!');

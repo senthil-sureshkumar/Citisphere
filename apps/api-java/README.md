@@ -26,13 +26,13 @@ Do not run both backends on port 4000 at once; stop `apps/api` first, or set `PO
 
 ## Layout
 
-| Package | Purpose |
-| --- | --- |
-| `domain` | Generated entities and enums (`tools/generate_entities.py`). Do not edit by hand. |
-| `repository` | Spring Data repositories; generated empty, query methods added by hand. |
-| `auth`, `security` | Cookie session filter, Argon2 login, email-code MFA. |
-| `tenant` | Per-request tenant id and the Hibernate filter that scopes every query to it. |
-| `common` | Error type and handler (keeps the `{statusCode, message, retryAfterSeconds}` shape), ids, audit writer. |
+| Package            | Purpose                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `domain`           | Generated entities and enums (`tools/generate_entities.py`). Do not edit by hand.                       |
+| `repository`       | Spring Data repositories; generated empty, query methods added by hand.                                 |
+| `auth`, `security` | Cookie session filter, Argon2 login, email-code MFA.                                                    |
+| `tenant`           | Per-request tenant id and the Hibernate filter that scopes every query to it.                           |
+| `common`           | Error type and handler (keeps the `{statusCode, message, retryAfterSeconds}` shape), ids, audit writer. |
 
 ## Rules that carry over from the NestJS API
 

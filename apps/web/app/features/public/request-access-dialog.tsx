@@ -2,13 +2,31 @@
 
 import { CheckCircle2 } from 'lucide-react';
 import { AppButton, FeedbackSurface, Input, Modal, Select, Textarea, FormField } from '../../ui-foundation';
-import { PLAN_CODES, type PlanName } from './plans';
+import { formatRupees, perMonth, PLAN_CODES, plans, type BillingPeriod, type PlanName } from './plans';
 import { useAccessRequest } from './use-access-request';
 
 const SIZES = ['1-50', '51-200', '201-1000', '1000+'];
 
-export function RequestAccessDialog({ open, plan, onClose }: { open: boolean; plan?: PlanName; onClose: () => void }) {
+/** The API has no billing field yet, so the preferred billing period travels at the start of the message. */
+function billingNote(period: BillingPeriod | undefined, message?: string) {
+  const text = (message ?? '').trim();
+  const note = period ? `Billing preference: ${period}.` : '';
+  return [note, text].filter(Boolean).join(' ').slice(0, 1000) || undefined;
+}
+
+export function RequestAccessDialog({
+  open,
+  plan,
+  period = 'Monthly',
+  onClose,
+}: {
+  open: boolean;
+  plan?: PlanName;
+  period?: BillingPeriod;
+  onClose: () => void;
+}) {
   const { status, error, submit, reset } = useAccessRequest();
+  const selectedPlan = plan ? plans.find((item) => item.name === plan) : undefined;
   const close = () => {
     reset();
     onClose();
@@ -46,12 +64,31 @@ export function RequestAccessDialog({ open, plan, onClose }: { open: boolean; pl
               companyName: data.companyName,
               companySize: data.companySize,
               planInterest: data.planInterest || undefined,
-              message: data.message || undefined,
+              message: billingNote(selectedPlan ? period : undefined, data.message),
               website: data.website || undefined,
             });
           }}
         >
           <FeedbackSurface message={error} tone="error" />
+          {selectedPlan && (
+            <div className="request-access-plan" aria-label={`Selected plan: ${selectedPlan.name}`}>
+              <div>
+                <b>{selectedPlan.name}</b>
+                <small>
+                  {selectedPlan.people} · {period} billing
+                </small>
+              </div>
+              <span>
+                {selectedPlan.prices[period]}
+                {selectedPlan.name !== 'Enterprise' && <small> total</small>}
+                {perMonth(selectedPlan, period) !== null && period !== 'Monthly' && (
+                  <small className="request-access-permonth">
+                    {formatRupees(perMonth(selectedPlan, period)!)} / month
+                  </small>
+                )}
+              </span>
+            </div>
+          )}
           <div className="request-access-row">
             <FormField label="Full name" required>
               <Input name="fullName" autoComplete="name" maxLength={120} required />
@@ -93,6 +130,17 @@ export function RequestAccessDialog({ open, plan, onClose }: { open: boolean; pl
               <input name="website" tabIndex={-1} autoComplete="off" />
             </label>
           </div>
+          <ol className="request-access-steps" aria-label="What happens next">
+            <li>
+              <b>1</b> You send this request
+            </li>
+            <li>
+              <b>2</b> We review it and write to you
+            </li>
+            <li>
+              <b>3</b> You get a workspace invitation
+            </li>
+          </ol>
           <footer>
             <AppButton type="button" variant="ghost" onClick={close}>
               Cancel

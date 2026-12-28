@@ -1,45 +1,37 @@
 # CitiSphere
 
-CitiSphere `0.2.0-alpha.1` is a production-oriented, multi-company people operations and workforce intelligence platform prepared for controlled role-based acceptance testing.
+**Workforce intelligence and HR management for growing organisations.** CitiSphere joins everyday people operations with explainable analytics and human-governed workforce planning, so a workforce need becomes an approved plan, an opening and a hire in one traceable chain.
 
-This repository contains the verified alpha foundation and connected people-workflow releases:
+Status: working academic prototype (`0.2.0-alpha.1`), validated on two isolated demo organisations with fictional data. It is not yet deployed for real employee data.
 
-- Tenant-aware opaque cookie authentication
-- Fictional local organization and user seed
-- Employee, manager, HR, and department executive scopes
-- People directory and complete HR invitation administration
-- Governed employee record editing for identity, job, manager, department, team, location, and status
-- Employee self-service and HR-managed private contact and emergency details
-- Immutable, effective-dated employee change history with business reasons
-- Company settings plus department, team, and location administration with safe deletion
-- Single-use invitation activation, expiry, resend, revocation, CSV import, and delivery tracking
-- Single-use password recovery with session revocation
-- Authenticated password change and signed-in device management
-- Leave balances, request submission, manager/HR decision, and balance updates
-- HR-managed leave policies, automatic current-year balances, company holiday calendars, and employee cancellation
-- Holiday-aware working-day calculation and scoped organization attendance register
-- Notifications created from workflow outcomes
-- HR audit log
-- Employee profile and daily attendance check-in/check-out
-- Permission-aware document upload, download, and persistent file storage
-- Reusable onboarding/offboarding templates with relative due dates and auditable task progress
-- Durable production email outbox for invitations, password resets, sign-in codes and security notices, with SMTP delivery, exponential retries, interrupted-job recovery, and HR delivery operations
-- Optional email sign-in verification, login lockout protection, password changes, and signed-in device management
-- S3-compatible production document storage with server-side encryption and presigned downloads
-- Benefit-plan administration, employee enrollments, scope-aware workforce insights, and CSV reporting
-- Recruitment job openings, applicant-stage tracking, and transactional candidate-to-employee conversion
-- Connected hiring that creates the employee account, activation invitation, leave balances, and onboarding plan together
-- Performance goals, review cycles, courses, and learning progress
-- Platform operator authentication and transactional company provisioning
-- Subscription records and plan limits
-- Role-separated payroll preparation, executive approval, employee payslips, and audit events
-- Employee service desk requests with HR ownership, resolution notes, notifications, and audit history
-- Versioned policy publishing with employee acknowledgement tracking
-- Privacy-threshold engagement pulses with anonymous response storage and protected analytics
-- Role-aware BGO Pearl workspace with live people, organization structure, profile, and company settings screens
-- Next.js web, NestJS API, PostgreSQL, Redis worker foundation, Prisma migrations, and Docker Compose
-- Protected Prometheus metrics, structured request IDs, optional local Grafana/Prometheus monitoring, security scanning, load thresholds, backup checksums, and isolated restore drills
-- Employee, HR, and executive acceptance smoke tests plus a formal human UAT workbook
+## What makes it different
+
+- **From insight to hire in one loop.** Insight, scenario, approved plan, demand, opening, candidate, hire, workforce history.
+- **Decisions stay with people.** Insights advise only. Plans need independent executive approval and keep a decision trace.
+- **Privacy by role and scope.** Executives see payroll totals, never individual pay. Engagement pulses are anonymous and threshold-protected.
+- **Explainable numbers.** Every metric states its scope, period, method and evidence.
+- **Three workspaces.** Employee, HR and Executive, each with its own tone, navigation and access rules, on a multi-tenant base where every query is scoped to the organisation.
+
+## What is in the product
+
+- **Access and security:** cookie sessions, Argon2 password hashing, role and scope checks, lockout after five failed sign-ins, email one-time codes, password recovery, device management
+- **People and organisation:** directory, governed record edits with effective-dated history, departments, teams, locations, onboarding and offboarding plans, CSV import
+- **Time:** leave policies and balances with independent approval, holiday calendars, shifts, attendance
+- **Payroll:** HR prepares runs, an executive approves them, employees read their payslips
+- **Talent:** recruitment pipeline with connected candidate-to-employee conversion, goals, review cycles, learning
+- **Workforce planning:** explainable insights, scenarios, workforce plans, decision trace
+- **HR operations:** assets, expenses, benefits, policies with acknowledgement, service desk
+- **Platform:** audit log, document storage (local or S3-compatible), webhooks, email outbox, operator console, subscription plans
+
+## Stack
+
+Next.js 16 and React 19 (`apps/web`), Spring Boot 3.3 on Java 17 (`apps/api-java`), PostgreSQL. The earlier NestJS API (`apps/api`) is being retired; it still owns the database migrations for now.
+
+## Quality evidence
+
+`pnpm verify:all` runs four stages: Java unit and architecture tests, read and write smoke tests on a disposable database, a Playwright browser suite (25 tests including 8 accessibility audits), and visual regression across 28 screens at desktop and phone width.
+
+Not yet verified: S3 storage against a real bucket, the email sign-in flow and webhook delivery against real services.
 
 ## Java API
 

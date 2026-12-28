@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { Building2, ShieldCheck } from 'lucide-react';
+import { PasswordChecklist, PasswordField } from './password-field';
 import { apiActivate, apiInvitation, apiResetPassword } from '../../api';
 import { tenantColor } from '../shared/brand-color';
 import { Logo } from '../public/logo';
@@ -102,27 +103,9 @@ export function AccountAccessPage({
             </p>
             {!loading && !message && (
               <form onSubmit={submit}>
-                <label>
-                  New password
-                  <input
-                    type="password"
-                    minLength={12}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    required
-                  />
-                </label>
-                <label>
-                  Confirm password
-                  <input
-                    type="password"
-                    minLength={12}
-                    value={confirm}
-                    onChange={(event) => setConfirm(event.target.value)}
-                    required
-                  />
-                </label>
-                <small>Use at least 12 characters with a mix of words, numbers and symbols.</small>
+                <PasswordField label="New password" value={password} onChange={setPassword} />
+                <PasswordField label="Confirm password" value={confirm} onChange={setConfirm} />
+                <PasswordChecklist password={password} confirm={confirm} />
                 <button className="button" disabled={loading}>
                   {loading ? 'Saving securely…' : mode === 'activate' ? 'Activate account →' : 'Reset password →'}
                 </button>

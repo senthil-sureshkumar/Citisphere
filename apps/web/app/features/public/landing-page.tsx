@@ -6,13 +6,13 @@ import { Logo } from './logo';
 import { modules } from './modules';
 import { ProductPreview } from './product-preview';
 import { PricingSection } from './pricing-section';
-import type { PlanName } from './plans';
+import type { BillingPeriod, PlanName } from './plans';
 import { RequestAccessDialog } from './request-access-dialog';
 import './public-site.css';
 import './landing-v2.css';
 
 export function LandingPage({ onLogin }: { onLogin: () => void }) {
-  const [request, setRequest] = useState<{ plan?: PlanName } | null>(null);
+  const [request, setRequest] = useState<{ plan?: PlanName; period?: BillingPeriod } | null>(null);
   return (
     <main>
       <nav className="site-nav">
@@ -249,7 +249,7 @@ export function LandingPage({ onLogin }: { onLogin: () => void }) {
           </article>
         </div>
       </section>
-      <PricingSection onRequestAccess={(plan) => setRequest({ plan })} />
+      <PricingSection onRequestAccess={(plan, period) => setRequest({ plan, period })} />
       <section className="section final-public-cta">
         <div>
           <p className="eyebrow">Ready for a controlled evaluation?</p>
@@ -260,7 +260,12 @@ export function LandingPage({ onLogin }: { onLogin: () => void }) {
           Request access <span aria-hidden="true">→</span>
         </button>
       </section>
-      <RequestAccessDialog open={request !== null} plan={request?.plan} onClose={() => setRequest(null)} />
+      <RequestAccessDialog
+        open={request !== null}
+        plan={request?.plan}
+        period={request?.period}
+        onClose={() => setRequest(null)}
+      />
       <footer>
         <Logo />
         <p>Workforce intelligence for better decisions.</p>

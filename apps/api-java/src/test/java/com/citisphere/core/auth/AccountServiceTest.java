@@ -4,14 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.citisphere.core.common.ApiException;
 import com.citisphere.core.common.AuditWriter;
+import com.citisphere.core.common.Runtime;
+import com.citisphere.core.domain.Employee;
+import com.citisphere.core.domain.EmployeeStatus;
+import com.citisphere.core.domain.Organization;
+import com.citisphere.core.domain.OrganizationStatus;
 import com.citisphere.core.domain.PasswordResetToken;
 import com.citisphere.core.domain.User;
+import com.citisphere.core.domain.UserStatus;
 import com.citisphere.core.repository.DepartmentRepository;
 import com.citisphere.core.repository.EmailOutboxRepository;
 import com.citisphere.core.repository.EmployeeChangeRepository;
@@ -41,11 +48,12 @@ class AccountServiceTest {
     private final OtpChallengeRepository otpChallenges = mock(OtpChallengeRepository.class);
     private final PasswordEncoder passwords = mock(PasswordEncoder.class);
     private final DecoyChallenges decoys = new DecoyChallenges("a-test-secret-of-reasonable-length");
+    private final EmployeeRepository employees = mock(EmployeeRepository.class);
     private AccountService service;
 
     @BeforeEach
     void setUp() {
-        service = new AccountService(organizations, users, mock(EmployeeRepository.class), sessions, resetTokens,
+        service = new AccountService(organizations, users, employees, sessions, resetTokens,
                 mock(InvitationRepository.class), otpChallenges, mock(EmailOutboxRepository.class),
                 mock(DepartmentRepository.class), mock(TeamRepository.class), mock(EmployeeChangeRepository.class),
                 mock(EmployeeWorkforceFactRepository.class), mock(OtpService.class), decoys, mock(AuditWriter.class),
@@ -95,5 +103,31 @@ class AccountServiceTest {
         when(resetTokens.findByTokenHash(any())).thenReturn(Optional.of(used));
         assertThatThrownBy(() -> service.resetPassword(new AuthRequests.ResetPassword("t".repeat(40), "a-brand-new-password")))
                 .isInstanceOf(ApiException.class).hasMessage("Password reset link is invalid or expired");
+    }
+
+    /** The reset link is a password in itself: it may reach the browser only outside production. */
+    @Test
+    void forgotPasswordNeverReturnsTheResetLinkInProduction() {
+        Organization organization = mock(Organization.class);
+        when(organization.getId()).thenReturn("o1");
+        when(organization.getName()).thenReturn("Org");
+        when(organization.getStatus()).thenReturn(OrganizationStatus.ACTIVE);
+        User user = mock(User.class);
+        when(user.getId()).thenReturn("u1");
+        when(user.getEmail()).thenReturn("a@b.test");
+        when(user.getStatus()).thenReturn(UserStatus.ACTIVE);
+        when(user.getPasswordHash()).thenReturn("hash");
+        Employee employee = mock(Employee.class);
+        when(employee.getStatus()).thenReturn(EmployeeStatus.ACTIVE);
+        when(organizations.findBySlug("org")).thenReturn(Optional.of(organization));
+        when(users.findByOrganizationIdAndEmail("o1", "a@b.test")).thenReturn(Optional.of(user));
+        when(employees.findByUserId("u1")).thenReturn(Optional.of(employee));
+
+        // The service above has SECURE_COOKIE off: production mode alone must be enough to hide the link.
+        try (var runtime = mockStatic(Runtime.class)) {
+            runtime.when(Runtime::isProductionLike).thenReturn(true);
+            var body = service.forgotPassword(new AuthRequests.ForgotPassword("org", "a@b.test"));
+            assertThat(body).containsOnlyKeys("message");
+        }
     }
 }

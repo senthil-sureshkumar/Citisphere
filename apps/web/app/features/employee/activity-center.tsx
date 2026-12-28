@@ -11,6 +11,7 @@ import {
 } from '../shared/workflow-ui';
 
 import type { RoleName } from '../workspace/workspace-role';
+import { formatDateTime } from '../shared/format';
 type NotificationRow = {
   id: string;
   title: string;
@@ -219,7 +220,7 @@ export function ActivityCenterPage({ role, onOpen }: { role: RoleName; onOpen?: 
                   </div>
                   <p>{item.body}</p>
                   <small>
-                    {new Date(item.createdAt).toLocaleString()} · {item.status === 'READ' ? 'Read' : 'Unread'}
+                    {formatDateTime(item.createdAt)} · {item.status === 'READ' ? 'Read' : 'Unread'}
                   </small>
                 </div>
                 {item.status !== 'READ' && <i aria-label="Unread" />}

@@ -16,7 +16,11 @@ export async function signIn(page: Page, email: string, password = SEED_PASSWORD
   const company = page.getByPlaceholder('company-name');
   const landingButton = page.getByRole('button', { name: /sign in to your workspace/i });
   await company.or(landingButton).first().waitFor();
-  if (!(await company.isVisible())) await landingButton.click();
+  // A click that lands before the page has finished loading does nothing, so click until the form opens.
+  await expect(async () => {
+    if (!(await company.isVisible())) await landingButton.click({ timeout: 2000 });
+    await expect(company).toBeVisible({ timeout: 2000 });
+  }).toPass();
   await page.getByPlaceholder('company-name').fill(ORGANIZATION);
   await page.getByPlaceholder('name@company.com').fill(email);
   await page.locator('input[type="password"]').fill(password);

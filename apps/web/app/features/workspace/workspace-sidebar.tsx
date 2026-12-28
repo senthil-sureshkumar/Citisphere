@@ -7,6 +7,15 @@ export type WorkspaceRole = 'Employee' | 'HR' | 'Executive';
 export type WorkspaceLens = 'personal' | 'role';
 export type WorkspaceNavGroup = { label: string; items: string[] };
 
+/** Which workspace the person is looking at right now: their own, or the HR / Executive one. */
+export function workspaceLabel(role: WorkspaceRole, lens: WorkspaceLens) {
+  return lens === 'personal' || role === 'Employee' ? 'My Workspace' : `${role} Workspace`;
+}
+
+export function workspaceTone(role: WorkspaceRole, lens: WorkspaceLens) {
+  return lens === 'personal' || role === 'Employee' ? 'personal' : role.toLowerCase();
+}
+
 type SidebarProfile = { initials: string; name: string; position: string };
 type SidebarBranding = { name: string };
 
@@ -61,6 +70,7 @@ export function WorkspaceSidebar({
       ref={navigationRef}
       className={`workspace-nav ${menuOpen ? 'open' : ''}`}
       aria-label="Workspace navigation"
+      data-workspace={workspaceTone(role, workspaceLens)}
       inert={isMobile && !menuOpen ? true : undefined}
     >
       <div className="workspace-logo">
@@ -73,21 +83,31 @@ export function WorkspaceSidebar({
         <span>{profile.initials}</span>
         <div>
           <small>{branding.name}</small>
-          <b>{role}</b>
+          <b>{workspaceLabel(role, workspaceLens)}</b>
           <em>{profile.position}</em>
         </div>
       </div>
       <div className="workspace-switcher" aria-label="Workspace perspective">
-        <small>Workspace</small>
+        <small>Switch workspace</small>
         <div>
-          <button className={workspaceLens === 'personal' ? 'active' : ''} onClick={onPersonalWorkspace}>
+          <button
+            className={workspaceLens === 'personal' ? 'active' : ''}
+            aria-label="Personal: My Workspace"
+            aria-pressed={workspaceLens === 'personal'}
+            onClick={onPersonalWorkspace}
+          >
             <UserCircle size={16} />
-            <span>My Workspace</span>
+            <span aria-hidden="true">Personal</span>
           </button>
           {role !== 'Employee' && (
-            <button className={workspaceLens === 'role' ? 'active' : ''} onClick={onRoleWorkspace}>
+            <button
+              className={workspaceLens === 'role' ? 'active' : ''}
+              aria-label={`${role} Workspace`}
+              aria-pressed={workspaceLens === 'role'}
+              onClick={onRoleWorkspace}
+            >
               <BriefcaseBusiness size={16} />
-              <span>{role === 'HR' ? 'HR Workspace' : 'Executive Workspace'}</span>
+              <span aria-hidden="true">{role}</span>
             </button>
           )}
         </div>

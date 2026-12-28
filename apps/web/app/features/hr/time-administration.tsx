@@ -118,16 +118,18 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       await apiRequest(path, options);
       setMessage(success);
       await load();
+      return true;
     } catch (value) {
       setError(true);
       setMessage(value instanceof Error ? value.message : 'Unable to save change');
+      return false;
     }
   }
   async function createShift(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    await mutate(
+    const saved = await mutate(
       '/attendance/shifts',
       {
         method: 'POST',
@@ -140,7 +142,8 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       },
       'Shift created.',
     );
-    form.reset();
+    // A rejected save keeps what was typed so it can be corrected.
+    if (saved) form.reset();
   }
   async function assignShift(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,12 +162,13 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
     event.preventDefault();
     const form = event.currentTarget;
     const raw = Object.fromEntries(new FormData(form));
-    await mutate(
+    const saved = await mutate(
       '/leave/policies',
       { method: 'POST', body: JSON.stringify({ ...raw, annualDays: Number(raw.annualDays) }) },
       'Leave policy created and balances assigned.',
     );
-    form.reset();
+    // A rejected save keeps what was typed so it can be corrected.
+    if (saved) form.reset();
   }
   async function createHoliday(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -174,13 +178,16 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       return;
     }
     const form = event.currentTarget;
-    await mutate(
+    const saved = await mutate(
       '/leave/holidays',
       { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) },
       'Company holiday added.',
     );
-    form.reset();
-    setHolidayDate('');
+    // A rejected save keeps what was typed so it can be corrected.
+    if (saved) {
+      form.reset();
+      setHolidayDate('');
+    }
   }
   async function savePolicy(event: React.FormEvent<HTMLFormElement>, policy: Policy) {
     event.preventDefault();
@@ -288,7 +295,7 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
                         {item.employee.firstName} {item.employee.lastName}
                       </b>
                       <small>
-                        {item.policy.name} · {item.days} working days
+                        {item.policy.name} · {item.days} working {Number(item.days) === 1 ? 'day' : 'days'}
                       </small>
                       <em>
                         {formatDate(item.startDate)} – {formatDate(item.endDate)} · {item.reason}

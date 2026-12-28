@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { BriefcaseBusiness, Plus, RefreshCw, X } from 'lucide-react';
 import { apiGet, apiRequest } from '../../api';
 import { WorkflowEmpty, WorkflowLoading, WorkflowNotice } from '../shared/workflow-ui';
+import { formatDateTime } from '../shared/format';
 
 export type WorkspaceTab = {
   id: string;
@@ -192,7 +193,7 @@ export function RecruitmentDemandPage({ canCreateJobOpening = false }: { canCrea
                 </div>
                 <strong>{demand.requiredHeadcount} required</strong>
                 <em>{demand.status.replaceAll('_', ' ')}</em>
-                <time>{new Date(demand.createdAt).toLocaleString()}</time>
+                <time>{formatDateTime(demand.createdAt)}</time>
                 {canCreateJobOpening && demand.status === 'OPEN' && !demand.jobOpening && (
                   <button type="button" className="button primary small" onClick={() => setSelectedDemand(demand)}>
                     <Plus size={15} /> Create Job Opening
