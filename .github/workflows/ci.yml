@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.19.0
           run_install: false
@@ -64,7 +64,7 @@ jobs:
       TEST_DATABASE_URL: postgresql://citisphere_test:citisphere_test@localhost:5432/citisphere_test
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11.19.0
           run_install: false
