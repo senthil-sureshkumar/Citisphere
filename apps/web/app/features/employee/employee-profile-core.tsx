@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate } from '../shared/format';
+import { formatDate, PHONE_HINT, PHONE_PATTERN } from '../shared/format';
 import { useCallback, useEffect, useState } from 'react';
 import { Camera, FileText, Save, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { apiAccountSecurityStatus, apiFileUrl, apiGet, apiRequest, type AccountSecurityStatus } from '../../api';
@@ -326,7 +326,13 @@ export function EmployeeCoreProfilePage({
             <Input name="personalEmail" type="email" defaultValue={person.personalEmail ?? ''} />
           </FormField>
           <FormField label="Phone">
-            <Input name="phone" defaultValue={person.phone ?? ''} />
+            <Input
+              name="phone"
+              type="tel"
+              pattern={PHONE_PATTERN}
+              title={PHONE_HINT}
+              defaultValue={person.phone ?? ''}
+            />
           </FormField>
           <FormField label="Address">
             <Input name="addressLine" defaultValue={person.addressLine ?? ''} />
@@ -338,7 +344,13 @@ export function EmployeeCoreProfilePage({
             <Input name="emergencyContactName" defaultValue={person.emergencyContactName ?? ''} />
           </FormField>
           <FormField label="Emergency phone">
-            <Input name="emergencyContactPhone" defaultValue={person.emergencyContactPhone ?? ''} />
+            <Input
+              name="emergencyContactPhone"
+              type="tel"
+              pattern={PHONE_PATTERN}
+              title={PHONE_HINT}
+              defaultValue={person.emergencyContactPhone ?? ''}
+            />
           </FormField>
           <input type="hidden" name="reason" value="Employee self-service update" />
           <AppButton loading={saving} loadingLabel="Saving…">

@@ -27,3 +27,7 @@ export function formatDateTime(value?: string | number | Date | null, empty = 'â
     minute: '2-digit',
   });
 }
+
+// Same rule as the APIs: blank, or 6+ digits using only digits, spaces and + - ( ) .
+export const PHONE_PATTERN = '\\s*|\\s*(?=(\\D*\\d){6})[0-9+\\(\\) .\\-]+\\s*';
+export const PHONE_HINT = 'Enter a phone number with at least 6 digits.';

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 public final class Body {
 
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final Pattern PHONE = Pattern.compile("^(?=(?:\\D*\\d){6})[0-9+() .-]+$");
     private final JsonNode node;
 
     private Body(JsonNode node) {
@@ -73,6 +74,15 @@ public final class Body {
             return null;
         }
         if (!Pattern.matches(regex, v)) throw ApiException.badRequest(key + " must match " + regex);
+        return v;
+    }
+
+    /** Optional phone number; blank clears the field. Needs 6+ digits and only digits, spaces and + - ( ) . */
+    public String phone(String key) {
+        String v = opt(key, 40);
+        if (v != null && !v.isBlank() && !PHONE.matcher(v.trim()).matches()) {
+            throw ApiException.badRequest(key + " must be a phone number with at least 6 digits");
+        }
         return v;
     }
 

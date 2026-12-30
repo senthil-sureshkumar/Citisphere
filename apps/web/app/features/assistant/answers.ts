@@ -35,12 +35,18 @@ type ServiceRequest = { status: string };
 
 const time = (value: string) => new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
+// Words that take "'s" or follow "of/for" without naming a person: "today's attendance", "payslip for December".
+const NOT_A_PERSON =
+  '(?:me|my|this|last|next|the|a|an|it|that|what|where|when|how|who|here|there|today|tonight|yesterday|tomorrow|week|month|year|quarter|company|january|february|march|april|may|june|july|august|september|october|november|december)';
+const SOMEONES = new RegExp(
+  `\\b(?!${NOT_A_PERSON}['’])\\w+['’]s\\s+(salary|pay|payslip|leave|attendance|review|phone|address)`,
+);
+const PAY_OF_SOMEONE = new RegExp(`\\b(salary|pay|payslip)\\b.*\\b(of|for)\\s+(?!${NOT_A_PERSON}\\b)[a-z]+`);
+
 const TOPICS: Topic[] = [
   {
     // Someone else's private details. The API would refuse anyway; this says why.
-    test: says(
-      /\w+['’]s\s+(salary|pay|payslip|leave|attendance|review|phone|address)|\b(salary|pay|payslip)\b.*\b(of|for)\s+(?!me\b|my\b|this\b|last\b|the month)\w+/,
-    ),
+    test: (question) => SOMEONES.test(question) || PAY_OF_SOMEONE.test(question),
     answer: () => ({
       text: 'I only answer about your own records. Anything about another person is available only on the pages your role allows.',
     }),

@@ -397,11 +397,11 @@ public class PeopleService {
             }
         }
         String personalEmail = in.email("personalEmail", false);
-        String phone = in.opt("phone", 40);
+        String phone = in.phone("phone");
         String addressLine = in.opt("addressLine", 240);
         String city = in.opt("city", 100);
         String ecName = in.opt("emergencyContactName", 120);
-        String ecPhone = in.opt("emergencyContactPhone", 40);
+        String ecPhone = in.phone("emergencyContactPhone");
         String reason = in.req("reason", 500).trim();
         Map<String, Object> before = snapshot(employee);
         if (setDob) employee.setDateOfBirth(dob);

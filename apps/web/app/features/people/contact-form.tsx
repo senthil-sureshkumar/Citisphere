@@ -1,6 +1,7 @@
 'use client';
 
 import type { Person } from '../shared/admin-types';
+import { PHONE_HINT, PHONE_PATTERN } from '../shared/format';
 import { SaveForm, type RawForm } from './save-form';
 
 export function ContactForm({
@@ -26,7 +27,7 @@ export function ContactForm({
       </label>
       <label>
         Phone
-        <input name="phone" defaultValue={person.phone ?? ''} />
+        <input name="phone" type="tel" pattern={PHONE_PATTERN} title={PHONE_HINT} defaultValue={person.phone ?? ''} />
       </label>
       <label>
         Address
@@ -42,7 +43,13 @@ export function ContactForm({
       </label>
       <label>
         Emergency phone
-        <input name="emergencyContactPhone" defaultValue={person.emergencyContactPhone ?? ''} />
+        <input
+          name="emergencyContactPhone"
+          type="tel"
+          pattern={PHONE_PATTERN}
+          title={PHONE_HINT}
+          defaultValue={person.emergencyContactPhone ?? ''}
+        />
       </label>
       <label className="full">
         Reason

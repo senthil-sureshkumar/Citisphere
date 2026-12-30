@@ -33,6 +33,19 @@ test.describe('help assistant', () => {
     await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
   });
 
+  test('treats time words as your own records, not as another person', async ({ page }) => {
+    await signInAs(page, accounts.employee);
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    for (const question of ["today's attendance", "this month's salary", 'payslip for December', 'salary for March']) {
+      await ask(page, question);
+      await expect(lastReply(page)).toContainText(/checked in|payslip/i);
+    }
+    for (const question of ["Priya's salary", 'salary of Priya', 'payslip for Marcus', "my manager's salary"]) {
+      await ask(page, question);
+      await expect(lastReply(page)).toContainText('only answer about your own records');
+    }
+  });
+
   test('tells HR how many leave requests are waiting', async ({ page }) => {
     await signInAs(page, accounts.hr);
     await page.getByRole('button', { name: 'Help', exact: true }).click();

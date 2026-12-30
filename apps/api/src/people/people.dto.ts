@@ -62,14 +62,18 @@ export class UpdateEmployeeDto {
   @IsString() @IsNotEmpty() @MaxLength(500) reason!: string;
 }
 
+// Blank clears the field. Otherwise 6+ digits, using only digits, spaces and + - ( ) .
+const PHONE = /^(\s*|\s*(?=(?:\D*\d){6})[0-9+() .-]+\s*)$/;
+const PHONE_MESSAGE = { message: '$property must be a phone number with at least 6 digits' };
+
 export class UpdateEmployeeContactDto {
   @IsOptional() @IsDateString() dateOfBirth?: string | null;
   @IsOptional() @IsEmail() personalEmail?: string | null;
-  @IsOptional() @IsString() @MaxLength(40) phone?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) @Matches(PHONE, PHONE_MESSAGE) phone?: string | null;
   @IsOptional() @IsString() @MaxLength(240) addressLine?: string | null;
   @IsOptional() @IsString() @MaxLength(100) city?: string | null;
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string | null;
-  @IsOptional() @IsString() @MaxLength(40) emergencyContactPhone?: string | null;
+  @IsOptional() @IsString() @MaxLength(40) @Matches(PHONE, PHONE_MESSAGE) emergencyContactPhone?: string | null;
   @IsString() @IsNotEmpty() @MaxLength(500) reason!: string;
 }
 

@@ -320,7 +320,7 @@ function validationCopy(control: HTMLInputElement | HTMLSelectElement | HTMLText
   if (control.validity.typeMismatch) return 'Please enter a valid value.';
   if (control.validity.tooShort && (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement))
     return `Please enter at least ${control.minLength} characters.`;
-  if (control.validity.patternMismatch) return 'Please use the requested format.';
+  if (control.validity.patternMismatch) return control.title || 'Please use the requested format.';
   if (control.validity.rangeUnderflow || control.validity.rangeOverflow)
     return 'Please enter a value within the allowed range.';
   return 'Please check this value.';

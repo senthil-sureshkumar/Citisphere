@@ -413,6 +413,19 @@ describe('role linkage inside one company (API + PostgreSQL)', () => {
     await book(mondayInJune(year + 2)).expect(404);
   });
 
+  it('refuses a phone number that is not one, and accepts real formats or an empty field', async () => {
+    const noah = await alpha('noah');
+    const save = (body: Record<string, string>) =>
+      api('put', `/people/${noahId}/contact`, noah).send({ ...body, reason: 'Self-service update' });
+    const noahId = await idOf('noah');
+    for (const phone of ['abc!!!', 'x', '12345', '------']) {
+      await save({ phone }).expect(400);
+      await save({ emergencyContactPhone: phone }).expect(400);
+    }
+    for (const phone of ['+91 90000 00103', '(080) 2345-6789', '9000000000', ''])
+      await save({ phone, emergencyContactPhone: phone }).expect(200);
+  });
+
   it('lets only HR manage webhooks, refuses unsafe URLs, and signs what it sends', async () => {
     const hr = await alpha('hr');
     const olivia = await alpha('olivia');
