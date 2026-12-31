@@ -86,13 +86,13 @@ pnpm test
 pnpm build
 ```
 
-For a running local stack, execute `pnpm uat`. Complete the human role checklist in `docs/UAT.md` with an HR representative, an employee, and an executive before promoting a release.
+For a running local stack, execute `pnpm uat`. Complete the human role checklist in `docs/quality/UAT.md` with an HR representative, an employee, and an executive before promoting a release.
 
 ## Deployment model
 
 Deploy the web, API, worker, PostgreSQL, Redis, object storage, and SMTP provider as separate production resources. Build the web with `NEXT_PUBLIC_API_URL=/api/citisphere` and route that same-origin path to the API. Keep database URLs, token secrets, SMTP credentials, storage credentials, metrics tokens, and platform-operator credentials server-side.
 
-Production must run `prisma migrate deploy`, but must not run the fictional development seed. Configure secure cookies, HTTPS, a single allowed web origin, encrypted object storage, database backups, health checks, worker monitoring, and email-domain authentication. Detailed environment and infrastructure steps are in `docs/DEPLOYMENT.md` and `docs/DEPLOY_ALPHA_STEP_BY_STEP.md`.
+Production must run `prisma migrate deploy`, but must not run the fictional development seed. Configure secure cookies, HTTPS, a single allowed web origin, encrypted object storage, database backups, health checks, worker monitoring, and email-domain authentication. Detailed environment and infrastructure steps are in `docs/deploy/DEPLOYMENT.md` and `docs/deploy/DEPLOY_ALPHA_STEP_BY_STEP.md`.
 
 ## Current product boundary
 

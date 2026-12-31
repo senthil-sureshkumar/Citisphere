@@ -1,6 +1,6 @@
 import { expect, type Cookie, type Page } from '@playwright/test';
 
-/** Fictional accounts created by `apps/api/prisma/seed.ts` (listed in docs/DEMO_ACCOUNTS.md). */
+/** Fictional accounts created by `apps/api/prisma/seed.ts` (listed in docs/product/DEMO_ACCOUNTS.md). */
 export const SEED_PASSWORD = 'CitiSphere2026!';
 export const ORGANIZATION = 'northstar-labs';
 

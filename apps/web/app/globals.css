@@ -3075,7 +3075,7 @@ body,
   letter-spacing: -0.045em;
 }
 .brand b > span {
-  color: var(--green);
+  color: inherit;
 }
 .hero-actions > a {
   height: 52px;
@@ -6971,7 +6971,7 @@ select option {
   height: 40px;
   border-radius: 12px;
   background: #edecea;
-  color: var(--green);
+  color: var(--ink);
   display: grid;
   place-items: center;
 }

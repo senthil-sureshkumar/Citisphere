@@ -98,7 +98,7 @@ Session expiry returns to sign-in instead of a dead-end retry. Logout clears the
 These files already had your uncommitted edits, which were preserved. Three of them also received the small additions noted above, so their diffs now contain both:
 
 - `workforce-planning.tsx` and `workspace.tsx`: your edits plus this review's additions.
-- `admin-workflows.tsx`, `scenario-planning.tsx`, `product-system.css`, `docs/DEMO_ACCOUNTS.md`, `docs/USER_MANUAL.md`: your edits only.
+- `admin-workflows.tsx`, `scenario-planning.tsx`, `product-system.css`, `docs/product/DEMO_ACCOUNTS.md`, `docs/product/USER_MANUAL.md`: your edits only.
 
 ## Slice 1: shared design system and local failure, 2026-11-25
 

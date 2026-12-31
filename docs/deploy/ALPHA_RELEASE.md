@@ -21,7 +21,7 @@ The gate installs the locked dependencies, runs lint and strict TypeScript check
 
 ## Required human gates
 
-- [ ] HR representative completes the HR scenarios in `docs/UAT.md`.
+- [ ] HR representative completes the HR scenarios in `docs/quality/UAT.md`.
 - [ ] Employee representative completes the employee scenarios.
 - [ ] Executive or department-head representative completes the executive scenarios.
 - [ ] Keyboard-only and 200% text-zoom checks pass on the supported desktop browser.
@@ -50,7 +50,7 @@ Record the owner, date, evidence link, finding count, and approval decision for 
 | ------------------------------ | --------------------------- | --------------------------------------------------------------------------- | -------------- | ---------- |
 | Automated release verification | Engineering                 | Local lint, typecheck, 34 tests, build, restore, load and 19-route role UAT | Passed locally | 2026-09-05 |
 | Security review                | Security reviewer           | Scan and threat-model review                                                | Pending        |            |
-| Privacy review                 | Privacy owner               | `docs/PRIVACY_REVIEW.md`                                                    | Pending        |            |
+| Privacy review                 | Privacy owner               | `docs/security/PRIVACY_REVIEW.md`                                           | Pending        |            |
 | HR acceptance                  | HR representative           | UAT record                                                                  | Pending        |            |
 | Employee acceptance            | Employee representative     | UAT record                                                                  | Pending        |            |
 | Executive acceptance           | Executive representative    | UAT record                                                                  | Pending        |            |

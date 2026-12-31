@@ -13,7 +13,7 @@
 - **HR's live view is gone.** While a pulse is open, HR and Executives see only the response count and "Results are hidden until this pulse closes."
 - **Northstar after a reseed:** a closed "Release readiness check-in" pulse gives a real trend for organization and Engineering Executives (n=6, average 3.83), verified through the API on a disposable database. Your demo database has not been reseeded, so it does not have this pulse yet.
 - **Harborline:** its only pulse is open, so its engagement trend is empty.
-- **User docs:** `docs/USER_MANUAL.md` line 224 and `docs/FEATURE_GUIDE.md` line 105 describe results as protected by the threshold only. They were left for you, as the manual holds your edits.
+- **User docs:** `docs/product/USER_MANUAL.md` line 224 and `docs/product/FEATURE_GUIDE.md` line 105 describe results as protected by the threshold only. They were left for you, as the manual holds your edits.
 
 ## Decisions needed from you
 

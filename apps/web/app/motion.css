@@ -1,0 +1,60 @@
+/* One place for colour harmony on decorative chips and for motion. Imported last. */
+
+/* Category chips on lists and shortcuts share the neutral tint (status badges keep their own colours). */
+#main-content span:is(.blue, .green):has(> svg) {
+  background: var(--cs-hover);
+  color: var(--cs-text);
+}
+
+:root {
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A new page or tab settles into place. Movement only, so text is readable from the first frame. */
+  .role-content > *,
+  .role-content [role='tabpanel'] {
+    animation: cs-rise 0.32s var(--ease-out-soft) backwards;
+  }
+
+  /* Popups arrive from where they were opened. */
+  .assistant-panel,
+  .pearl-calendar {
+    transform-origin: bottom right;
+    animation: cs-pop 0.22s var(--ease-out-soft) backwards;
+  }
+  .pearl-calendar {
+    transform-origin: top left;
+  }
+
+  /* Controls answer the pointer: colours ease, a press gives a little. */
+  .workspace-shell :is(button, [role='tab'], input, select, textarea),
+  main :is(a, button) {
+    transition-property: background-color, border-color, color, box-shadow, scale, translate;
+    transition-duration: 0.18s;
+    transition-timing-function: var(--ease-out-soft);
+  }
+  .workspace-shell button:not(:disabled):active {
+    scale: 0.97;
+  }
+
+  /* Cards that are buttons lift slightly on hover. */
+  .role-content :is(.role-area-bridge, .my-day-grid) > div > button:hover,
+  .role-content .my-day-grid > button:hover {
+    translate: 0 -2px;
+    box-shadow: 0 10px 24px rgb(46 41 38 / 0.1);
+  }
+}
+
+@keyframes cs-rise {
+  from {
+    translate: 0 10px;
+  }
+}
+
+@keyframes cs-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}

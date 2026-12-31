@@ -346,14 +346,14 @@ export function WorkforceIntelligencePage({
       {pageHeading}
       {rangeControls}
       <div className="live-summary workforce-kpi-grid">
-        {metrics.map(([label, value, note], index) => (
+        {metrics.map(([label, value, note]) => (
           <StatCard
             key={String(label)}
             label={String(label)}
             value={value}
             note={note}
             icon={<BarChart3 size={18} />}
-            tone={(['info', 'success', 'warning'] as const)[index % 3]}
+            tone="info"
           />
         ))}
       </div>

@@ -35,7 +35,7 @@ Not yet verified: S3 storage against a real bucket, the email sign-in flow and w
 
 ## Java API
 
-The backend is also implemented in Java (Spring Boot) in `apps/api-java`, running against the same database and serving the same routes. See `docs/LOCAL_DEVELOPMENT.md` (Java API section) and `docs/JAVA_MIGRATION.md`. Run it with `pnpm dev:java`.
+The backend is also implemented in Java (Spring Boot) in `apps/api-java`, running against the same database and serving the same routes. See `docs/development/LOCAL_DEVELOPMENT.md` (Java API section) and `docs/development/JAVA_MIGRATION.md`. Run it with `pnpm dev:java`.
 
 ## Requirements
 
@@ -84,7 +84,7 @@ For a guide demonstration, use the single verification command after Docker Desk
 pnpm demo:verify
 ```
 
-It builds and starts the stack, waits for the API and web application, and verifies guarded routes for Employee, HR and Executive accounts. Follow the [guide demonstration runbook](./docs/DEMO_RUNBOOK.md) for the presentation order and fallback procedure.
+It builds and starts the stack, waits for the API and web application, and verifies guarded routes for Employee, HR and Executive accounts. Follow the [guide demonstration runbook](./docs/product/DEMO_RUNBOOK.md) for the presentation order and fallback procedure.
 
 Docker Compose includes Mailpit for safe local email testing. Open http://localhost:8025 after inviting an employee to read the real activation email. No external email account is needed locally.
 
@@ -94,7 +94,7 @@ To test connected hiring, sign in as HR, open **Recruitment**, move a candidate 
 
 For production delivery, configure the environment variables documented in `production.env.example` through the hosting provider. The free topology uses `EMAIL_DELIVERY_MODE=embedded`, so the API drains the durable outbox without a separate always-on worker. A standalone worker remains available for topologies that explicitly select worker delivery. Never commit real SMTP passwords.
 
-For a complete local setup, follow [docs/LOCAL_DEVELOPMENT.md](./docs/LOCAL_DEVELOPMENT.md). For staging and production, follow [docs/DEPLOY_ALPHA_STEP_BY_STEP.md](./docs/DEPLOY_ALPHA_STEP_BY_STEP.md). The shorter infrastructure reference remains in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+For a complete local setup, follow [docs/development/LOCAL_DEVELOPMENT.md](./docs/development/LOCAL_DEVELOPMENT.md). For staging and production, follow [docs/deploy/DEPLOY_ALPHA_STEP_BY_STEP.md](./docs/deploy/DEPLOY_ALPHA_STEP_BY_STEP.md). The shorter infrastructure reference remains in [docs/deploy/DEPLOYMENT.md](./docs/deploy/DEPLOYMENT.md).
 
 ## Fictional development accounts
 
@@ -127,20 +127,20 @@ pnpm release:verify
 
 Release governance:
 
-- [User manual](./docs/USER_MANUAL.md)
-- [Project overview and demonstration flow](./docs/PROJECT_OVERVIEW.md)
-- [Product feature guide](./docs/FEATURE_GUIDE.md)
-- [Local development guide](./docs/LOCAL_DEVELOPMENT.md)
-- [Alpha release gate](./docs/ALPHA_RELEASE.md)
-- [Role-based UAT](./docs/UAT.md)
-- [Threat model](./docs/THREAT_MODEL.md)
-- [Privacy review](./docs/PRIVACY_REVIEW.md)
+- [User manual](./docs/product/USER_MANUAL.md)
+- [Project overview and demonstration flow](./docs/product/PROJECT_OVERVIEW.md)
+- [Product feature guide](./docs/product/FEATURE_GUIDE.md)
+- [Local development guide](./docs/development/LOCAL_DEVELOPMENT.md)
+- [Alpha release gate](./docs/deploy/ALPHA_RELEASE.md)
+- [Role-based UAT](./docs/quality/UAT.md)
+- [Threat model](./docs/security/THREAT_MODEL.md)
+- [Privacy review](./docs/security/PRIVACY_REVIEW.md)
 - [Security and production operations](./docs/SECURITY.md)
-- [Launch readiness gate](./docs/LAUNCH_READINESS.md)
-- [Technical release evidence](./docs/TECHNICAL_RELEASE_EVIDENCE.md)
-- [Incident response runbook](./docs/INCIDENT_RESPONSE.md)
-- [Data retention and tenant termination](./docs/DATA_RETENTION.md)
-- [Privileged access review](./docs/ACCESS_REVIEW.md)
+- [Launch readiness gate](./docs/deploy/LAUNCH_READINESS.md)
+- [Technical release evidence](./docs/deploy/TECHNICAL_RELEASE_EVIDENCE.md)
+- [Incident response runbook](./docs/security/INCIDENT_RESPONSE.md)
+- [Data retention and tenant termination](./docs/security/DATA_RETENTION.md)
+- [Privileged access review](./docs/security/ACCESS_REVIEW.md)
 
 ## Repository
 
@@ -154,4 +154,4 @@ docs           Product and engineering documentation
 infrastructure Docker build definitions
 ```
 
-See [PRODUCT_MASTER_PLAN.md](./docs/PRODUCT_MASTER_PLAN.md) for the roadmap and product boundaries.
+See [PRODUCT_MASTER_PLAN.md](./docs/product/PRODUCT_MASTER_PLAN.md) for the roadmap and product boundaries.

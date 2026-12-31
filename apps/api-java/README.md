@@ -5,7 +5,7 @@ Spring Boot 3 / Java 17 backend for CitiSphere. It talks to the **same PostgreSQ
 module is ported, and the web app sees the same URLs (`/api/v1`, port 4000) and the same response shapes.
 
 Status: **auth is ported** (login, email-code MFA, resend, `me`, sessions, revoke, logout). Everything else is still
-served by `apps/api`; see `docs/JAVA_MIGRATION.md` for the module order. It compiles and its unit tests pass
+served by `apps/api`; see `docs/development/JAVA_MIGRATION.md` for the module order. It compiles and its unit tests pass
 (`mvn verify`: 171 sources, 8 tests, JDK 17, Maven 3.9). It has not yet been started against the real database, so the
 entity-to-table mappings are still unverified until the first `mvn spring-boot:run`.
 

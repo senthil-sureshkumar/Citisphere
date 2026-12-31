@@ -9,6 +9,7 @@ import './design-tokens.css';
 import './components.css';
 import './workspace-identity.css';
 import './workspace-theme-controls.css';
+import './motion.css';
 import { ThemedFormValidation } from './features/shared/pearl-controls';
 
 const sans = Inter({ variable: '--font-sans', subsets: ['latin'], display: 'swap' });

@@ -22,7 +22,7 @@ Redis and the standalone worker are not deployed in this topology. No applicatio
 
 ## API
 
-Render reads [render.yaml](../render.yaml) and builds `infrastructure/Dockerfile.api`. The free-compatible container command runs `prisma migrate deploy && node dist/src/main.js`, so a migration failure stops startup without relying on Render's paid pre-deploy command feature. Render then checks `/api/v1/ready`. Populate every `sync: false` value from `production.env.example` in the Render secret dashboard.
+Render reads [render.yaml](../../render.yaml) and builds `infrastructure/Dockerfile.api`. The free-compatible container command runs `prisma migrate deploy && node dist/src/main.js`, so a migration failure stops startup without relying on Render's paid pre-deploy command feature. Render then checks `/api/v1/ready`. Populate every `sync: false` value from `production.env.example` in the Render secret dashboard.
 
 The embedded email transport remains SMTP-provider agnostic. For Brevo Free use:
 
@@ -40,7 +40,7 @@ Port 2525 upgrades with STARTTLS. Production startup fails if any required SMTP 
 
 ## Web
 
-Vercel builds from the repository root using [vercel.json](../vercel.json). Configure:
+Vercel builds from the repository root using [vercel.json](../../vercel.json). Configure:
 
 ```text
 NEXT_PUBLIC_API_URL=/api/citisphere

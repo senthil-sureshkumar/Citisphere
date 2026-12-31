@@ -889,19 +889,16 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   margin: 1px 0 0;
 }
 
-.ui-stat-card.is-success .ui-stat-icon {
-  color: var(--ui-success, #2e2926);
-  background: var(--ui-success-soft, #edecea);
+/* Icon tiles are labels, not statuses: one calm tint. Amber and red stay for things that need attention. */
+.ui-stat-card.is-success .ui-stat-icon,
+.ui-stat-card.is-info .ui-stat-icon {
+  color: var(--cs-text);
+  background: var(--cs-hover);
 }
 
 .ui-stat-card.is-warning .ui-stat-icon {
   color: var(--ui-warning, #a04a08);
   background: var(--ui-warning-soft, #edecea);
-}
-
-.ui-stat-card.is-info .ui-stat-icon {
-  color: var(--ui-info, #4a4440);
-  background: var(--ui-info-soft, #edecea);
 }
 
 .ui-status-badge {

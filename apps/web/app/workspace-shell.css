@@ -85,6 +85,11 @@ aside.workspace-nav .workspace-logo .brand b {
     color: #2e2926 !important;
     box-shadow: none !important;
   }
+  /* The current page takes the workspace tone, so the menu matches the identity card above it. */
+  aside.workspace-nav[data-workspace] .role-nav button.active {
+    background: var(--ws-bg, #edecea) !important;
+    color: var(--ws-fg, #2e2926) !important;
+  }
   aside.workspace-nav .role-nav button > span {
     color: #6e6660 !important;
     background: transparent !important;
@@ -92,6 +97,10 @@ aside.workspace-nav .workspace-logo .brand b {
   aside.workspace-nav .role-nav button.active span,
   aside.workspace-nav .workspace-switcher button.active span {
     color: #2e2926 !important;
+  }
+  aside.workspace-nav[data-workspace] .role-nav button.active span,
+  aside.workspace-nav[data-workspace] .role-nav button.active svg {
+    color: var(--ws-fg, #2e2926) !important;
   }
   aside.workspace-nav .nav-count {
     background: #a63a32 !important;

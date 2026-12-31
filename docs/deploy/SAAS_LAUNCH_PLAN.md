@@ -12,7 +12,7 @@ Pricing: the current plans (about Rs 13 to 20 per employee per month) are well b
 
 - Find 2 or 3 small organisations (15 to 75 people) and offer a free pilot on a hosted evaluation workspace.
 - Interview 5 HR or operations people about how they plan hiring today. Record what they pay for and what they ignore.
-- Deploy a test environment from `docs/DEPLOY_JAVA.md` (needs your approval before any hosted deployment). Run its checklist.
+- Deploy a test environment from `docs/deploy/DEPLOY_JAVA.md` (needs your approval before any hosted deployment). Run its checklist.
 - Resolve the schema blocker: move `apps/api/prisma` to `packages/database` so retiring `apps/api` does not delete the migrations.
 - Exit test: at least one organisation agrees to load real (but non-critical) data.
 
@@ -27,9 +27,9 @@ Pricing: the current plans (about Rs 13 to 20 per employee per month) are well b
 ## Week 3: business basics
 
 - Register the business and get GST registration if you will charge. Take professional advice on structure.
-- Terms of Service, Privacy Policy and a data-processing agreement, reviewed by a lawyer. Map obligations under the DPDP Act. Use `docs/DATA_RETENTION.md` and `docs/PRIVACY_REVIEW.md` as inputs.
+- Terms of Service, Privacy Policy and a data-processing agreement, reviewed by a lawyer. Map obligations under the DPDP Act. Use `docs/security/DATA_RETENTION.md` and `docs/security/PRIVACY_REVIEW.md` as inputs.
 - Decide the licence. For a commercial product keep the repository private, or use a source-available licence. Show recruiters a public demo and README instead of the code.
-- Set up a support inbox and a simple onboarding guide using `docs/USER_MANUAL.md`.
+- Set up a support inbox and a simple onboarding guide using `docs/product/USER_MANUAL.md`.
 
 ## Week 4: billing and self-serve
 

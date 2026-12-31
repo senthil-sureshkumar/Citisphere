@@ -338,4 +338,4 @@ Stop the stack while preserving data:
 docker compose down
 ```
 
-For architecture, deployment boundaries and the recommended demonstration sequence, read `PROJECT_OVERVIEW.md`. For human acceptance sign-off, use `docs/UAT.md`.
+For architecture, deployment boundaries and the recommended demonstration sequence, read `PROJECT_OVERVIEW.md`. For human acceptance sign-off, use `docs/quality/UAT.md`.
