@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import './enterprise-polish.css';
 import './ux-cleanup.css';
@@ -13,6 +13,7 @@ import './motion.css';
 import { ThemedFormValidation } from './features/shared/pearl-controls';
 
 const sans = Inter({ variable: '--font-sans', subsets: ['latin'], display: 'swap' });
+const display = Space_Grotesk({ variable: '--font-display', subsets: ['latin'], display: 'swap' });
 const origin = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 
 export const metadata: Metadata = {
@@ -40,7 +41,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light" data-scroll-behavior="smooth" style={{ colorScheme: 'light' }}>
-      <body className={sans.variable}>
+      <body className={`${sans.variable} ${display.variable}`}>
         <ThemedFormValidation />
         <a className="skip-link" href="#main-content">
           Skip to main content

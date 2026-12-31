@@ -8868,7 +8868,7 @@ a[href$='#comparison'] {
   color: #2e2926;
 }
 .password-field-toggle:focus-visible {
-  outline: 2px solid var(--wt-line, #6cbee4);
+  outline: 2px solid var(--wt-line, #2e2926);
   outline-offset: 1px;
 }
 .password-checklist {
@@ -8916,9 +8916,9 @@ a[href$='#comparison'] {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--wt-soft, #e2f2f9);
+  border: 1px solid var(--wt-soft, #edecea);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--wt-soft, #e2f2f9) 55%, #ffffff);
+  background: color-mix(in srgb, var(--wt-soft, #edecea) 55%, #ffffff);
 }
 .request-access-plan b {
   display: block;

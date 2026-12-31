@@ -1,30 +1,18 @@
-/* Workspace identity: which workspace the person is in (My Workspace, HR or Executive) is shown in the
-   sidebar card, the switcher and the page breadcrumb, each with its own tone. Loaded last on purpose,
-   because the older shell rules above use !important. */
+/* Workspace identity: which workspace the person is in is named in the sidebar card, the switcher and the
+   page breadcrumb. All workspaces share one neutral tone, so amber, green and red only ever mean status.
+   Loaded last on purpose, because the older shell rules above use !important. */
 
-aside.workspace-nav[data-workspace='personal'],
-.workspace-pill[data-workspace='personal'] {
-  --ws-bg: #e2f2f9;
-  --ws-fg: #164f6b;
-  --ws-accent: #6cbee4;
-}
-aside.workspace-nav[data-workspace='hr'],
-.workspace-pill[data-workspace='hr'] {
-  --ws-bg: #fef3c7;
-  --ws-fg: #7a3f06;
-  --ws-accent: #fac344;
-}
-aside.workspace-nav[data-workspace='executive'],
-.workspace-pill[data-workspace='executive'] {
-  --ws-bg: #2e2926;
-  --ws-fg: #ffffff;
-  --ws-accent: #2e2926;
+aside.workspace-nav[data-workspace],
+.workspace-pill[data-workspace] {
+  --ws-bg: #edecea;
+  --ws-fg: #2e2926;
+  --ws-accent: #d9d6d2;
 }
 
 /* The older sidebar rules sit in the cl-sidebar layer and use !important; for !important, earlier layers win,
    so the new sidebar rules join that same layer (declared first in globals.css). */
 @layer cl-sidebar {
-  /* Sidebar identity card: tone background and a colour edge */
+  /* Sidebar identity card */
   html
     body
     main.workspace-shell.accessible-workspace.role-workspace
@@ -35,7 +23,6 @@ aside.workspace-nav[data-workspace='executive'],
     background-image: none !important;
     border: 1px solid var(--ws-accent) !important;
     border-color: var(--ws-accent) !important;
-    border-left-width: 5px !important;
   }
   html
     body

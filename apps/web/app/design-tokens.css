@@ -3,9 +3,9 @@
   /* Brand */
   --cs-plum: #2e2926;
   --cs-plum-deep: #4a4440;
-  --cs-rose: #6cbee4;
-  --cs-peach: #fac344;
-  --cs-lavender: #e2f2f9;
+  --cs-rose: #a89f97;
+  --cs-peach: #d9cfc4;
+  --cs-lavender: #edecea;
   /* Surfaces */
   --cs-bg: #f5f3f2;
   --cs-ivory: #fdfcfa;
@@ -19,23 +19,23 @@
   /* Semantic */
   --cs-success-bg: #e2f9e9;
   --cs-success-fg: #205525;
-  --cs-warning-bg: #fef3c7;
-  --cs-warning-fg: #a04a08;
+  --cs-warning-bg: #f5ebe3;
+  --cs-warning-fg: #8a4320;
   --cs-danger-bg: #fbe4e1;
   --cs-danger-fg: #a63a32;
-  --cs-info-bg: #e2f2f9;
-  --cs-info-fg: #164f6b;
-  --cs-insight-bg: #e2f2f9;
+  --cs-info-bg: #edecea;
+  --cs-info-fg: #4a4440;
+  --cs-insight-bg: #edecea;
   --cs-insight-fg: #4a4440;
-  --cs-pending-bg: #f9f2e2;
-  --cs-pending-fg: #a04a08;
+  --cs-pending-bg: #f5ebe3;
+  --cs-pending-fg: #8a4320;
   /* Chart sequence */
   --cs-chart-1: #2e2926;
-  --cs-chart-2: #6cbee4;
-  --cs-chart-3: #fac344;
-  --cs-chart-4: #164f6b;
-  --cs-chart-5: #2f95c6;
-  --cs-chart-6: #a89f97;
+  --cs-chart-2: #a89f97;
+  --cs-chart-3: #cfc8c1;
+  --cs-chart-4: #6e6660;
+  --cs-chart-5: #4a4440;
+  --cs-chart-6: #e0dbd6;
 
   /* Map onto the existing token layers so every screen picks the palette up */
   --pearl: var(--cs-bg);
@@ -78,7 +78,7 @@ body {
   color: var(--cs-text);
 }
 
-/* App shell: ivory sidebar and top bar, lavender active state with plum indicator */
+/* App shell: ivory sidebar and top bar, neutral active state with plum indicator */
 aside.workspace-nav,
 .workspace-header {
   background: var(--cs-ivory) !important;

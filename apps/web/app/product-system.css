@@ -624,11 +624,11 @@ main:not(.workspace-shell) :is(button, .button, .ghost-button):disabled {
   --ui-success: #205525;
   --ui-success-soft: #dceddd;
   --ui-warning: #a04a08;
-  --ui-warning-soft: #fef3c7;
+  --ui-warning-soft: #f5ebe3;
   --ui-danger: #a63a32;
   --ui-danger-soft: #fbe4e1;
   --ui-info: #4a4440;
-  --ui-info-soft: #e2f2f9;
+  --ui-info-soft: #edecea;
   --ui-radius: var(--product-radius);
   --ui-shadow: var(--product-shadow);
 }
@@ -4671,7 +4671,7 @@ body main.workspace-shell.role-workspace.accessible-workspace .executive-plan-re
 
 .planning-metric.is-positive {
   border-color: color-mix(in srgb, #a04a08 38%, var(--ui-border, var(--product-border)));
-  background: color-mix(in srgb, #fef3c7 64%, var(--ui-surface, #fff));
+  background: color-mix(in srgb, #f5ebe3 64%, var(--ui-surface, #fff));
 }
 
 .planning-metric.is-negative {

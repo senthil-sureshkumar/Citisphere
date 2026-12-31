@@ -1,4 +1,13 @@
-/* One place for colour harmony on decorative chips and for motion. Imported last. */
+/* One place for heading type, colour harmony on decorative chips and motion. Imported last. */
+
+/* Headings and large figures use the display face; body text stays in Inter. */
+#main-content :is(h1, h2, h3, .ui-stat-value) {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  letter-spacing: -0.015em;
+}
+#main-content .ui-stat-value {
+  font-variant-numeric: tabular-nums;
+}
 
 /* Category chips on lists and shortcuts share the neutral tint (status badges keep their own colours). */
 #main-content span:is(.blue, .green):has(> svg) {
@@ -15,6 +24,45 @@
   .role-content > *,
   .role-content [role='tabpanel'] {
     animation: cs-rise 0.32s var(--ease-out-soft) backwards;
+  }
+
+  /* Cards in a row arrive one after another. */
+  .role-content :is(.ui-stat-grid, .employee-home-stats, .role-overview-metrics, .executive-decision-metrics) > * {
+    animation: cs-rise 0.4s var(--ease-out-soft) backwards;
+  }
+  .role-content
+    :is(.ui-stat-grid, .employee-home-stats, .role-overview-metrics, .executive-decision-metrics)
+    > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .role-content
+    :is(.ui-stat-grid, .employee-home-stats, .role-overview-metrics, .executive-decision-metrics)
+    > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .role-content
+    :is(.ui-stat-grid, .employee-home-stats, .role-overview-metrics, .executive-decision-metrics)
+    > :nth-child(n + 4) {
+    animation-delay: 0.15s;
+  }
+
+  /* Dialogs ease in. */
+  [role='dialog']:not(.assistant-panel, .pearl-calendar) {
+    animation: cs-pop 0.22s var(--ease-out-soft) backwards;
+  }
+
+  /* Table rows and menu icons answer the pointer. */
+  #main-content tbody tr {
+    transition: background-color 0.18s var(--ease-out-soft);
+  }
+  #main-content tbody tr:hover {
+    background-color: var(--cs-hover);
+  }
+  .workspace-nav .role-nav button svg {
+    transition: translate 0.18s var(--ease-out-soft);
+  }
+  .workspace-nav .role-nav button:hover svg {
+    translate: 2px 0;
   }
 
   /* Popups arrive from where they were opened. */

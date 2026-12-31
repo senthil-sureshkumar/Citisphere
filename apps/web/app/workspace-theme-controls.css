@@ -1,26 +1,11 @@
-/* Workspace theme for form controls: dropdown menus, calendars, month and time pickers, focus rings.
-   The tone comes from <html data-workspace="personal|hr|executive">, set by the workspace shell, so
-   dialogs and popups that render outside <main> follow it too. Loaded last on purpose. */
+/* Theme for form controls: dropdown menus, calendars, month and time pickers, focus rings.
+   One neutral tone in every workspace. Loaded last on purpose. */
 
 html {
-  --wt-accent: #164f6b; /* selected fill */
+  --wt-accent: #2e2926; /* selected fill */
   --wt-on-accent: #ffffff; /* text on the selected fill */
-  --wt-soft: #e2f2f9; /* hover, today, checked row */
-  --wt-line: #6cbee4; /* focus border */
-  --wt-ring: rgba(22, 79, 107, 0.18);
-}
-html[data-workspace='hr'] {
-  --wt-accent: #fac344;
-  --wt-on-accent: #3b2000;
-  --wt-soft: #fef3c7;
-  --wt-line: #e0a21f;
-  --wt-ring: rgba(224, 162, 31, 0.28);
-}
-html[data-workspace='executive'] {
-  --wt-accent: #2e2926;
-  --wt-on-accent: #ffffff;
-  --wt-soft: #edecea;
-  --wt-line: #2e2926;
+  --wt-soft: #edecea; /* hover, today, checked row */
+  --wt-line: #2e2926; /* focus border */
   --wt-ring: rgba(46, 41, 38, 0.16);
 }
 
@@ -103,13 +88,6 @@ input[type='range'] {
     color: var(--wt-accent);
   }
 }
-/* HR amber is light, so its checkmark needs a darker ink */
-html[data-workspace='hr'] #main-content select option::checkmark,
-html[data-workspace='hr'] [role='dialog'] select option::checkmark,
-html[data-workspace='hr'] #main-content select::picker-icon {
-  color: #7a3f06;
-}
-
 /* Phones: controls are easy to hit, text does not trigger zoom, and the calendar is a bottom sheet */
 @media (max-width: 640px) {
   :is(main, [role='dialog']) :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
