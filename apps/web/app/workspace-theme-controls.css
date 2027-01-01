@@ -2,11 +2,11 @@
    One neutral tone in every workspace. Loaded last on purpose. */
 
 html {
-  --wt-accent: #2e2926; /* selected fill */
+  --wt-accent: light-dark(#c2410c, #3a3c42); /* selected fill */
   --wt-on-accent: #ffffff; /* text on the selected fill */
-  --wt-soft: #edecea; /* hover, today, checked row */
-  --wt-line: #2e2926; /* focus border */
-  --wt-ring: rgba(46, 41, 38, 0.16);
+  --wt-soft: light-dark(#f5f3f0, #1f2023); /* hover, today, checked row */
+  --wt-line: light-dark(#c2410c, #3a3c42); /* focus border */
+  --wt-ring: light-dark(rgba(13, 12, 12, 0.16), rgba(216, 210, 202, 0.16));
 }
 
 /* Native checkboxes, radios and range sliders */
@@ -60,7 +60,7 @@ input[type='range'] {
 #main-content select option:checked,
 [role='dialog'] select option:checked {
   background: var(--wt-soft);
-  color: #1f1b18;
+  color: light-dark(#0d0c0c, #e8e9eb);
 }
 @supports (appearance: base-select) {
   ::picker(select) {
@@ -68,24 +68,24 @@ input[type='range'] {
   }
   #main-content select::picker-icon,
   [role='dialog'] select::picker-icon {
-    color: var(--wt-accent);
+    color: var(--cs-accent-text);
   }
   #main-content select option:hover,
   #main-content select option:focus-visible,
   [role='dialog'] select option:hover,
   [role='dialog'] select option:focus-visible {
     background: var(--wt-soft);
-    color: #1f1b18;
+    color: light-dark(#0d0c0c, #e8e9eb);
   }
   #main-content select option:checked,
   [role='dialog'] select option:checked {
     background: var(--wt-soft);
-    color: #1f1b18;
+    color: light-dark(#0d0c0c, #e8e9eb);
     font-weight: 750;
   }
   #main-content select option::checkmark,
   [role='dialog'] select option::checkmark {
-    color: var(--wt-accent);
+    color: var(--cs-accent-text);
   }
 }
 /* Phones: controls are easy to hit, text does not trigger zoom, and the calendar is a bottom sheet */
@@ -108,8 +108,8 @@ input[type='range'] {
     border-radius: 20px;
     z-index: 400;
     box-shadow:
-      0 0 0 100vmax rgba(31, 27, 24, 0.38),
-      0 24px 60px rgba(31, 27, 24, 0.3);
+      0 0 0 100vmax light-dark(rgba(31, 27, 24, 0.38), #000000),
+      0 24px 60px light-dark(rgba(31, 27, 24, 0.3), rgba(0, 0, 0, 0.9));
     animation: wt-sheet-in 0.18s ease-out;
   }
   .pearl-calendar > header {

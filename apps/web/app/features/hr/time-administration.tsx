@@ -219,7 +219,7 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
       <header className="time-heading">
         <div>
           <p>LIVE TIME OPERATIONS</p>
-          <h2>Attendance & leave</h2>
+          <h2>Attendance & Leave</h2>
           <span>
             Manage leave rules, company holidays, approvals and organization attendance from one governed workspace.
           </span>
@@ -251,7 +251,7 @@ export function TimeAdministrationPage({ role }: { role: RoleName }) {
           </span>
           <small>Pending requests</small>
           <b>{pending}</b>
-          <em>Need review</em>
+          <em className={pending ? 'is-pending' : undefined}>Need review</em>
         </article>
         <article>
           <span>

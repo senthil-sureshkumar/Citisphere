@@ -90,7 +90,7 @@
   .role-content :is(.role-area-bridge, .my-day-grid) > div > button:hover,
   .role-content .my-day-grid > button:hover {
     translate: 0 -2px;
-    box-shadow: 0 10px 24px rgb(46 41 38 / 0.1);
+    box-shadow: 0 10px 24px light-dark(rgba(13, 12, 12, 0.1), rgba(0, 0, 0, 0.3));
   }
 }
 
@@ -105,4 +105,123 @@
     opacity: 0;
     scale: 0.96;
   }
+}
+
+/* Balanced headings, so no line is left holding one or two words. */
+#main-content :is(h1, h2) {
+  text-wrap: balance;
+}
+main:has(> .site-nav) #security > div:first-child {
+  width: min(760px, 100%);
+  max-width: none;
+  margin-inline: auto;
+}
+main:has(> .site-nav) #security > div:first-child :is(h2, p) {
+  max-width: none;
+  margin-inline: auto;
+}
+
+/* Filters share the row evenly instead of leaving one alone underneath. */
+#main-content .people-filters .ui-filter-bar {
+  flex-wrap: wrap;
+}
+#main-content .people-filters .ui-filter-bar > div {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#main-content .people-filters .ui-filter-bar > div > * {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  #main-content .people-filters .ui-filter-bar > div {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}
+
+/* Row titles are text, not actions, so they stay ink. */
+#main-content .role-attention-copy b {
+  color: var(--cs-text);
+}
+
+/* Neighbouring stat cards keep their numbers on the same line when a label wraps. */
+@media (max-width: 600px) {
+  #main-content :is(.role-overview-metrics, .ui-stat-grid) article small:first-of-type {
+    min-height: 2.8em;
+  }
+}
+
+/* Public page: a properly padded link button, and no text below 12px in the preview card. */
+main:has(> .site-nav) .intelligence-highlight button.secondary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+}
+main:has(> .site-nav) .hero small,
+#main-content .ui-data-table th {
+  font-size: 12px;
+}
+
+/* Waiting work uses the pending colour, never the success green. */
+#main-content .time-metrics em {
+  color: var(--cs-text-2);
+}
+#main-content .time-metrics em.is-pending {
+  color: var(--cs-pending-fg);
+}
+
+/* Stat rows fill the full width, and every card in a row is the same height. */
+@media (min-width: 1181px) {
+  #main-content .ui-stat-grid:not(.employee-analytics-stats) {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
+}
+#main-content .ui-stat-grid {
+  align-items: stretch;
+}
+
+/* Laptop-height screens: tighten the sign-in card so its last link is not cut off. */
+@media (min-width: 821px) and (max-height: 900px) {
+  #main-content .signin-view .standard-login-panel {
+    padding-block: 24px;
+  }
+  #main-content .signin-view .standard-login-panel .login-panel-mark {
+    margin-bottom: 16px;
+  }
+  #main-content .signin-view .standard-login-panel .login-help {
+    margin-bottom: 18px;
+  }
+}
+
+/* Mulberry is for actions and the current page, so section labels stay quiet. */
+#main-content .workspace-shell :is(.ui-eyebrow, .panel-kicker, .eyebrow) {
+  color: var(--cs-text-2);
+}
+
+/* Contrast fixes found by the axe scan in both themes. */
+main:has(> .site-nav) em {
+  color: light-dark(#9a3412, #d4d7dc);
+}
+
+/* Dark mode: the light version of the logo, and an edge around the header buttons. */
+:root[data-theme='dark'] :is(.brand, .workspace-logo, .site-nav) .brand-mark {
+  background-image: url('/citisphere-mark-dark.svg');
+}
+#main-content .workspace-shell .header-quick-actions > button {
+  border: 1px solid light-dark(#e4e0dc, #2a2b2f);
+  background-color: light-dark(#ffffff, #1f2023);
+}
+
+/* Dark mode is mostly neutral: section labels are quiet grey, the accent is kept for actions. */
+:root[data-theme='dark'] #main-content :is(.ui-eyebrow, .panel-kicker, .eyebrow) {
+  color: #8a8f98;
+}
+
+/* Dark mode uses rounded pills for actions, like the reference design. */
+:root[data-theme='dark'] #main-content .workspace-shell :is(.header-quick-actions > button, .ui-button) {
+  border-radius: 999px;
 }

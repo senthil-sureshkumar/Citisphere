@@ -27,7 +27,7 @@ import type {
 import { ActivitySection, HistorySection, TrendsSection } from './sections';
 import { evidenceLabel, evidenceSources, workforcePageTitle } from './model';
 import { PearlDateInput } from '../shared/pearl-controls';
-import { formatDateTime } from '../shared/format';
+import { formatDateTime, shortDate } from '../shared/format';
 
 export function WorkforceIntelligencePage({
   view,
@@ -281,7 +281,7 @@ export function WorkforceIntelligencePage({
     <PageHeader
       eyebrow={`${presentation.eyebrow} · ${data.scope}`}
       title={workforcePageTitle(view)}
-      description={`${presentation.copy} ${data.range.from} to ${data.range.to} in ${data.timezone}. ${view === 'Hiring' ? `${data.methodology.recruitment} ` : ''}Refreshed ${formatDateTime(data.generatedAt)}.`}
+      description={`${presentation.copy} ${shortDate(data.range.from)} to ${shortDate(data.range.to)} in ${data.timezone}. ${view === 'Hiring' ? `${data.methodology.recruitment} ` : ''}Refreshed ${formatDateTime(data.generatedAt)}.`}
       action={
         <div className="connected-heading-actions">
           {onOpen && ['Workforce', 'Insights', 'Risk & Forecasting'].includes(view) && (
@@ -297,7 +297,9 @@ export function WorkforceIntelligencePage({
           {view !== 'Reports' && (
             <a
               className="ui-button ui-button-secondary"
-              href={apiFileUrl(`/insights/report.csv?from=${data.range.from}&to=${data.range.to}`)}
+              href={apiFileUrl(
+                `/insights/report.csv?from=${shortDate(data.range.from)}&to=${shortDate(data.range.to)}`,
+              )}
             >
               <Download size={16} /> Export CSV
             </a>
@@ -418,7 +420,8 @@ export function WorkforceIntelligencePage({
                     <div className="explainable-card-meta">
                       <small>
                         <b>Scope &amp; period</b>
-                        {data.scope} · {insight.evidence.window.from} to {insight.evidence.window.to}
+                        {data.scope} · {shortDate(insight.evidence.window.from)} to{' '}
+                        {shortDate(insight.evidence.window.to)}
                       </small>
                       <small>
                         <b>Rule</b>

@@ -18,19 +18,32 @@ const screens: Array<[string, keyof typeof accounts | null, string]> = [
   ['Executive overview', 'organizationExecutive', '/#workspace/executive/CEO/executive-overview'],
 ];
 
-for (const [name, account, path] of screens) {
-  test(`axe on the classic ${name}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    if (account) await signInAs(page, accounts[account]);
-    await page.goto(path);
-    await page.getByRole('heading', { level: 1 }).first().waitFor();
-    const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
-    const summary = results.violations.map((violation) => ({
-      rule: violation.id,
-      help: violation.help,
-      targets: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')),
-    }));
-    expect(summary, `${name}: axe violations`).toEqual([]);
-  });
+for (const theme of ['light', 'dark'] as const) {
+  for (const [name, account, path] of screens) {
+    test(`axe on the classic ${name}, ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('citisphere-theme', value), theme);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      if (account) await signInAs(page, accounts[account]);
+      await page.goto(path);
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      const results = await new AxeBuilder({ page }).withTags(wcagTags).analyze();
+      const summary = results.violations.map((violation) => ({
+        rule: violation.id,
+        help: violation.help,
+        targets: violation.nodes.slice(0, 3).map((node) => node.target.join(' ')),
+      }));
+      expect(summary, `${name}, ${theme}: axe violations`).toEqual([]);
+    });
+  }
 }
+
+test('the theme switch changes the page and is remembered', async ({ page }) => {
+  await signInAs(page, accounts.hr);
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});

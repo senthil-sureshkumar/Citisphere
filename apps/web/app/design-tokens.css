@@ -1,41 +1,41 @@
 /* CitiSphere design tokens: single source of truth for colour, radius and shadow. Component styles that use them live in components.css. */
 :root {
   /* Brand */
-  --cs-plum: #2e2926;
-  --cs-plum-deep: #4a4440;
-  --cs-rose: #a89f97;
-  --cs-peach: #d9cfc4;
-  --cs-lavender: #edecea;
+  --cs-plum: light-dark(#c2410c, #3a3c42);
+  --cs-plum-deep: light-dark(#9a3412, #46484f);
+  --cs-rose: #e8885a;
+  --cs-peach: light-dark(#f2d8c8, #222326);
+  --cs-lavender: light-dark(#fbe9df, #222326);
   /* Surfaces */
-  --cs-bg: #f5f3f2;
-  --cs-ivory: #fdfcfa;
-  --cs-card: #ffffff;
-  --cs-border: #e6e4e2;
-  --cs-hover: #edecea;
+  --cs-bg: light-dark(#f2f0ed, #0f1012);
+  --cs-ivory: light-dark(#fdfcfb, #191a1d);
+  --cs-card: light-dark(#ffffff, #17181b);
+  --cs-border: light-dark(#e4e0dc, #2a2b2f);
+  --cs-hover: light-dark(#f5f3f0, #1f2023);
   /* Text (secondary is the AA-safe variant of #827B87) */
-  --cs-text: #2e2926;
-  --cs-text-2: #6e6660;
-  --cs-text-muted: #8a837d;
+  --cs-text: light-dark(#0d0c0c, #e8e9eb);
+  --cs-text-2: light-dark(#5f5a54, #c4c7cc);
+  --cs-text-muted: light-dark(#6f6a63, #c4c7cc);
   /* Semantic */
-  --cs-success-bg: #e2f9e9;
-  --cs-success-fg: #205525;
-  --cs-warning-bg: #f5ebe3;
-  --cs-warning-fg: #8a4320;
-  --cs-danger-bg: #fbe4e1;
-  --cs-danger-fg: #a63a32;
-  --cs-info-bg: #edecea;
-  --cs-info-fg: #4a4440;
-  --cs-insight-bg: #edecea;
-  --cs-insight-fg: #4a4440;
-  --cs-pending-bg: #f5ebe3;
-  --cs-pending-fg: #8a4320;
+  --cs-success-bg: light-dark(#e6f4ec, #163628);
+  --cs-success-fg: light-dark(#2d6a4f, #9bd4bb);
+  --cs-warning-bg: light-dark(#f5ebe3, #222326);
+  --cs-warning-fg: light-dark(#8a4320, #e4a88b);
+  --cs-danger-bg: light-dark(#fbe4e1, #222326);
+  --cs-danger-fg: light-dark(#a63a32, #de9791);
+  --cs-info-bg: light-dark(#f5f3f0, #1f2023);
+  --cs-info-fg: light-dark(#3a3733, #e8e9eb);
+  --cs-insight-bg: light-dark(#f5f3f0, #1f2023);
+  --cs-insight-fg: light-dark(#3a3733, #e8e9eb);
+  --cs-pending-bg: light-dark(#f5ebe3, #222326);
+  --cs-pending-fg: light-dark(#8a4320, #e4a88b);
   /* Chart sequence */
-  --cs-chart-1: #2e2926;
-  --cs-chart-2: #a89f97;
-  --cs-chart-3: #cfc8c1;
-  --cs-chart-4: #6e6660;
-  --cs-chart-5: #4a4440;
-  --cs-chart-6: #e0dbd6;
+  --cs-chart-1: light-dark(#c2410c, #3a3c42);
+  --cs-chart-2: #e8885a;
+  --cs-chart-3: light-dark(#f0c3aa, #222326);
+  --cs-chart-4: light-dark(#5f5a54, #c4c7cc);
+  --cs-chart-5: light-dark(#3a3733, #e8e9eb);
+  --cs-chart-6: light-dark(#f6e2d6, #222326);
 
   /* Map onto the existing token layers so every screen picks the palette up */
   --pearl: var(--cs-bg);
@@ -44,7 +44,7 @@
   --muted: var(--cs-text-2);
   --blue: var(--cs-plum);
   --line: var(--cs-border);
-  --surface-subtle: #faf9f8;
+  --surface-subtle: light-dark(#f2f0ed, #0f1012);
   --text-primary: var(--cs-text);
   --text-secondary: var(--cs-text-2);
   --text-muted: var(--cs-text-2);
@@ -58,9 +58,9 @@
   --product-accent-soft: var(--cs-lavender);
   --product-canvas: var(--cs-bg);
   --product-border: var(--cs-border);
-  --product-shadow: 0 6px 20px rgba(46, 41, 38, 0.06);
-  --shadow: 0 14px 38px rgba(46, 41, 38, 0.08);
-  --shadow-subtle: 0 2px 10px rgba(46, 41, 38, 0.05);
+  --product-shadow: 0 6px 20px light-dark(rgba(13, 12, 12, 0.06), rgba(0, 0, 0, 0.18));
+  --shadow: 0 14px 38px light-dark(rgba(13, 12, 12, 0.08), rgba(0, 0, 0, 0.24));
+  --shadow-subtle: 0 2px 10px light-dark(rgba(13, 12, 12, 0.05), rgba(0, 0, 0, 0.15));
   --ui-success: var(--cs-success-fg);
   --ui-success-soft: var(--cs-success-bg);
   --ui-warning: var(--cs-warning-fg);
@@ -70,7 +70,7 @@
   --ui-info: var(--cs-info-fg);
   --ui-info-soft: var(--cs-info-bg);
   --ui-brand-soft: var(--cs-lavender);
-  --ui-surface-subtle: #faf9f8;
+  --ui-surface-subtle: light-dark(#f2f0ed, #0f1012);
   --ui-soft: var(--cs-hover);
 }
 body {
@@ -88,7 +88,7 @@ aside.workspace-nav nav button.active,
 aside.workspace-nav .role-nav button.active,
 .workspace-nav-group nav > button.active {
   background: var(--cs-lavender) !important;
-  color: var(--cs-plum-deep) !important;
+  color: var(--cs-accent-text) !important;
   box-shadow: inset 3px 0 0 var(--cs-plum) !important;
 }
 aside.workspace-nav nav button:hover:not(.active) {
@@ -99,7 +99,7 @@ aside.workspace-nav nav button:hover:not(.active) {
 .button,
 .ui-button.is-primary {
   background: var(--cs-plum);
-  color: #fff;
+  color: #ffffff;
 }
 .button:hover,
 .ui-button.is-primary:hover {
@@ -113,7 +113,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--cs-plum);
-  box-shadow: 0 0 0 3px rgba(46, 41, 38, 0.18);
+  box-shadow: 0 0 0 3px light-dark(rgba(13, 12, 12, 0.18), rgba(0, 0, 0, 0.54));
 }
 
 /* Status badges: semantic pairs */
@@ -145,4 +145,13 @@ textarea:focus {
 .ui-data-table td,
 .ui-data-table th {
   font-variant-numeric: tabular-nums;
+}
+/* Theme: every colour is written as light-dark(light, dark); this picks the side. */
+:root {
+  color-scheme: light;
+  --cs-accent-text: light-dark(#b23a0a, #d4d7dc);
+  --cs-inverse-bg: light-dark(#0d0c0c, #2c2d31);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }

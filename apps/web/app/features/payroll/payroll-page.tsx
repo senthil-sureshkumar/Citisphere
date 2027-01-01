@@ -66,7 +66,7 @@ function Runs({ role }: { role: PayrollRole }) {
     <section className="page-surface payroll-page">
       <PageHeader
         eyebrow={role === 'HR' ? 'India payroll' : 'Payroll approval'}
-        title="Payroll & compensation"
+        title="Payroll & Compensation"
         description={
           role === 'HR'
             ? 'Prepare runs, validate them, and mark them paid after an executive approves. Open a run to see who is in it.'

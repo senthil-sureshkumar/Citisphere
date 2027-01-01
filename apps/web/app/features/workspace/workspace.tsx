@@ -24,6 +24,7 @@ import {
 } from './workspace-catalog';
 import type { RoleName } from './workspace-role';
 import { tenantColor } from '../shared/brand-color';
+import { ThemeToggle } from '../shared/theme-toggle';
 import { LiveWorkflowPage, ScenarioPlanningPage, WorkforcePlanningPage, workflowLoading } from './lazy-pages';
 import { renderConsolidatedView } from './consolidated-view';
 import { personalSecondaryRoutes, hrSecondaryRoutes } from './routes';
@@ -46,7 +47,7 @@ export default function AccessibleWorkspace({
     () => (role === 'Executive' ? executivePersonas[initialPersona] || executivePersonas.CEO : roleProfiles[role]),
     [role, initialPersona],
   );
-  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#2e2926' });
+  const [branding, setBranding] = useState({ name: apiSession.user.organizationSlug, primaryColor: '#c2410c' });
   const [liveIdentity, setLiveIdentity] = useState<{ firstName: string; lastName: string; jobTitle: string } | null>(
     null,
   );
@@ -464,6 +465,8 @@ export default function AccessibleWorkspace({
                 <Bell size={20} />
                 {unreadCount > 0 && <i>{unreadCount}</i>}
               </button>
+              <ThemeToggle />
+              {!(isMobile && menu) && !searchOpen && <Assistant role={role} onOpen={open} />}
             </div>
           </div>
         </header>
@@ -565,7 +568,6 @@ export default function AccessibleWorkspace({
           )}
         </div>
       </section>
-      {!(isMobile && menu) && !searchOpen && <Assistant role={role} onOpen={open} />}
       {searchOpen && (
         <SearchDialog
           role={role}

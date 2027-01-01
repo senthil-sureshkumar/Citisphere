@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { apiFileUrl, apiGet } from '../../api';
 import { WorkflowEmpty, WorkflowLoading, WorkflowNotice } from '../shared/workflow-ui';
-import { formatDateTime } from '../shared/format';
+import { formatDateTime, shortDate } from '../shared/format';
 
 type ReportSummary = {
   generatedAt: string;
@@ -148,7 +148,7 @@ export function ReportCenter({
       });
   }, []);
 
-  const rangeLabel = `${data.range.from} to ${data.range.to}`;
+  const rangeLabel = `${shortDate(data.range.from)} to ${shortDate(data.range.to)}`;
   const attendanceCompleted = sum(data.trends.attendance, (point) => point.completed);
   const approvedLeaveDays = sum(data.trends.leave, (point) => point.approvedDays);
   const pendingLeaveDays = sum(data.trends.leave, (point) => point.pendingDays);
@@ -166,7 +166,9 @@ export function ReportCenter({
     (demand) => demand.requiredHeadcount,
   );
   const positiveGap = sum(plans ?? [], (plan) => Math.max(0, plan.workforceGap));
-  const workforceCsv = apiFileUrl(`/insights/report.csv?from=${data.range.from}&to=${data.range.to}`);
+  const workforceCsv = apiFileUrl(
+    `/insights/report.csv?from=${shortDate(data.range.from)}&to=${shortDate(data.range.to)}`,
+  );
 
   return (
     <section className="report-center" aria-label="Scoped report datasets">

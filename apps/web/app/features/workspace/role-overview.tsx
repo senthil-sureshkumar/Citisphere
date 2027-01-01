@@ -249,8 +249,9 @@ export function RoleOverview({
                   <span className="role-attention-copy">
                     <b>{item.title.replace(/\breview\s+review\b/gi, 'review')}</b>
                     <small title={item.detail}>
-                      {item.detail.replace(/\b[A-Z]{2,}(?:_[A-Z]+)+\b|\b(?:MANAGER|SELF) REVIEW\b/g, (m) =>
-                        formatStatus(m.replace(/ /g, '_')),
+                      {item.detail.replace(
+                        /\b[A-Z]{2,}(?:_[A-Z]+)+\b|\b(?:NOT STARTED|IN PROGRESS|(?:MANAGER|SELF) REVIEW)\b/g,
+                        (m) => formatStatus(m.replace(/ /g, '_')),
                       )}
                     </small>
                   </span>

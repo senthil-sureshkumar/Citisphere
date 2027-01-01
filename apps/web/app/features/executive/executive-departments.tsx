@@ -16,7 +16,7 @@ import {
   StatCard,
   StatusBadge,
 } from '../../ui-foundation';
-import { formatDateTime } from '../shared/format';
+import { formatDateTime, shortDate } from '../shared/format';
 
 type WorkforceSummary = {
   scope: string;
@@ -317,7 +317,7 @@ export function ExecutiveDepartmentsPage({ onOpen }: { onOpen: (route: string) =
                       <p>{insight.explanation}</p>
                       <small>{insight.evidence.rule}</small>
                       <small>
-                        Observed {insight.evidence.window.from} to {insight.evidence.window.to}
+                        Observed {shortDate(insight.evidence.window.from)} to {shortDate(insight.evidence.window.to)}
                       </small>
                     </article>
                   ))}

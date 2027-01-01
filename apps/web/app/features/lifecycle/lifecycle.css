@@ -26,7 +26,7 @@
 }
 .lifecycle-task-list summary {
   cursor: pointer;
-  color: var(--brand-primary);
+  color: var(--cs-accent-text);
   font-size: 0.85rem;
 }
 .lifecycle-task-list ol {
@@ -75,7 +75,7 @@
 .lifecycle-checklist button > span.complete {
   background: var(--status-success);
   border-color: var(--status-success);
-  color: #fff;
+  color: #ffffff;
 }
 .lifecycle-checklist small {
   display: block;

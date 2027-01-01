@@ -11,6 +11,7 @@ import './workspace-identity.css';
 import './workspace-theme-controls.css';
 import './motion.css';
 import { ThemedFormValidation } from './features/shared/pearl-controls';
+import { themeScript } from './features/shared/theme';
 
 const sans = Inter({ variable: '--font-sans', subsets: ['latin'], display: 'swap' });
 const display = Space_Grotesk({ variable: '--font-display', subsets: ['latin'], display: 'swap' });
@@ -40,7 +41,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="light" data-scroll-behavior="smooth" style={{ colorScheme: 'light' }}>
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={`${sans.variable} ${display.variable}`}>
         <ThemedFormValidation />
         <a className="skip-link" href="#main-content">

@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { apiGet } from '../../api';
-import { formatDateTime } from '../shared/format';
+import { formatDateTime, shortDate } from '../shared/format';
 
 type WorkforceSummary = {
   generatedAt: string;
@@ -251,7 +251,7 @@ export function ExecutiveDecisionSupport({
               <dd>
                 {joins} / {exits}
                 <small>
-                  {data.workforce.range.from} to {data.workforce.range.to}
+                  {shortDate(data.workforce.range.from)} to {shortDate(data.workforce.range.to)}
                 </small>
               </dd>
             </div>
@@ -312,8 +312,8 @@ export function ExecutiveDecisionSupport({
                       .join(' · ') || 'No numeric evidence recorded'}
                   </small>
                   <small>
-                    Observed {insight.evidence.window.from} to {insight.evidence.window.to} · detected{' '}
-                    {formatDateTime(insight.detectedAt)}
+                    Observed {shortDate(insight.evidence.window.from)} to {shortDate(insight.evidence.window.to)} ·
+                    detected {formatDateTime(insight.detectedAt)}
                   </small>
                   {relatedScenarios[0] ? (
                     <button onClick={() => onOpenRecord('Scenarios', relatedScenarios[0]!.id)}>

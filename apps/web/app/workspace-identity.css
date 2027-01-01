@@ -4,9 +4,9 @@
 
 aside.workspace-nav[data-workspace],
 .workspace-pill[data-workspace] {
-  --ws-bg: #edecea;
-  --ws-fg: #2e2926;
-  --ws-accent: #d9d6d2;
+  --ws-bg: light-dark(#fbe9df, #17181b);
+  --ws-fg: light-dark(#9a3412, #e8e9eb);
+  --ws-accent: light-dark(#f2cbb6, #2c2d31);
 }
 
 /* The older sidebar rules sit in the cl-sidebar layer and use !important; for !important, earlier layers win,
@@ -47,7 +47,7 @@ aside.workspace-nav[data-workspace],
     .role-identity
     em {
     color: var(--ws-fg) !important;
-    opacity: 0.82;
+    opacity: 1;
   }
   html
     body
@@ -55,8 +55,8 @@ aside.workspace-nav[data-workspace],
     aside.workspace-nav[data-workspace]
     .role-identity
     > span {
-    background: #ffffff !important;
-    color: #2e2926 !important;
+    background: light-dark(#ffffff, #17181b) !important;
+    color: light-dark(#0d0c0c, #e8e9eb) !important;
   }
 
   /* Switcher: two equal columns, one line each, clear selected state */
@@ -144,7 +144,7 @@ aside.workspace-nav[data-workspace],
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--ws-bg);
-  color: var(--ws-fg);
+  color: var(--cs-accent-text);
   border: 1px solid var(--ws-accent);
   font-style: normal;
   font-size: 11px;
@@ -217,7 +217,7 @@ aside.workspace-nav[data-workspace],
     margin-bottom: 6px;
     border-radius: 999px;
     background: var(--ws-bg);
-    color: var(--ws-fg);
+    color: var(--cs-accent-text);
     border: 1px solid var(--ws-accent);
     font-size: 11px;
     font-weight: 700;

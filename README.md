@@ -4,6 +4,17 @@
 
 Status: working academic prototype (`0.2.0-alpha.1`), validated on two isolated demo organisations with fictional data. It is not yet deployed for real employee data.
 
+## Screenshots
+
+All data shown is fictional.
+
+| Light                                                         | Dark                                                             |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![HR overview, light](docs/screenshots/hr-overview-light.png) | ![HR overview, dark](docs/screenshots/hr-overview-dark.png)      |
+| ![Employee home, light](docs/screenshots/employee-home.png)   | ![Executive overview, dark](docs/screenshots/executive-dark.png) |
+| ![Public home page](docs/screenshots/home.png)                | ![Employee home, dark](docs/screenshots/employee-home-dark.png)  |
+| ![Sign-in](docs/screenshots/sign-in.png)                      | ![People directory](docs/screenshots/people.png)                 |
+
 ## What makes it different
 
 - **From insight to hire in one loop.** Insight, scenario, approved plan, demand, opening, candidate, hire, workforce history.

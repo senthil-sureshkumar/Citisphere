@@ -9,7 +9,7 @@ section[id] {
 .product-preview.product-story {
   grid-template-columns: 1fr;
   min-height: 430px;
-  background: #faf9f8;
+  background: light-dark(#f2f0ed, #0f1012);
 }
 
 .product-story .preview-canvas {
@@ -31,7 +31,7 @@ section[id] {
 }
 
 .public-pricing {
-  background: #faf9f8;
+  background: light-dark(#f2f0ed, #0f1012);
 }
 
 .workspace-nav-group + .workspace-nav-group {
@@ -72,7 +72,7 @@ section[id] {
 
 .profile-links button,
 .report-center button {
-  color: var(--tenant-color, var(--blue));
+  color: var(--tenant-color, var(--cs-accent-text));
   font-weight: 750;
 }
 
@@ -151,7 +151,7 @@ section[id] {
   height: 36px;
   place-items: center;
   border-radius: 10px;
-  color: var(--tenant-color, var(--blue));
+  color: var(--tenant-color, var(--cs-accent-text));
   background: color-mix(in srgb, var(--tenant-color, var(--blue)) 10%, transparent);
 }
 
@@ -202,7 +202,7 @@ section[id] {
   padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--soft, #ffffff);
+  background: var(--soft, light-dark(#ffffff, #17181b));
   color: var(--muted);
   font-size: 0.78rem;
 }
@@ -239,7 +239,7 @@ section[id] {
 }
 
 .analytics-explanation b {
-  color: var(--tenant-color, var(--blue));
+  color: var(--tenant-color, var(--cs-accent-text));
   font-size: 30px;
 }
 
@@ -290,7 +290,7 @@ section[id] {
   align-items: center;
   gap: 5px;
   margin-top: 16px;
-  color: var(--tenant-color, var(--blue));
+  color: var(--tenant-color, var(--cs-accent-text));
   font-weight: 750;
 }
 
@@ -343,7 +343,7 @@ section[id] {
 .decision-trace-outcome th,
 .decision-trace-outcome td {
   padding: 6px 8px;
-  border: 1px solid var(--line, #e6e4e2);
+  border: 1px solid var(--line, light-dark(#e4e0dc, #2a2b2f));
   text-align: left;
 }
 .decision-trace-note {

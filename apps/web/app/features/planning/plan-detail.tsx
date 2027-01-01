@@ -5,7 +5,7 @@ import { StatusBadge, formatStatus } from '../../ui-foundation';
 import { type Plan, type PlanOptions, type PlanTrace, ownerName, signed, outcomeLabels } from './model';
 import type { LucideIcon } from 'lucide-react';
 import { PearlDateInput } from '../shared/pearl-controls';
-import { formatDateTime } from '../shared/format';
+import { formatDateTime, shortDate } from '../shared/format';
 
 export type SummaryRow = {
   label: string;
@@ -77,7 +77,7 @@ export function PlanDetail({
         <div>
           <small>Planning period</small>
           <b>
-            {selected.planningPeriodStart.slice(0, 10)} to {selected.planningPeriodEnd.slice(0, 10)}
+            {shortDate(selected.planningPeriodStart)} to {shortDate(selected.planningPeriodEnd)}
           </b>
         </div>
         <div>
@@ -169,7 +169,7 @@ export function PlanDetail({
               <PearlDateInput
                 name="planningPeriodStart"
                 ariaLabel="Period start"
-                defaultValue={selected.planningPeriodStart.slice(0, 10)}
+                defaultValue={shortDate(selected.planningPeriodStart)}
                 min={selected.baselineDate.slice(0, 10)}
                 required
               />
@@ -179,7 +179,7 @@ export function PlanDetail({
               <PearlDateInput
                 name="planningPeriodEnd"
                 ariaLabel="Period end"
-                defaultValue={selected.planningPeriodEnd.slice(0, 10)}
+                defaultValue={shortDate(selected.planningPeriodEnd)}
                 required
               />
             </label>

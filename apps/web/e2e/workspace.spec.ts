@@ -21,7 +21,7 @@ test.describe('workspace shell', () => {
     await expect(sidebar).toBeVisible();
     await expect(sidebar).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const mark = sidebar.locator('.brand-mark');
-    await expect(mark).toHaveCSS('background-image', /citisphere-logo\.png/);
+    await expect(mark).toHaveCSS('background-image', /citisphere-mark\.svg/);
     const box = await mark.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(40);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
