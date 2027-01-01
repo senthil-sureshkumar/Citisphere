@@ -764,6 +764,10 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
     const hrCookie = await login(hr);
     const employeeCookie = await login(employee);
     const departmentExecutiveCookie = await login(departmentExecutive);
+    // Next year, so the dates never fall into a closed year. Monday, Tuesday and Wednesday of one week.
+    const leaveYear = new Date().getUTCFullYear() + 1;
+    const monday = 1 + ((8 - new Date(Date.UTC(leaveYear, 11, 1)).getUTCDay()) % 7);
+    const day = (offset: number) => `${leaveYear}-12-${String(monday + offset).padStart(2, '0')}`;
     const policy = await request(server)
       .post('/api/v1/leave/policies')
       .set('Cookie', hrCookie)
@@ -774,8 +778,8 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
       .set('Cookie', employeeCookie)
       .send({
         policyId: policy.body.id as string,
-        startDate: '2026-12-07',
-        endDate: '2026-12-08',
+        startDate: day(0),
+        endDate: day(1),
         reason: 'E2E leave workflow',
       })
       .expect(201);
@@ -799,8 +803,8 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
         organizationId: org2Id,
         employeeId: foreignEmployeeId,
         policyId: foreignPolicy.id,
-        startDate: new Date('2026-12-09T00:00:00.000Z'),
-        endDate: new Date('2026-12-09T00:00:00.000Z'),
+        startDate: new Date(day(2)),
+        endDate: new Date(day(2)),
         days: 1,
         reason: 'Cross-tenant sentinel',
       },
@@ -823,7 +827,7 @@ describe('tenant and organizational scope isolation (API + PostgreSQL)', () => {
           organizationId: org1Id,
           employeeId: employee.employeeId,
           policyId: policy.body.id as string,
-          year: 2026,
+          year: leaveYear,
         },
       },
     });

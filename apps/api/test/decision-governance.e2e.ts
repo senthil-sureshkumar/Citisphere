@@ -899,13 +899,15 @@ describe('decision chain governance (API + PostgreSQL)', () => {
     });
 
     it('lets HR still decide another employee and refuses their own request while another HR exists', async () => {
+      // A year nothing else in this file touches. The current year already has balances.
+      const leaveYear = new Date().getUTCFullYear() + 1;
       const policy = await prisma.leavePolicy.findFirstOrThrow({ where: { organizationId, code: 'ANNUAL' } });
       await prisma.leaveBalance.createMany({
         data: [employee, hr].map((subject) => ({
           organizationId,
           employeeId: subject.employeeId,
           policyId: policy.id,
-          year: 2027,
+          year: leaveYear,
           entitled: 20,
           pending: 1,
         })),
@@ -915,8 +917,8 @@ describe('decision chain governance (API + PostgreSQL)', () => {
           organizationId,
           employeeId: hr.employeeId,
           policyId: policy.id,
-          startDate: new Date('2027-03-01T00:00:00.000Z'),
-          endDate: new Date('2027-03-01T00:00:00.000Z'),
+          startDate: new Date(`${leaveYear}-03-01T00:00:00.000Z`),
+          endDate: new Date(`${leaveYear}-03-01T00:00:00.000Z`),
           days: 1,
           reason: 'HR own leave',
         },
